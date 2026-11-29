@@ -5,8 +5,9 @@
 2. Go online once a bucket exists (NEEDS_ARON): storage adapter (local | R2 via S3 API), map resumable chunks to
    S3 multipart (presigned part URLs, same client loop), job + lead records, web on Render free with
    CREWREEL_PASSWORD + `worker --remote github`.
-3. Render memory: 5 parallel renders OOM-killed two in the sandbox. Measure peak RSS per render (4K detail
-   readers included) and cap concurrency in the worker; GitHub runners have 7 GB.
+3. Render memory: measured peak ~2.1 GiB (1080 input) / ~3.3 GiB (4K input, detail readers) per render; the
+   worker renders one job at a time, so a 7 GB runner is fine. Trim: kill each detail reader after its last
+   close-up (they stay open to the end today); never run >1 render per runner.
 4. Quote alerts by email/SMS as a fallback to push (Resend once a sending domain exists).
 5. Music: synth bed is still the part I can't judge by ear. Measure against reference loudness/spectrum; licensed
    library once there is revenue (no unverifiable CC uploads, see DECISIONS run 9).

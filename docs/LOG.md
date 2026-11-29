@@ -153,6 +153,7 @@
   two forced connection resets on a 20 MB clip -> byte-identical clip, job queued.
 - Looked for CC footage/music again: archive.org is reachable but has no CC pressure-washing footage; FreePD
   is offline; other CC0 music on archive.org has unverifiable provenance -> not used (DECISIONS).
+- Measured render memory: peak ~2.1 GiB (1080 input), ~3.3 GiB (4K input), 180 s vs 212 s on 2 vCPU.
 - Tests: 77 -> 110, all green locally (web build included).
 - Self-check notes that changed direction: (a) while testing close-ups the 4K vs mezzanine comparison showed a
   colour mismatch; chasing it found the 601/709 bug, which affects every reel today, so it jumped the queue;
