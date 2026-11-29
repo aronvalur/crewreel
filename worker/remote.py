@@ -96,7 +96,7 @@ def ship(gh, job_dir, job, params_file):
     have = {a["name"] for a in rel.get("assets", [])}
     ind = os.path.join(job_dir, "in")
     for f in sorted(os.listdir(ind)):
-        if f not in have:
+        if f not in have and not f.endswith(".part"):
             gh.upload(rel, os.path.join(ind, f))
     if "params.json" not in have:
         gh.upload(rel, params_file, "params.json")

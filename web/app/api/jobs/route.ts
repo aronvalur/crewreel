@@ -43,6 +43,8 @@ export async function POST(req: Request) {
     if (v) params[fld.name] = v;
   }
   const title = String(body.title || "").trim().slice(0, 60) || tpl.title;
+  // half-sent clips the crew gave up on (resumable uploads) don't travel with the job
+  for (const n of present) if (n.endsWith(".part")) await fs.rm(path.join(jobDir(job.id), "in", n), { force: true });
   await saveJob({ ...job, createdAt: new Date().toISOString(), template: tpl.id, title, status: "queued", params, files, feed: body.feed === true });
   return NextResponse.json({ id: job.id }, { status: 201 });
 }

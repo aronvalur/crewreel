@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TEMPLATES, type Slot } from "@/lib/templates";
 import { keepClip, keptClips, forgetClips } from "@/lib/keep";
 import Camera from "./camera";
+import { sendClip } from "@/lib/send";
 
 const mb = (n: number) => n < 100 * 1024 ? "<0.1 MB" : (n / 1024 / 1024).toFixed(n > 10 * 1024 * 1024 ? 0 : 1) + " MB";
 
@@ -72,23 +73,10 @@ export default function NewReel() {
   }, [tplId]);  // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (slot: string, f?: File) => { setFiles(prev => ({ ...prev, [slot]: f })); keepClip(tplId, slot, f); };
 
-  // Clips stream one by one to disk (PUT), so big 4K phone files never sit in server memory.
-  // XHR (not fetch) so the crew sees upload progress: site signal is often bad.
-  function put(url: string, file: File, onProgress: (loaded: number) => void) {
-    return new Promise<void>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("PUT", url);
-      xhr.upload.onprogress = ev => onProgress(ev.loaded);
-      xhr.onload = () => {
-        if (xhr.status < 300) return resolve();
-        let msg = "Upload failed. Try again.";
-        try { msg = JSON.parse(xhr.responseText).error || msg; } catch { /* keep default */ }
-        reject(new Error(msg));
-      };
-      xhr.onerror = () => reject(new Error("Upload failed. Check your connection and try again."));
-      xhr.send(file);
-    });
-  }
+  // Clips go up one by one in resumable chunks (lib/send.ts): a dropped signal on site retries from
+  // where it stopped, and pressing the button again after a failure reuses the same draft.
+  const draft = useRef<string | null>(null);
+  const [note, setNote] = useState("");
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -96,15 +84,17 @@ export default function NewReel() {
     setError("");
     setProgress(0);
     try {
-      const d = await fetch("/api/drafts", { method: "POST" });
-      if (!d.ok) throw new Error("Couldn't start the upload. Try again.");
-      const { id } = await d.json();
+      if (!draft.current) {
+        const d = await fetch("/api/drafts", { method: "POST" });
+        if (!d.ok) throw new Error("Couldn't start the upload. Try again.");
+        draft.current = (await d.json()).id as string;
+      }
+      const id = draft.current;
       const todo = tpl.slots.filter(s => files[s.name]).map(s => ({ slot: s, file: files[s.name]! }));
       const total = todo.reduce((n, t) => n + t.file.size, 0) || 1;
       let done = 0;
       for (const t of todo) {
-        await put(`/api/drafts/${id}/${t.slot.name}?name=${encodeURIComponent(t.file.name)}`, t.file,
-          loaded => setProgress((done + loaded) / total));
+        await sendClip(id, t.slot.name, t.file, loaded => setProgress((done + loaded) / total), setNote);
         done += t.file.size;
       }
       const r = await fetch("/api/jobs", {
@@ -117,7 +107,10 @@ export default function NewReel() {
       router.push(`/jobs/${id}`);
     } catch (err) {
       setProgress(null);
-      setError((err as Error).message);
+      setNote("");
+      const msg = (err as Error).message;
+      if (/expired/i.test(msg)) draft.current = null;            // start a fresh draft next time
+      setError(msg === "Connection dropped." ? "No signal for a while. What's sent is kept: press the button again to carry on." : msg);
     }
   }
 
@@ -180,7 +173,7 @@ export default function NewReel() {
         {progress !== null ? (
           <div className="stack">
             <div className="bar"><i style={{ width: `${Math.round(progress * 100)}%` }} /></div>
-            <p className="muted small">Uploading… {Math.round(progress * 100)}%. Keep this page open.</p>
+            <p className="muted small" aria-live="polite">{note || `Uploading… ${Math.round(progress * 100)}%. Keep this page open.`}</p>
           </div>
         ) : (
           <button className="btn" type="submit">Make my reel</button>

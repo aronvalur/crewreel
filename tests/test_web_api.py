@@ -258,3 +258,88 @@ def test_push_alerts_subscribe_and_never_block_a_quote(server):
     assert code == 201 and any(l["name"] == "Push Test" for l in leads(data))
     assert call(base, "DELETE", "/api/push", {"endpoint": sub["endpoint"]})[0] == 200
     assert list((data / "push").glob("*.json")) == []
+
+
+def test_resumable_upload_survives_a_dropped_connection(server):
+    """Chunked protocol: what arrived is kept, GET says how much, the next chunk continues; out-of-step
+    chunks are refused (no corrupt clips); half-sent clips don't travel with the job."""
+    base, data = server
+    jid = draft(base)
+    clip = os.urandom(3 * 1024 * 1024 + 123)
+    q = lambda off: f"/api/drafts/{jid}/action1?name=a.mov&offset={off}&total={len(clip)}"
+    assert call(base, "GET", f"/api/drafts/{jid}/action1?name=a.mov") == (200, {"received": 0, "done": False})
+    code, body = call(base, "PUT", q(0), clip[:1_000_000], "application/octet-stream")
+    assert code == 200 and body == {"slot": "action1", "received": 1_000_000, "done": False}
+    # a chunk from the wrong place is refused and says where the server is
+    code, body = call(base, "PUT", q(500_000), clip[500_000:900_000], "application/octet-stream")
+    assert code == 409 and body["received"] == 1_000_000
+    # connection drops mid-chunk: the bytes that made it are kept
+    host, port = base.split("//")[1].split(":")
+    s = socket.create_connection((host, int(port)))
+    s.sendall((f"PUT {q(1_000_000)} HTTP/1.1\r\nHost: x\r\nContent-Type: application/octet-stream\r\n"
+               f"Content-Length: 1500000\r\n\r\n").encode() + clip[1_000_000:1_600_000])
+    time.sleep(.5); s.close(); time.sleep(.8)
+    code, body = call(base, "GET", f"/api/drafts/{jid}/action1?name=a.mov")
+    have = body["received"]
+    assert code == 200 and not body["done"] and 1_000_000 < have <= 1_600_000
+    code, body = call(base, "PUT", q(have), clip[have:], "application/octet-stream")
+    assert code == 200 and body["done"] is True and body["bytes"] == len(clip)
+    assert (data / "jobs" / jid / "in" / "action1.mov").read_bytes() == clip
+    assert call(base, "GET", f"/api/drafts/{jid}/action1?name=a.mov")[1] == {"received": len(clip), "done": True}
+    # bad ranges, and the total still capped at 500 MB
+    assert call(base, "PUT", f"/api/drafts/{jid}/before?name=b.mp4&offset=5&total=5", b"x", "application/octet-stream")[0] == 400
+    assert call(base, "PUT", f"/api/drafts/{jid}/before?name=b.mp4&offset=0&total={600 * 1024 * 1024}", b"x",
+                "application/octet-stream")[0] == 413
+    # an abandoned half clip for an optional shot is dropped when the job is queued
+    assert put(base, jid, "before", "b.mp4", b"x")[0] == 200 and put(base, jid, "after", "c.mp4", b"x")[0] == 200
+    assert call(base, "PUT", f"/api/drafts/{jid}/action2?name=x.mp4&offset=0&total=100", b"y" * 10, "application/octet-stream")[0] == 200
+    assert call(base, "POST", "/api/jobs", {"draft": jid, "template": "driveway"})[0] == 201
+    assert not list((data / "jobs" / jid / "in").glob("*.part"))
+
+
+def test_phone_upload_resumes_after_signal_loss(server, tmp_path):
+    """The New reel form, a 20 MB clip, and the network failing twice mid-upload: the reel still gets
+    queued, the clip arrives byte-identical, and no chunk is sent twice in full."""
+    base, data = server
+    big = os.urandom(20 * 1024 * 1024 + 7)
+    (tmp_path / "a.mov").write_bytes(big)
+    (tmp_path / "b.jpg").write_bytes(b"\xff\xd8" + b"x" * 1000)
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [base, a, b] = JSON.parse(process.argv.at(-1));
+      const br = await chromium.launch(); const p = await br.newPage();
+      const out = { puts: 0, bytes: 0, notes: [] };
+      let killed = 0;
+      await p.route('**/api/drafts/*/action1?*', async route => {
+        const r = route.request();
+        if (r.method() === 'PUT') {
+          out.puts++; out.bytes += (r.postDataBuffer() || []).length;
+          if (out.puts === 2 || out.puts === 4) { killed++; return route.abort('connectionreset'); }
+        }
+        return route.continue();
+      });
+      await p.goto(base + '/jobs/new');
+      await p.locator('.drop').nth(0).locator('input[type=file]').setInputFiles(b);
+      await p.locator('.drop').nth(1).locator('input[type=file]').setInputFiles(a);
+      await p.locator('.drop').nth(2).locator('input[type=file]').setInputFiles(b);
+      await p.evaluate(() => { window.__notes = []; new MutationObserver(() => {
+        const t = document.querySelector('[aria-live]')?.textContent || '';
+        if (t.startsWith('Signal') && !window.__notes.includes(t)) window.__notes.push(t);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true }); });
+      await p.click('button[type=submit]');
+      await p.waitForFunction(() => window.__notes.length > 0, null, { timeout: 30000 }).catch(() => {});
+      out.notes = await p.evaluate(() => window.__notes).catch(() => []);
+      await p.waitForURL(/\\/jobs\\/[0-9]/, { timeout: 60000 });
+      out.url = p.url(); out.killed = killed;
+      console.log(JSON.stringify(out)); await br.close();
+    })();"""
+    r = subprocess.run(["node", "-e", js, json.dumps([base, str(tmp_path / "a.mov"), str(tmp_path / "b.jpg")])],
+                       capture_output=True, text=True, cwd=ROOT, timeout=120)
+    assert r.returncode == 0, r.stderr[-1500:]
+    out = json.loads(r.stdout)
+    jid = out["url"].rstrip("/").split("/")[-1]
+    assert out["killed"] == 2
+    assert (data / "jobs" / jid / "in" / "action1.mov").read_bytes() == big
+    assert out["bytes"] <= len(big) + 2 * 8 * 1024 * 1024        # only the two dropped chunks were resent
+    assert out["notes"], out                                      # the crew was told what's happening
