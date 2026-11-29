@@ -56,3 +56,24 @@ def test_closeup_from_4k_is_sharper_and_registered(tmp_path):
         assert np.hypot(dx, dy) * 2 < 1.0                 # under one canvas pixel apart
     for c in (lo, hi):
         c.proc and c.proc.kill()
+
+
+def test_photo_closeup_uses_the_full_resolution_photo(tmp_path):
+    # a 12 MP-ish landscape phone photo with fine texture
+    rng = np.random.default_rng(3)
+    img = (rng.random((3000, 4000, 3)) * 255).astype(np.uint8)
+    img = cv2.GaussianBlur(img, (0, 0), .7)
+    src, mezz = tmp_path / "before.jpg", tmp_path / "before.png"
+    cv2.imwrite(str(src), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    r = ingest.ingest(str(src), str(mezz))
+    k = render.detail_scale(r)
+    assert 1.25 <= k <= 2.0 and os.path.exists(r["detail"])
+    lo = render.Clip(str(mezz), 30)
+    hi = render.Clip(r["detail"], 30, k=k)
+    a = render.transform(lo.frame(0).astype(np.float32), 1.6, .4, .5)
+    b = render.transform(hi.frame(0).astype(np.float32), 1.6, .4, .5)
+    assert sharp(b) > 1.3 * sharp(a)
+    ga = cv2.cvtColor(cv2.GaussianBlur(a, (0, 0), 4).astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    gb = cv2.cvtColor(cv2.GaussianBlur(b, (0, 0), 4).astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    (dx, dy), _ = cv2.phaseCorrelate(ga, gb)
+    assert np.hypot(dx, dy) < 1.5                       # same framing

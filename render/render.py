@@ -119,7 +119,10 @@ class Clip:
 
 def detail_scale(r):
     """How much sharper than the 1080 canvas a close-up can be drawn from this upload (1 = no gain).
-    Portrait video only (landscape clips are pan-cropped per frame); capped at 2x (4K) for memory."""
+    Portrait video (landscape clips are pan-cropped per frame) or a photo (ingest saved a k x crop);
+    capped at 2x (4K) for memory."""
+    if not os.environ.get("CREWREEL_NO_DETAIL") and r and r.get("kind") == "image" and r.get("detail"):
+        return float(r["detail_k"])
     if os.environ.get("CREWREEL_NO_DETAIL") or not r or r.get("kind") != "video" or r.get("pan") or "vf_pre" not in r:
         return 1.0
     k = min(2.0, float(r.get("src_px", 1)))
@@ -402,8 +405,9 @@ def main():
         clips[name] = Clip(p, fps, warp, zoom, speed, stab)
         k = detail_scale(report.get(name))
         if k > 1:
-            clips[name + "@detail"] = Clip(report[name]["src"], fps, warp, zoom, speed, stab, k=k,
-                                           pre=report[name].get("vf_pre"))
+            still = report[name]["kind"] == "image"
+            clips[name + "@detail"] = Clip(report[name]["detail"] if still else report[name]["src"], fps, warp, zoom,
+                                           speed, stab, k=k, pre=None if still else report[name].get("vf_pre"))
             print(f"{name}: close-ups from the original upload at {k:.2f}x")
     silent = os.path.join(work, "silent.mp4")
     composite(work, plan, clips, silent, fps, args.frame)
@@ -414,7 +418,7 @@ def main():
     audio.build_mix(plan["meta"], wav, work, vo_clips=vo_clips)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", args.out], check=True)
-    json.dump({k: {kk: vv for kk, vv in v.items() if kk not in ("activity", "src", "vf_pre")} for k, v in report.items()},
+    json.dump({k: {kk: vv for kk, vv in v.items() if kk not in ("activity", "src", "vf_pre", "detail")} for k, v in report.items()},
               open(os.path.splitext(args.out)[0] + ".footage.json", "w"), indent=1)
     print(f"reel -> {args.out} in {time.time() - t0:.0f}s")
     if not args.keep:

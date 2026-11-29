@@ -182,8 +182,20 @@ def ingest_image(src, out):
     ox = int(np.clip(cx - W / 2, 0, a.shape[1] - W))
     oy = (a.shape[0] - H) // 2
     Image.fromarray(np.ascontiguousarray(a[oy:oy + H, ox:ox + W])).save(out)
-    return dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None,
+    meta = dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None,
                 src_px=round(min(w / W, h / H), 3))
+    # close-ups of photos: the same framing at up to 2x, from the full-resolution original
+    k = min(2.0, 1 / s) if s < 1 else 1.0
+    if k >= 1.25:
+        kw, kh = int(round(W * k / 2)) * 2, int(round(H * k / 2)) * 2
+        orig = np.asarray(im)[y0:y1, x0:x1]
+        big = cv2.resize(orig, (max(kw, round(w * s * k)), max(kh, round(h * s * k))), interpolation=cv2.INTER_AREA)
+        bx, by = int(round(ox * kw / W)), int(round(oy * kh / H))
+        bx, by = min(bx, big.shape[1] - kw), min(by, big.shape[0] - kh)
+        det = os.path.splitext(out)[0] + ".detail.png"
+        Image.fromarray(np.ascontiguousarray(big[by:by + kh, bx:bx + kw])).save(det)
+        meta.update(detail=det, detail_k=round(kw / W, 4))
+    return meta
 
 
 def ingest_video(src, out, max_seconds=None):
