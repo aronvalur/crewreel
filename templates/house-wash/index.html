@@ -5,6 +5,7 @@
 <script src="../_lib/endcard.js"></script>
 <script src="../_lib/captions.js"></script>
 <script src="../_lib/byline.js"></script>
+<script src="../_lib/steps.js"></script>
 <style>
   #sweep{position:absolute;top:0;bottom:0;width:520px;margin-left:-260px;
     background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 50%,rgba(255,255,255,0));mix-blend-mode:screen}
@@ -13,13 +14,11 @@
   #big{position:absolute;left:80px;right:80px;top:var(--st);font-weight:700;font-size:92px;line-height:1.02;letter-spacing:-3px;
     text-shadow:0 2px 40px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.35)}
   .plate .v{text-wrap:balance}
-  #step{position:absolute;right:80px;top:var(--st);font-weight:650;font-size:30px;letter-spacing:4px;color:rgba(255,255,255,.85)}
 </style>
 </head>
 <body>
 <div id="scrim" class="layer scrim"></div>
 <div id="hook" class="hook"></div>
-<div id="step"></div>
 <div id="plate" class="plate"><div class="k" id="plateK"></div><div class="v" id="plateV"></div></div>
 <div id="sweep"></div>
 <div id="big"></div>
@@ -55,6 +54,7 @@ $("plateK").textContent = "The method"; $("plateV").textContent = P.method;
 EndCard.mount(P);
 Byline.mount(P);
 Captions.mount();
+Steps.mount(P.steps, [[T.hook, T.a1], [T.a1, T.a2], [T.a2, T.action]]);
 // method plate spans all three action clips: high (under the step label) unless the action is up top
 window.relayout = () => {                // re-run after web fonts load (overlay.js calls it)
   const el = $("plate"), d = el.style.display;
@@ -62,6 +62,7 @@ window.relayout = () => {                // re-run after web fonts load (overlay
   const ph = el.offsetHeight;
   const z = M.quietZone(M.activity(P, ["action1", "action2", "action3"]), [[S.t + 70, S.t + 70 + ph], [1920 - S.b - ph, 1920 - S.b]]);
   if (z === 0) { el.style.bottom = "auto"; el.style.top = (S.t + 70) + "px"; }
+  Steps.layout(el, z, S);
   el.style.display = d;
   window.PLATE_ZONE = z;
   // hook and result line sit over the calmest band of their shot (not over windows/doors)
@@ -118,12 +119,7 @@ window.seek = function (t) {
   $("plate").style.display = inAct ? "block" : "none";
   const plateOut = Math.min(T.action, T.hook + .3 + M.readTime("The method " + P.method) + .4);
   show($("plate"), outExpo((t - T.hook - .3) / .55) * (1 - inOutSine(prog(t, plateOut - .4, plateOut))), 28);
-  $("step").style.display = inAct ? "block" : "none";
-  if (inAct) {
-    const i = t < T.a1 ? 0 : t < T.a2 ? 1 : 2, s = [T.hook, T.a1, T.a2][i];
-    $("step").textContent = `0${i + 1} — ${P.steps[i]}`.toUpperCase();
-    show($("step"), outExpo((t - s - .1) / .4) * (1 - prog(t, [T.a1, T.a2, T.action][i] - .2, [T.a1, T.a2, T.action][i])), 16);
-  }
+  Steps.seek(t);
 
   const inSweep = t >= T.action && t < T.sweep;
   const sk = prog(t, T.action + .9, T.action + 2.3);

@@ -5,6 +5,7 @@
 <script src="../_lib/endcard.js"></script>
 <script src="../_lib/captions.js"></script>
 <script src="../_lib/byline.js"></script>
+<script src="../_lib/steps.js"></script>
 <style>
   /* the rinse line: a soft bright band riding the wipe edge, like water sheeting down the roof */
   #rinse{position:absolute;left:0;right:0;height:300px;margin-top:-150px;
@@ -32,6 +33,7 @@
 const P = Object.assign({
   accent: "#FFC86B", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
   url: "crewreel.app/q/valur", hook: "Black streaks?\nThat's *algae.*",
+  steps: ["Soft wash", "Rinse"],
   methodLabel: "The method", method: "Soft wash, not pressure. Kills the algae, spares the shingles.",
   result: "Ridge to gutter.\nStreak-free.",
   closeLabel: "Up close",
@@ -57,6 +59,7 @@ $("label").textContent = P.closeLabel;
 EndCard.mount(P);
 Byline.mount(P);
 Captions.mount();
+Steps.mount(P.steps, [[T.hook, T.a1], [T.a1, T.action]]);
 
 window.relayout = () => {                // re-run after web fonts load (overlay.js calls it)
   // method plate: high unless the action is up top (crews often film the ridge from a ladder)
@@ -65,6 +68,7 @@ window.relayout = () => {                // re-run after web fonts load (overlay
   const ph = el.offsetHeight;
   const z = M.quietZone(M.activity(P, ["action1", "action2"]), [[S.t, S.t + ph], [1920 - S.b - ph, 1920 - S.b]]);
   if (z === 0) { el.style.bottom = "auto"; el.style.top = S.t + "px"; }
+  Steps.layout(el, z, S);
   el.style.display = d;
   window.PLATE_ZONE = z;
   // hook and result line over the calmest band (sky or plain shingles, not the dormer or the gutter line)
@@ -123,6 +127,7 @@ window.seek = function (t) {
   $("hook").style.display = t < T.hook ? "block" : "none";
 
   const inAct = t >= T.hook && t < T.action;
+  Steps.seek(t);
   $("plate").style.display = inAct ? "block" : "none";
   const plateOut = Math.min(T.action, T.hook + .3 + M.readTime(P.methodLabel + " " + P.method) + .4);
   show($("plate"), outExpo((t - T.hook - .3) / .55) * (1 - inOutSine(prog(t, plateOut - .4, plateOut))), 28);

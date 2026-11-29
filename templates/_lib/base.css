@@ -57,3 +57,13 @@ body{font-family:"Crewreel Display",sans-serif;color:#fff;-webkit-font-smoothing
 .byline .bl-logo img{width:100%;height:100%;object-fit:cover}
 .byline .bl-name{font-weight:650;font-size:36px;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   text-shadow:0 2px 20px rgba(0,0,0,.5),0 1px 4px rgba(0,0,0,.4)}
+/* process rail (steps.js): segment bar + current step, one column with the method plate */
+.steps{position:absolute;left:80px;width:840px;display:none}
+.steps .st-bar{display:flex;gap:10px;width:min(100%, calc(var(--n, 3) * 150px))}
+.steps .st-bar i{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.28);overflow:hidden;box-shadow:0 1px 8px rgba(0,0,0,.25)}
+.steps .st-bar b{display:block;height:100%;background:#fff;transform-origin:0 50%;transform:scaleX(0)}
+.steps .st-rows{position:relative;height:58px;margin-top:16px}
+.steps .st-row{position:absolute;left:0;top:0;display:flex;align-items:baseline;gap:18px;white-space:nowrap;
+  text-shadow:0 2px 24px rgba(0,0,0,.5),0 1px 4px rgba(0,0,0,.4)}
+.steps .st-n{font-size:46px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.steps .st-name{font-size:46px;font-weight:650;letter-spacing:-1px}

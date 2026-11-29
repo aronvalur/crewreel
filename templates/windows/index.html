@@ -5,6 +5,7 @@
 <script src="../_lib/endcard.js"></script>
 <script src="../_lib/captions.js"></script>
 <script src="../_lib/byline.js"></script>
+<script src="../_lib/steps.js"></script>
 <style>
   /* the squeegee: rubber blade + metal channel riding the wipe edge, a wet sheen just ahead of it */
   #blade{position:absolute;top:-40px;bottom:-40px;width:0}
@@ -19,13 +20,11 @@
     padding:14px 22px 13px;border-radius:12px;background:rgba(12,14,16,.5);backdrop-filter:blur(12px)}
   #tagA{left:64px} #tagB{right:64px}
   #label{top:auto;bottom:var(--sb);left:80px}
-  #step{position:absolute;right:80px;top:var(--st);font-weight:650;font-size:30px;letter-spacing:4px;color:rgba(255,255,255,.85)}
 </style>
 </head>
 <body>
 <div id="scrim" class="layer scrim"></div>
 <div id="hook" class="hook"></div>
-<div id="step"></div>
 <div id="plate" class="plate"><div class="k" id="plateK"></div><div class="v" id="plateV"></div></div>
 <div id="blade"><div class="wet"></div><div class="ch"></div><div class="rb"></div></div>
 <div id="tagA" class="chip">After</div><div id="tagB" class="chip">Before</div>
@@ -65,14 +64,16 @@ $("label").textContent = P.closeLabel;
 EndCard.mount(P);
 Byline.mount(P);
 Captions.mount();
+Steps.mount(P.steps, [[T.hook, T.a1], [T.a1, T.action]]);
 
 window.relayout = () => {                // re-run after web fonts load (overlay.js calls it)
-  // method plate: low by default (step label sits top right); high only if the action is low on the glass
+  // method plate + process rail: top unless the action is up there (then low, rail on top of the plate)
   const el = $("plate"), d = el.style.display;
   el.style.display = "block"; el.style.top = ""; el.style.bottom = "";
   const ph = el.offsetHeight;
   const z = M.quietZone(M.activity(P, ["action1", "action2"]), [[S.t + 70, S.t + 70 + ph], [1920 - S.b - ph, 1920 - S.b]]);
   if (z === 0) { el.style.bottom = "auto"; el.style.top = (S.t + 70) + "px"; }
+  Steps.layout(el, z, S);
   el.style.display = d;
   window.PLATE_ZONE = z;
   // hook and result line over the calmest band (open glass or sky, not mullions and frames)
@@ -132,12 +133,7 @@ window.seek = function (t) {
   $("plate").style.display = inAct ? "block" : "none";
   const plateOut = Math.min(T.action, T.hook + .3 + M.readTime(P.methodLabel + " " + P.method) + .4);
   show($("plate"), outExpo((t - T.hook - .3) / .55) * (1 - inOutSine(prog(t, plateOut - .4, plateOut))), 28);
-  $("step").style.display = inAct ? "block" : "none";
-  if (inAct) {
-    const i = t < T.a1 ? 0 : 1, s = i ? T.a1 : T.hook, e = i ? T.action : T.a1;
-    $("step").textContent = `0${i + 1} — ${P.steps[i]}`.toUpperCase();
-    show($("step"), outExpo((t - s - .1) / .4) * (1 - prog(t, e - .2, e)), 16);
-  }
+  Steps.seek(t);
 
   // the blade rides the wipe edge (main reveal and the up-close pass)
   let bx = null, bk = 0;

@@ -78,3 +78,49 @@ def test_bundled_fonts_load(tpl):
     out = subprocess.run(["node", "-e", js, f"{ROOT}/templates/{tpl}/index.html"], capture_output=True, text=True,
                          check=True, cwd=ROOT).stdout
     assert int(out) == 4
+
+
+def rail(tpl, params, ts):
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, params, ts] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, params);
+      await p.goto('file://' + tpl);
+      await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+      const r = await p.evaluate(ts => ts.map(t => { seek(t);
+        const s = document.getElementById('steps'), pl = document.getElementById('plate');
+        const rs = s.getBoundingClientRect(), rp = pl.getBoundingClientRect();
+        const rows = [...s.querySelectorAll('.st-row')].filter(r => getComputedStyle(r).display !== 'none' && +r.style.opacity > .5)
+          .map(r => r.textContent.trim());
+        const fill = [...s.querySelectorAll('.st-bar b')].map(b => new DOMMatrix(getComputedStyle(b).transform).a);
+        return { t, disp: getComputedStyle(s).display, op: +s.style.opacity, top: rs.top, bottom: rs.bottom,
+                 ptop: rp.top, pbottom: rp.bottom, rows, fill };
+      }), ts);
+      console.log(JSON.stringify(r)); await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", params, ts])
+    out = subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout
+    return json.loads(out)
+
+
+STEPPED = [("house-wash", ["action1", "action2", "action3"], 3), ("roof", ["action1", "action2"], 2),
+           ("windows", ["action1", "action2"], 2), ("deck", ["action1", "action2"], 2)]
+
+
+@pytest.mark.parametrize("tpl,names,n", STEPPED)
+@pytest.mark.parametrize("where", [None, .25, .66])
+@pytest.mark.parametrize("frame", ["reel", "feed"])
+def test_process_rail_tracks_clips_and_sits_with_the_plate(tpl, names, n, where, frame):
+    params = {"frame": frame, **(act(names, profile(where, .07)) if where else {})}
+    r = rail(tpl, params, [1.0, 4.0, 6.0, 9.5])
+    hook, a, b, after = r
+    assert hook["disp"] == "none" and after["disp"] == "none"          # only during the process clips
+    assert a["op"] > .95 and len(a["rows"]) == 1 and a["rows"][0].startswith("01")
+    assert b["rows"][0].startswith("02") and b["fill"][0] == 1 and 0 < b["fill"][1] < 1
+    assert all(f == 0 for f in a["fill"][1:])
+    # one column with the plate: right above it, never overlapping, inside the text-safe band
+    assert a["bottom"] <= a["ptop"] and a["ptop"] - a["bottom"] < 60
+    y0, y1 = (330, 1920 - 600) if frame == "reel" else (285 + 60, 1635 - 60)
+    assert a["top"] >= y0 - 1 and a["pbottom"] <= y1 + 1
