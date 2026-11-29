@@ -6,8 +6,8 @@
    S3 multipart (presigned part URLs, same client loop), job + lead records, web on Render free with
    CREWREEL_PASSWORD + `worker --remote github`.
 3. Render memory: measured peak ~2.1 GiB (1080 input) / ~3.3 GiB (4K input, detail readers) per render; the
-   worker renders one job at a time, so a 7 GB runner is fine. Trim: kill each detail reader after its last
-   close-up (they stay open to the end today); never run >1 render per runner.
+   worker renders one job at a time, so a 7 GB runner is fine. Readers now close after their last frame (output
+   identical); the peak is elsewhere (overlay/stabilise phase) — profile before trimming more. Never >1 render/runner.
 4. Quote alerts by email/SMS as a fallback to push (Resend once a sending domain exists).
 5. Music: synth bed is still the part I can't judge by ear. Measure against reference loudness/spectrum; licensed
    library once there is revenue (no unverifiable CC uploads, see DECISIONS run 9).

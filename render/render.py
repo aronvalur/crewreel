@@ -243,6 +243,13 @@ def composite(frames_dir, plan, clips, out_path, fps, frame="reel"):
                             "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", *ingest.ENC_709, out_path],
                            stdin=subprocess.PIPE)
     ov_idx, ov = None, None
+    # close each reader after its last frame (4K detail decoders hold ~0.3 GB each until killed)
+    last = {}
+    for i, fp in enumerate(plan["frames"]):
+        for L in fp["layers"]:
+            if "src" in L:
+                key = L["src"] + "@detail" if L.get("zoom", 1) >= DETAIL_ZOOM and "box" not in L and L["src"] + "@detail" in clips else L["src"]
+                last[key] = i
     for i, fp in enumerate(plan["frames"]):
         acc = np.zeros((H, W, 3), np.float32)
         for L in fp["layers"]:
@@ -261,6 +268,10 @@ def composite(frames_dir, plan, clips, out_path, fps, frame="reel"):
             y0, y1, rgb, inv = ov
             acc[y0:y1] = acc[y0:y1] * inv + rgb
         enc.stdin.write(np.clip(acc, 0, 255).astype(np.uint8).tobytes())
+        for key, j in last.items():
+            if j == i and clips[key].proc:
+                clips[key].proc.kill(); clips[key].proc.wait()
+                clips[key].proc, clips[key].idx, clips[key].cur, clips[key].prev, clips[key].cache = None, -1, None, None, {}
     enc.stdin.close()
     enc.wait()
     for c in clips.values():
