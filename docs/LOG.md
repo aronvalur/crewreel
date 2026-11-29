@@ -128,3 +128,36 @@
   without it); (d) checked the foley by measurement (momentary loudness) since I can't listen.
 - Grade: B+ (up from B). The reel's last frame now sells, the job→reel→quote-request loop exists end to end
   with attribution and phone alerts, five job types, feed format, guided filming. Still: no real footage, not online.
+
+## 2026-11-29 — run 9 (nightly)
+- Self-review: 66 tests green + 11 skipped (web not built in the sandbox; built it, all run now). Rendered all
+  five templates on placeholder footage (5 in parallel OOM-killed two; re-ran them one by one) and read frames.
+  Weakest: (1) the process section was a static slide: the same method plate for ~5 s with a tiny "01 — WASH"
+  label floating detached in the corner; (2) close-ups were soft: every upload was downscaled to a 1080
+  mezzanine, then zoomed 1.6-1.75x, so a 4K phone clip's detail was thrown away exactly where the reel shows
+  the clean-up up close; (3) nothing protects an upload on a job site's bad signal: one drop = start over.
+- Shipped **process rail** (templates/_lib/steps.js): step number in the accent + step name, and a segment bar
+  that fills with each action clip, joined to the method plate as one column (both text zones, 4:5 feed).
+  Stays after the plate fades, so the process never goes bare. Roof got steps (Soft wash, Rinse). 24 tests.
+- Shipped **full-resolution close-ups**: push-ins at zoom >= 1.25 re-read the original upload at up to 2x (4K),
+  warps scaled to match, area-downsampled; photos get a 2x detail crop at ingest. Test: 4K close-up >1.5x
+  sharper (Laplacian) and registered to < 1 px against the mezzanine path. `--4k` placeholder option.
+- Found and fixed a **colour bug in every reel**: each rgb->yuv hop used ffmpeg's BT.601 matrix under BT.709
+  tags; a grass green came out 21 levels off after ingest alone and shifted again at the final encode
+  (darker, hue-shifted greens and wood tones on every phone). Ingest, compositor and placeholder now convert
+  with 709 and tag it; untagged HD uploads are read as 709. Test checks five swatches as a 709 player sees the
+  final reel (<= 5 levels).
+- Shipped **resumable uploads**: 8 MB chunks with offsets, server keeps partial clips, GET says how much
+  arrived, out-of-step chunks refused (409), backoff + wait-for-online, "Signal dropped. Keeping what's sent
+  and retrying…", second press reuses the draft; .part files never reach the job or the runner. Browser e2e:
+  two forced connection resets on a 20 MB clip -> byte-identical clip, job queued.
+- Looked for CC footage/music again: archive.org is reachable but has no CC pressure-washing footage; FreePD
+  is offline; other CC0 music on archive.org has unverifiable provenance -> not used (DECISIONS).
+- Tests: 77 -> 110, all green locally (web build included).
+- Self-check notes that changed direction: (a) while testing close-ups the 4K vs mezzanine comparison showed a
+  colour mismatch; chasing it found the 601/709 bug, which affects every reel today, so it jumped the queue;
+  (b) the close-up gain on placeholder footage is modest (it has little fine detail) — proved it with a
+  high-frequency synthetic clip instead of trusting a look; (c) skipped NEXT #3 (email alerts) and #2 (online):
+  both blocked on accounts.
+- Grade: B+ (holds). Real, invisible-until-real-footage gains (colour accuracy, 4K close-ups, uploads that
+  survive bad signal) plus one visible design upgrade. Still no real footage, still not online.

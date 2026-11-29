@@ -78,3 +78,17 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Quote alerts = Web Push first** (free, no accounts; VAPID keys in the data folder). Email/SMS later as fallback.
 - **Fifth template = Deck cleaning.** Reveal = board-by-board cascade (eight bands). Stock VO 183 credits; this run
   spent 367 of the 400-credit budget.
+
+## Run 9 (2026-11-29)
+- **Process section = rail + plate.** Step number/name and a per-clip progress bar sit directly above the method
+  plate (one column). Templates with one action clip (driveway) get no rail; a single segment says nothing.
+- **Close-ups read the original upload** when it has >= 1.25x the canvas resolution (cap 2x for memory/runner
+  time). Portrait video and photos only; landscape (pan-cropped) clips keep the mezzanine. `CREWREEL_NO_DETAIL=1`
+  turns it off. Cost measured: ~+5% render time on 4K input.
+- **Colour pipeline is BT.709 everywhere** (convert with `out_color_matrix=bt709`, tag 709, tv range). Untagged
+  HD input is assumed 709. HDR keeps the zscale tonemap.
+- **Uploads are resumable**: 8 MB chunks, server-side offsets, no client-side upload library. Whole-file PUT still
+  accepted (older clients/tests). When a bucket arrives, this maps onto S3 multipart with the same client loop.
+- **No third-party music from archive.org/ccMixter** for customer reels: provenance can't be verified and a
+  Rights Manager claim on a contractor's ad is worse than a plain bed. Revisit with a licensed library when
+  there is revenue.

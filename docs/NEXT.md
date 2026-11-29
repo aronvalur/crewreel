@@ -1,18 +1,18 @@
 # Next (ranked)
-1. Real footage test set: as soon as Aron drops real before/after clips (or films with the new camera), render all
-   four templates, tune focus/busy thresholds and the alignment gate on real pixels; check the guided camera on
-   a real iPhone (MediaRecorder mp4, tilt permission, ghost alignment).
-2. Go online once a bucket exists (NEEDS_ARON): storage adapter (local | R2 via S3 API, presigned PUT from the
-   browser), job + lead records in the bucket (or Postgres), web on Render free with CREWREEL_PASSWORD +
-   `worker --remote github`. Until then keep everything runnable locally.
-3. Quote alerts by email/SMS as a fallback to push (Resend once a sending domain exists). Push covers phones that
-   turned alerts on; a request nobody sees is worth nothing.
-4. Music: the synth bed is the weakest-sounding part I can't judge by ear. Options: a better arranged synth bed
-   (drums, sidechain) measured against reference loudness/spectrum, or a royalty-free library once there's money.
-5. Accounts + per-business quote pages (`/q/<slug>`) when the second customer exists (Postgres).
-6. Feed version polish: its own poster, check the end card and hooks on real footage in 4:5.
-7. Upload robustness: resume after dropped connections (chunked PUT with offsets / multipart to the bucket).
-8. Per-job VO with business name/area once a product API key exists ({business} lines).
-9. Deck reveal on real footage: board bands are screen stripes, not detected boards; detect board direction
-   (Hough lines) and align the bands to the real boards.
-10. Quote page: optional photos from the homeowner, and "What happens next" line set by the contractor.
+1. Real footage test set: as soon as Aron drops real before/after clips (or films with the guided camera),
+   render all five templates, tune focus/busy thresholds and the alignment gate on real pixels; check the
+   4K close-ups and the 709 colour on a real iPhone clip (HDR + SDR), and the guided camera on a real phone.
+2. Go online once a bucket exists (NEEDS_ARON): storage adapter (local | R2 via S3 API), map resumable chunks to
+   S3 multipart (presigned part URLs, same client loop), job + lead records, web on Render free with
+   CREWREEL_PASSWORD + `worker --remote github`.
+3. Render memory: 5 parallel renders OOM-killed two in the sandbox. Measure peak RSS per render (4K detail
+   readers included) and cap concurrency in the worker; GitHub runners have 7 GB.
+4. Quote alerts by email/SMS as a fallback to push (Resend once a sending domain exists).
+5. Music: synth bed is still the part I can't judge by ear. Measure against reference loudness/spectrum; licensed
+   library once there is revenue (no unverifiable CC uploads, see DECISIONS run 9).
+6. Process rail polish on real footage: check contrast of the rail over bright skies/white siding (it relies on
+   the top scrim + text shadow); consider a subtle backing if real frames need it.
+7. Feed version polish: own poster, end card and hooks checked on real footage in 4:5.
+8. Accounts + per-business quote pages (`/q/<slug>`) when the second customer exists (Postgres).
+9. Per-job VO with business name/area once a product API key exists ({business} lines).
+10. Deck reveal on real footage: detect board direction (Hough lines) and align the bands to real boards.
