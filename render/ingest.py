@@ -41,7 +41,24 @@ def probe(path):
     dur = float(s.get("duration") or info.get("format", {}).get("duration") or 0)
     return dict(width=w, height=h, rotation=rot, duration=dur,
                 trc=s.get("color_transfer", ""), hdr=s.get("color_transfer", "") in HDR_TRC,
+                matrix=s.get("color_space", ""),
                 pix_fmt=s.get("pix_fmt", ""))
+
+
+# Colour: every rgb->yuv step writes BT.709 with the matching tags (what phones, Instagram and TikTok
+# assume for HD). ffmpeg's default matrix is BT.601: tagged 709 but encoded 601 turned greens ~12% darker
+# and hue-shifted at every hop (ingest, final encode). Untagged HD uploads are read as 709 for the same reason.
+ENC_709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
+TO_709 = "scale=out_color_matrix=bt709:out_range=tv"
+
+
+def input_vf(info):
+    """Filters that make ffmpeg read this upload's colour correctly (before any scaling)."""
+    if info.get("hdr"):
+        return tonemap_vf(True)
+    if info.get("matrix", "") in ("", "unknown") and max(info["width"], info["height"]) >= 1280:
+        return ["setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709"]
+    return []
 
 
 def tonemap_vf(hdr):
@@ -140,9 +157,8 @@ def saliency_track(frames, crop_w, fps=FPS, smooth_s=1.2, max_speed=.12):
 
 def encode(frames, out, fps=FPS):
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
-                          "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "fast",
-                          "-crf", "14", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709",
-                          "-color_trc", "bt709", out], stdin=subprocess.PIPE)
+                          "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-vf", TO_709, "-c:v", "libx264", "-preset", "fast",
+                          "-crf", "14", "-pix_fmt", "yuv420p", *ENC_709, out], stdin=subprocess.PIPE)
     n = 0
     for f in frames:
         p.stdin.write(np.ascontiguousarray(f).tobytes())
@@ -172,7 +188,7 @@ def ingest_image(src, out):
 
 def ingest_video(src, out, max_seconds=None):
     info = probe(src)
-    vf = tonemap_vf(info["hdr"])
+    vf = input_vf(info)
     # pass 1 (low res): bars + saliency
     pw = 360
     ph = max(2, int(round(pw * info["height"] / max(1, info["width"]) / 2)) * 2)
@@ -198,6 +214,7 @@ def ingest_video(src, out, max_seconds=None):
         frames = decode(src, pre + [f"scale={W}:{H}:force_original_aspect_ratio=increase", f"crop={W}:{H}"],
                         W, H, limit=max_seconds)
         meta["pan"] = None
+        meta["vf_pre"] = pre        # lets the renderer re-decode the original sharper for close-ups
         meta["frames"] = encode(frames, out)
         return meta
     # landscape: scale to full height, follow the action horizontally

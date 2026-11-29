@@ -38,9 +38,14 @@ def probe_frames(path):
 class Clip:
     """Sequential reader with hold-last-frame. Scales to cover 1080x1920, optional warp + zoom."""
 
-    def __init__(self, path, fps, warp=None, zoom=1.0, speed=1.0, stab=None):
+    def __init__(self, path, fps, warp=None, zoom=1.0, speed=1.0, stab=None, k=1.0, pre=None):
         self.path, self.fps, self.warp, self.zoom, self.speed = path, fps, warp, zoom, speed
         self.stab = stab or None              # per-frame lock to frame 0 (stabilize.track)
+        # k > 1: a detail reader. Decodes the ORIGINAL upload (pre = ingest's tonemap/bar-crop chain) at
+        # k x the canvas, with every 1080-space warp scaled to match, so close-ups keep the phone's real
+        # resolution instead of upscaling the 1080 mezzanine.
+        self.k, self.pre = k, pre or []
+        self.w, self.h = int(round(W * k / 2)) * 2, int(round(H * k / 2)) * 2
         self.is_image = path.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
         self.n = 1 if self.is_image else max(1, probe_frames(path))
         self.proc, self.idx, self.cur, self.prev, self.cache = None, -1, None, None, {}
@@ -48,7 +53,8 @@ class Clip:
     def _open(self):
         if self.proc:
             self.proc.kill()
-        vf = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={self.fps}"
+        vf = ",".join(self.pre + [f"scale={self.w}:{self.h}:force_original_aspect_ratio=increase:flags=bicubic",
+                                  f"crop={self.w}:{self.h}", f"fps={self.fps}", "format=rgb24"])
         self.proc = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-i", self.path, "-vf", vf,
                                       "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE,
                                      stderr=subprocess.DEVNULL)   # we kill readers early: no 'Broken pipe' spam
@@ -60,11 +66,14 @@ class Clip:
             S = self.stab[min(i, len(self.stab) - 1)]
             warp = stabilize.compose(warp, S) if warp is not None else S
         if warp is not None:
-            f = cv2.warpAffine(f, warp, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+            if self.k != 1.0:                 # same motion in k x pixel space: translation scales, rotation doesn't
+                warp = np.float32(warp).copy()
+                warp[:, 2] *= self.w / W
+            f = cv2.warpAffine(f, warp, (self.w, self.h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
         if self.zoom > 1.0001:
-            cw, ch = int(W / self.zoom), int(H / self.zoom)
-            x0, y0 = (W - cw) // 2, (H - ch) // 2
-            f = cv2.resize(f[y0:y0 + ch, x0:x0 + cw], (W, H), interpolation=cv2.INTER_CUBIC)
+            cw, ch = int(self.w / self.zoom), int(self.h / self.zoom)
+            x0, y0 = (self.w - cw) // 2, (self.h - ch) // 2
+            f = cv2.resize(f[y0:y0 + ch, x0:x0 + cw], (self.w, self.h), interpolation=cv2.INTER_CUBIC)
         return f
 
     def _seek(self, i):
@@ -73,12 +82,12 @@ class Clip:
         if self.proc is None or i < self.idx - 1:
             self._open()
         while self.idx < i:
-            b = self.proc.stdout.read(W * H * 3)
-            if len(b) < W * H * 3:          # clip shorter than probed: hold last
+            b = self.proc.stdout.read(self.w * self.h * 3)
+            if len(b) < self.w * self.h * 3:          # clip shorter than probed: hold last
                 self.n = max(1, self.idx + 1)
                 break
             self.idx += 1
-            self.prev, self.cur = self.cur, np.frombuffer(b, np.uint8).reshape(H, W, 3)
+            self.prev, self.cur = self.cur, np.frombuffer(b, np.uint8).reshape(self.h, self.w, 3)
         if i == self.idx - 1 and self.prev is not None:
             return self.prev
         return self.cur
@@ -108,6 +117,15 @@ class Clip:
         return f
 
 
+def detail_scale(r):
+    """How much sharper than the 1080 canvas a close-up can be drawn from this upload (1 = no gain).
+    Portrait video only (landscape clips are pan-cropped per frame); capped at 2x (4K) for memory."""
+    if os.environ.get("CREWREEL_NO_DETAIL") or not r or r.get("kind") != "video" or r.get("pan") or "vf_pre" not in r:
+        return 1.0
+    k = min(2.0, float(r.get("src_px", 1)))
+    return k if k >= 1.25 else 1.0
+
+
 def needed_seconds(plan, name):
     """Latest clip time a template asks of source `name` (how long the crew's clip must be)."""
     ts = [L.get("t", 0) for fp in plan["frames"] for L in fp["layers"] if L.get("src") == name]
@@ -123,14 +141,25 @@ def clip_speed(available_s, needed_s, floor=.5):
 
 
 def transform(img, zoom=1.0, fx=.5, fy=.5):
-    """Ken Burns: zoom >= 1 towards focus point (fx, fy)."""
-    if zoom <= 1.0001:
+    """Ken Burns: zoom >= 1 towards focus point (fx, fy). img may be a k x detail frame (same framing,
+    more pixels): the crop is taken in its own pixel space and resampled down to the canvas."""
+    k = img.shape[1] / W
+    if zoom <= 1.0001 and k == 1:
         return img
-    cw, ch = W / zoom, H / zoom
-    x0 = np.clip(fx * W - cw / 2, 0, W - cw)
-    y0 = np.clip(fy * H - ch / 2, 0, H - ch)
-    M = np.float32([[zoom, 0, -x0 * zoom], [0, zoom, -y0 * zoom]])
-    return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_LINEAR)
+    zoom = max(zoom, 1.0)
+    iw, ih = img.shape[1], img.shape[0]
+    cw, ch = iw / zoom, ih / zoom
+    x0 = np.clip(fx * iw - cw / 2, 0, iw - cw)
+    y0 = np.clip(fy * ih - ch / 2, 0, ih - ch)
+    s = zoom / k                                      # canvas px per source px
+    if s >= 1:
+        M = np.float32([[s, 0, -x0 * s], [0, s, -y0 * s]])
+        return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_LINEAR)
+    # downsampling a detail frame: sub-pixel crop first, then area-average (no aliasing on fine texture)
+    sw, sh = int(round(cw)), int(round(ch))
+    M = np.float32([[1, 0, -x0], [0, 1, -y0]])
+    crop = cv2.warpAffine(img, M, (sw, sh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    return cv2.resize(crop, (W, H), interpolation=cv2.INTER_AREA)
 
 
 def blur(img, px):
@@ -179,8 +208,10 @@ def render_layer(L, clips):
         img = clips[L["src"]].frame(L.get("t", 0)).astype(np.float32)
         img = into_box(img, L["box"], L.get("zoom", 1), L.get("fx", .5), L.get("fy", .5))
     else:
-        img = clips[L["src"]].frame(L.get("t", 0)).astype(np.float32)
-        img = transform(img, L.get("zoom", 1), L.get("fx", .5), L.get("fy", .5))
+        z = L.get("zoom", 1)
+        c = clips.get(L["src"] + "@detail") if z >= DETAIL_ZOOM else None
+        img = (c or clips[L["src"]]).frame(L.get("t", 0)).astype(np.float32)
+        img = transform(img, z, L.get("fx", .5), L.get("fy", .5))
         img = blur(img, L.get("blur", 0))
     if L.get("dim"):
         img = img * (1 - L["dim"])
@@ -198,14 +229,16 @@ def render_layer(L, clips):
     return img, a
 
 
+DETAIL_ZOOM = 1.25        # close-ups at or above this zoom read from the full-resolution upload when it has more pixels
 FEED_BAND = (285, 1635)   # 4:5 crop of the 9:16 canvas; templates keep text inside it (motion.js M.safe)
 
 
 def composite(frames_dir, plan, clips, out_path, fps, frame="reel"):
-    crop = ["-vf", f"crop={W}:{FEED_BAND[1] - FEED_BAND[0]}:0:{FEED_BAND[0]}"] if frame == "feed" else []
+    vf = ([f"crop={W}:{FEED_BAND[1] - FEED_BAND[0]}:0:{FEED_BAND[0]}"] if frame == "feed" else []) + [ingest.TO_709]
     enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
-                            "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", *crop, "-c:v", "libx264", "-preset", "medium",
-                            "-crf", "17", "-pix_fmt", "yuv420p", out_path], stdin=subprocess.PIPE)
+                            "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-vf", ",".join(vf), "-c:v", "libx264",
+                            "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", *ingest.ENC_709, out_path],
+                           stdin=subprocess.PIPE)
     ov_idx, ov = None, None
     for i, fp in enumerate(plan["frames"]):
         acc = np.zeros((H, W, 3), np.float32)
@@ -284,6 +317,7 @@ def main():
             continue
         out = os.path.join(mezz, name + (".png" if ext.lower() in ingest.IMAGE_EXT else ".mp4"))
         report[name] = ingest.ingest(os.path.join(args.footage, f), out, max_seconds=30)
+        report[name]["src"] = os.path.abspath(os.path.join(args.footage, f))
         r = report[name]
         print(f"ingest {f}: {r['kind']} hdr={r.get('hdr', False)} crop={r['crop']} pan={'yes' if r.get('pan') else 'no'}")
         for wmsg in r["warnings"]:
@@ -366,6 +400,11 @@ def main():
             if speed < 1:
                 print(f"{name}: clip is {have:.1f}s, slot needs {needed_seconds(plan, name):.1f}s -> {speed:.2f}x slow motion")
         clips[name] = Clip(p, fps, warp, zoom, speed, stab)
+        k = detail_scale(report.get(name))
+        if k > 1:
+            clips[name + "@detail"] = Clip(report[name]["src"], fps, warp, zoom, speed, stab, k=k,
+                                           pre=report[name].get("vf_pre"))
+            print(f"{name}: close-ups from the original upload at {k:.2f}x")
     silent = os.path.join(work, "silent.mp4")
     composite(work, plan, clips, silent, fps, args.frame)
     print(f"composite done at {time.time() - t0:.0f}s")
@@ -375,7 +414,7 @@ def main():
     audio.build_mix(plan["meta"], wav, work, vo_clips=vo_clips)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", args.out], check=True)
-    json.dump({k: {kk: vv for kk, vv in v.items() if kk != "activity"} for k, v in report.items()},
+    json.dump({k: {kk: vv for kk, vv in v.items() if kk not in ("activity", "src", "vf_pre")} for k, v in report.items()},
               open(os.path.splitext(args.out)[0] + ".footage.json", "w"), indent=1)
     print(f"reel -> {args.out} in {time.time() - t0:.0f}s")
     if not args.keep:

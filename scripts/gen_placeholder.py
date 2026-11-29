@@ -5,13 +5,15 @@ Creates procedural 'before', 'after' and 'action' clips for two surfaces:
 The 'after' clip is deliberately shot from a slightly different camera position
 (shift + rotation) so the auto-align step has something real to fix.
 
-usage: python scripts/gen_placeholder.py <surface> <outdir>
+usage: python scripts/gen_placeholder.py <surface> <outdir> [--4k]
+  --4k: before/after at 2160x3840 with real texture detail at that scale (tests close-up sharpness)
 """
 import os, subprocess, sys
 import numpy as np
 import cv2
 
 W, H, FPS = 540, 960, 30          # generated at half res, upscaled by ffmpeg
+OUT = (1080, 1920)
 rng = np.random.default_rng(7)
 
 
@@ -138,8 +140,9 @@ def cam(canvas, t, dx=0, dy=0, rot=0.0, ph=0.0):
 def write(path, frames):
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                           "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                          "-vf", "scale=1080:1920:flags=lanczos,noise=alls=6:allf=t",
-                          "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", path], stdin=subprocess.PIPE)
+                          "-vf", f"scale={OUT[0]}:{OUT[1]}:flags=lanczos:out_color_matrix=bt709:out_range=tv,noise=alls=6:allf=t",
+                          "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-colorspace", "bt709",
+                          "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", path], stdin=subprocess.PIPE)
     for f in frames:
         p.stdin.write(np.clip(f, 0, 255).astype(np.uint8).tobytes())
     p.stdin.close()
@@ -148,8 +151,8 @@ def write(path, frames):
 
 def main(kind, out):
     os.makedirs(out, exist_ok=True)
-    clean = base_surface(kind)
-    m = dirt_mask(kind)
+    clean = base_surface(kind, H * 2, W * 2)
+    m = dirt_mask(kind, H * 2, W * 2)
     dirty_img = dirty(clean, kind, m)
     n = FPS * 5
     write(f"{out}/before.mp4", (cam(dirty_img, i / FPS) for i in range(n)))
@@ -185,4 +188,6 @@ def main(kind, out):
 
 
 if __name__ == "__main__":
+    if "--4k" in sys.argv:               # 2x everything: canvas detail exists at 4K, not upscaled
+        W, H, OUT = 1080, 1920, (2160, 3840)
     main(sys.argv[1], sys.argv[2])
