@@ -68,3 +68,15 @@ def test_reveal_foley_lands_on_its_wipe_and_stays_under_the_whooshes(tmp_path):
     s, SR = audio.squeegee(1.3), audio.SR
     tail, body = np.abs(s[-int(.01 * SR):]).max(), np.abs(s[int(.9 * SR):int(1.25 * SR)]).max()
     assert body > .2 and tail < body                                   # builds, then a crisp stop
+
+
+def test_whooshes_travel_across_the_stereo_field(tmp_path):
+    """Cut whooshes pan from one side to the other (alternating), the impact thump stays centred."""
+    meta = {"duration": 5.0, "cuts": [1.0, 3.0], "impacts": [], "vo": []}
+    _, fx, _ = audio.mix_stems(meta, str(tmp_path))
+    SR = audio.SR
+    e = lambda a, b, ch: np.sqrt(np.mean(fx[int(a * SR):int(b * SR), ch] ** 2))
+    assert e(.70, .85, 0) > e(.70, .85, 1) and e(.95, 1.15, 1) > e(.95, 1.15, 0)     # first: left -> right
+    assert e(2.70, 2.85, 1) > e(2.70, 2.85, 0)                                       # second: right -> left
+    _, fx2, _ = audio.mix_stems({"duration": 3.0, "cuts": [], "impacts": [1.0], "vo": []}, str(tmp_path))
+    assert np.allclose(fx2[:, 0], fx2[:, 1])

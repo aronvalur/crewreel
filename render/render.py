@@ -426,6 +426,7 @@ def main():
 
     # 4. audio
     wav = os.path.join(work, "mix.wav")
+    plan["meta"]["seed"] = str(params.get("musicSeed", ""))       # per-job music variation, same for reel + feed
     audio.build_mix(plan["meta"], wav, work, vo_clips=vo_clips)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", args.out], check=True)

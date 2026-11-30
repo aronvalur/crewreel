@@ -76,6 +76,7 @@ def build_params(job):
         "url": prof.get("url") or os.environ.get("CREWREEL_PUBLIC_HOST", "crewreel.app").split("://")[-1].rstrip("/") + "/q",
         "accent": prof.get("accent") or "#7FD1FF",
         "cta": prof.get("cta") or "Get a free quote",
+        "musicSeed": job.get("id", ""),         # each reel gets its own key / chords / arp (render/music.py)
     }
     for k in ("hook", "method", "result"):
         if job.get("params", {}).get(k):

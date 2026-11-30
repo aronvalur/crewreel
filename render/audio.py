@@ -1,64 +1,17 @@
 """Reel audio: music bed + transition sounds + optional ElevenLabs voiceover, mixed to -14 LUFS.
 
-The bed is synthesised (no licence issues) until we have a royalty-free library:
-warm I-V-vi-IV pad with soft plucked arpeggio and a gentle pulse, 100 bpm.
+The bed (render/music.py) is synthesised (no licence issues) and arranged on the edit: filtered intro,
+build, drop on the reveal, stripped-back end card; stereo. The mix is stereo with voice and fx centred.
 Whooshes land on every cut in meta['cuts']; a soft low 'thump' marks meta['impacts'].
 VO lines (meta['vo'] = [{at, text}]) are rendered with ElevenLabs when ELEVENLABS_API_KEY
 is set; the bed ducks ~9 dB under the voice. Without a key the reel ships without VO.
 """
 import json, os, subprocess, urllib.request
 import numpy as np
+from music import arrange
 
 SR = 48000
-BPM = 100
 rng = np.random.default_rng(3)
-
-
-def _note(f, dur, amp, attack=.02, release=.3, harmonics=(1, .5, .25, .12)):
-    t = np.arange(int(dur * SR)) / SR
-    w = sum(a * np.sin(2 * np.pi * f * (k + 1) * t + k) for k, a in enumerate(harmonics))
-    env = np.minimum(1, t / attack) * np.exp(-np.maximum(0, t - attack) / release)
-    return amp * w * env
-
-
-def _pad(f, dur, amp):
-    t = np.arange(int(dur * SR)) / SR
-    w = sum(np.sin(2 * np.pi * f * d * t) for d in (0.997, 1.0, 1.003)) / 3
-    w += .3 * np.sin(2 * np.pi * f * 2 * t)
-    env = np.minimum(1, t / .6) * np.minimum(1, (dur - t) / .6)
-    return amp * w * env
-
-
-def music_bed(duration):
-    n = int(duration * SR) + SR
-    out = np.zeros(n)
-    beat = 60 / BPM
-    # C major-ish in a low register: C G Am F
-    chords = [(130.8, 164.8, 196.0), (98.0, 123.5, 146.8), (110.0, 130.8, 164.8), (87.3, 110.0, 130.8)]
-    bar = 4 * beat
-    k = 0
-    pos = 0.0
-    while pos < duration:
-        ch = chords[k % 4]
-        for f in ch:
-            p = _pad(f, bar + .3, .05)
-            add(out, p, pos)
-        b = _note(ch[0] / 2, bar, .10, attack=.01, release=1.2, harmonics=(1, .2))
-        add(out, b, pos)
-        for j in range(8):  # eighth-note arpeggio, soft
-            f = ch[j % 3] * (2 if j % 4 < 2 else 4)
-            nt = _note(f, .5, .035 * (1 if j % 2 == 0 else .6), attack=.005, release=.18)
-            add(out, nt, pos + j * beat / 2)
-        for j in range(4):  # soft pulse (felt kick)
-            t = np.arange(int(.25 * SR)) / SR
-            kick = .12 * np.sin(2 * np.pi * (55 + 60 * np.exp(-t * 30)) * t) * np.exp(-t * 14)
-            add(out, kick, pos + j * beat)
-        pos += bar
-        k += 1
-    out = out[: int(duration * SR)]
-    t = np.arange(len(out)) / SR
-    out *= np.minimum(1, t / 1.0) * np.minimum(1, (duration - t) / 1.5)
-    return out
 
 
 def whoosh(dur=.55):
@@ -117,6 +70,17 @@ def rinse(dur=1.9):
 
 
 SFX = {"squeegee": squeegee, "rinse": rinse}
+
+
+def _centre(x):
+    return np.stack([x, x], 1) * np.sqrt(.5)
+
+
+def _sweep(x, direction=1, width=.6):
+    """Equal-power pan that travels from one side to the other over the clip (a whoosh that moves)."""
+    p = direction * width * np.linspace(-1, 1, len(x))
+    a = (p + 1) * np.pi / 4
+    return np.stack([x * np.cos(a), x * np.sin(a)], 1)
 
 
 def add(buf, clip, at):
@@ -311,20 +275,20 @@ def _echo(x):
 def mix_stems(meta, work, vo_clips=None):
     """Levelled stems (music, fx, vo) at SR, same length. Split out so tests can check balance."""
     dur = meta["duration"]
-    music = music_bed(dur)
-    fx = np.zeros_like(music)
-    for c in meta.get("cuts", []):
+    music = arrange(dur, meta)                     # stereo (n, 2), arranged on the edit (render/music.py)
+    fx = np.zeros((len(music), 2))
+    for i, c in enumerate(meta.get("cuts", [])):
         if 0 < c < dur:
-            add(fx, whoosh(), c - .32)
+            add(fx, _sweep(whoosh(), 1 if i % 2 == 0 else -1), c - .32)   # travels across, alternating direction
     for c in meta.get("impacts", []):
         if 0 < c < dur:
-            add(fx, thump(), c)
+            add(fx, _centre(thump()), c)
     # template-specific foley that matches the reveal (meta['sfx'] = [{at, dur, kind}]), kept under the
     # whooshes: it should be felt more than heard
     for e in meta.get("sfx", []):
         if e.get("kind") in SFX and 0 <= e["at"] < dur:
-            add(fx, .55 * SFX[e["kind"]](max(.3, float(e.get("dur", 1.2)))), e["at"])
-    vo = np.zeros_like(music)
+            add(fx, _sweep(.55 * SFX[e["kind"]](max(.3, float(e.get("dur", 1.2)))), 1, .35), e["at"])
+    vo = np.zeros(len(music))
     if vo_clips:                                   # pre-rendered take, already split per line
         for line, clip in zip(meta.get("vo", []), vo_clips):
             fade = np.minimum(1, np.minimum(np.arange(len(clip)), np.arange(len(clip))[::-1]) / (.012 * SR))
@@ -342,15 +306,21 @@ def mix_stems(meta, work, vo_clips=None):
         vo = _gain(vo, _active_db(vo), VO_DB)
     music = _echo(_gain(music, _db(music), BED_DB if has_vo else BED_DB + 6))
     if has_vo:
-        music = music * (1 - (1 - 10 ** (DUCK_DB / 20)) * _envelope(vo))
+        music = music * (1 - (1 - 10 ** (DUCK_DB / 20)) * _envelope(vo))[:, None]
     if np.abs(fx).max() > 0:
         fx = _echo(fx * 10 ** (FX_PEAK_DB / 20) / np.abs(fx).max())
     return music, fx, vo
 
 
+def _stereo16(x):
+    x = x if x.ndim == 2 else np.repeat(x[:, None], 2, axis=1)
+    return (np.clip(x, -1, 1) * 32767).astype(np.int16)
+
+
 def _limit(x, ceiling=10 ** (-2.0 / 20), look=.005, release=.08):
     """Look-ahead peak limiter: gain never lets |x| exceed ceiling; smooth release, no clicks."""
-    need = np.minimum(1.0, ceiling / (np.abs(x) + 1e-12))
+    pk = np.abs(x).max(1) if x.ndim == 2 else np.abs(x)
+    need = np.minimum(1.0, ceiling / (pk + 1e-12))
     n = int(look * SR)
     # min over the look-ahead window so the gain is already down when the peak arrives
     from numpy.lib.stride_tricks import sliding_window_view
@@ -362,14 +332,14 @@ def _limit(x, ceiling=10 ** (-2.0 / 20), look=.005, release=.08):
     for i in range(len(g)):                   # instant attack, exponential release
         cur = g[i] if g[i] < cur else r * cur + (1 - r) * g[i]
         out[i] = cur
-    return x * out
+    return x * (out[:, None] if x.ndim == 2 else out)
 
 
 def _lufs(x):
-    """Integrated loudness (LUFS) of a mono signal played on both channels, via ffmpeg ebur128."""
+    """Integrated loudness (LUFS) via ffmpeg ebur128; mono input is played on both channels."""
     import wave, tempfile
     with tempfile.NamedTemporaryFile(suffix=".wav") as f:
-        st = np.repeat((np.clip(x, -1, 1) * 32767).astype(np.int16)[:, None], 2, axis=1)
+        st = _stereo16(x)
         with wave.open(f.name, "wb") as w:
             w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(st.tobytes())
         r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", f.name, "-af", "ebur128", "-f", "null", "-"],
@@ -393,9 +363,9 @@ def normalise(x, target=-14.0, passes=6):
 
 def build_mix(meta, out_wav, work, vo_clips=None):
     music, fx, vo = mix_stems(meta, work, vo_clips)
-    y = normalise(music + fx + vo)[: int(meta["duration"] * SR)]
+    y = normalise(music + fx + vo[:, None])[: int(meta["duration"] * SR)]
     import wave
-    st = np.repeat((np.clip(y, -1, 1) * 32767).astype(np.int16)[:, None], 2, axis=1)
+    st = _stereo16(y)
     with wave.open(out_wav, "wb") as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(st.tobytes())
     return out_wav
