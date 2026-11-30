@@ -103,3 +103,19 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Trial sign-ups = interest capture until Stripe**: stored with utm_*/fbclid, listed at `/signups`; Aron sets each
   one up and emails the login himself. No card asked, so the page may say "No card needed for the trial" — change
   that line the day Stripe asks for one.
+
+## Run 11 (2026-11-30)
+- **End-card backdrop is graded, not dimmed**: `tone: {luma: 34, sat: 1.35, fall: .4, lift: accent}` — every reel's
+  last frame has the same deep backdrop whatever the footage. Use `tone` for any future text-over-footage backdrop.
+- **Close-up framing penalises crops that slice through objects** (windows/doors judged on both frames). Weight .7
+  at a border objectness of .35; change-score still decides between clean views.
+- **Result VO line starts 0.1–1.0 s after the reveal impact** in every template (test enforces).
+- **Before/after are colour-matched from unchanged pixels**, halfway, capped ±25 % exposure / ±12 % WB; no grade
+  when the stable set's log-ratio spread (p90–p10) ≥ 0.30, full at ≤ 0.12; the clean-up keeps ≥ 60 % of its
+  lightness change. Conservative on purpose: an un-matched reel looks amateur, a mis-matched one lies.
+  `CREWREEL_NO_MATCH=1` disables.
+- **Plan = env per deployment until accounts** (`CREWREEL_PLAN`, `CREWREEL_ENFORCE_LIMITS`). Counted: queued /
+  rendering / done in the UTC calendar month; failed renders and drafts don't count. Usage always visible.
+- **Commons media is test-only** if it ever downloads: CC BY/BY-SA clips may be used to tune the pipeline, never in
+  customer reels, ads or the landing page.
+- No ElevenLabs credits spent this run (0 / 400).

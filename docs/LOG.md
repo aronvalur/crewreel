@@ -174,3 +174,35 @@
 - Shipped **trial sign-ups**: POST /api/signups (validation, honeypot), stored with utm_*/fbclid; `/signups` lists
   them behind sign-in. Wrote `docs/ADS.md` (three ad concepts). Tests 110 → 116.
 - Grade: A- on completeness, B+ on what matters most (no real footage, not online).
+
+## 2026-11-30 — run 11 (nightly)
+- Push access works again. Restored runs 9b + 10 from the project patch (music arranged on the edit, stereo mix,
+  per-job beds; landing page /start, trial sign-ups, ADS.md) as two commits; 116 tests green, pushed.
+- Self-review (house wash on placeholder footage, 20 s, VO take): weakest were (1) end card backdrop: a flat dim of
+  grey siding left a muddy mid-grey (#454545) behind the CTA; (2) close-ups cropped straight through a window at
+  the frame edge; (3) "Same day. No damage." was spoken 0.8 s before the reveal, over the still-dirty wall.
+- Shipped **graded end-card backdrop** (`render.tone`): blurred after frame scaled to one deep luma, colour kept as a
+  tint, falloff to the bottom, a touch of the accent. Grey siding now ends on a deep green-grey; text contrast
+  fixed for any footage. Test across grey/bright/dark/green inputs + WCAG check on the area line.
+- Shipped **clean close-up framing** (`focus.edge_cut`): views whose most-zoomed crop border runs through a
+  window/door are penalised. Proven on a synthetic wall (old code sliced the window; new doesn't). On the
+  placeholder house the UI-zone limits leave no clean view, so the crop there is unchanged — honest limit.
+- Fixed **VO timing** in house wash (result line after the reveal impact); test holds all five templates to it.
+- Shipped **before/after colour match** (`render/match.py`): light + white balance graded from the unchanged parts
+  (sky, trim, lawn), split halfway, capped, backs off when the "unchanged" pixels disagree, never shrinks the
+  clean-up by more than 40 %. Synthetic tests pass (recovers a 1.25/1.18/1.09 relight to within ~3 %). The
+  placeholder footage has grime on everything (even windows), so it correctly refuses to grade there: this one
+  only proves itself on real footage.
+- Shipped **monthly allowance** (Starter 8 / Pro 25): usage on the home screen, New reel warns before filming
+  when none are left, API refuses past the limit; enforcement off until `CREWREEL_ENFORCE_LIMITS=1` (with Stripe).
+- Real footage: Wikimedia Commons API answers now and lists real CC pressure-washing clips (rotary surface
+  cleaner, Kärcher wand, driveway), but every media download from the build machine gets HTTP 429 (shared IP);
+  stills via thumbnails work. Not used in any reel.
+- Measured: render 188 s for a 20 s reel on 2 vCPU: overlay capture 67 s, composite ~100 s (decoder pipes +
+  x264 waits dominate; numpy is ~12 s of it). Encoder preset change saves nothing measurable. Not worth chasing yet.
+- Tests: 116 → 129, all green.
+- Self-check notes that changed direction: (a) chased real footage first (Commons) since it's the #1 blocker —
+  dead end after 3 tries, moved on; (b) dropped render-speed work after profiling showed no cheap win; (c) skipped
+  the ad composition (NEXT #3) because every version would need test footage on screen.
+- Grade: B+ (holds). Four real reel-quality fixes (two visible on any footage, two that only matter on real
+  footage) and plan limits. Still no real footage, still not online.

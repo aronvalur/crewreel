@@ -11,4 +11,7 @@ Only things that physically need you (accounts, money, publishing, messaging). E
    runners). I'll do the rest (sign-in is built; I'll set the password and send it to you).
 3. Later: a domain + Resend sending domain (quote-request alerts to contractors), ElevenLabs API key for the
    product (reels that say the business name), Stripe, the Meta ad account.
-4. Anything public (ads, posts, emails) stays yours to approve.
+4. Listen to one reel and tell me if the music sits right under the voice (I can only measure it).
+5. Review the landing page copy at /start (pricing, "No card needed for the trial", FAQ) before any ad points at it.
+   Trial sign-ups show at /signups; until Stripe exists you set each one up and email them the login.
+6. Anything public (ads, posts, emails) stays yours to approve.
