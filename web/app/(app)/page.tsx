@@ -2,11 +2,13 @@ import Link from "next/link";
 import { listJobs, getProfile, type Job } from "@/lib/store";
 import { templateById } from "@/lib/templates";
 import { statusText } from "@/lib/status";
+import { usage } from "@/lib/plan";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const [jobs, profile] = await Promise.all([listJobs(), getProfile()]);
+  const u = usage(jobs);
   return (
     <>
       <div className="head">
@@ -14,6 +16,9 @@ export default async function Home() {
           <h1>Your reels</h1>
           <p className="muted" style={{ marginTop: 6 }}>Film the job, upload the clips, get back a reel ready to post.</p>
         </div>
+        <p className="muted small usage" title={`Resets ${new Date(u.resets).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`}>
+          {`${u.used} of ${u.limit} reels this month · ${u.name}`}
+        </p>
       </div>
 
       {!profile.business && (

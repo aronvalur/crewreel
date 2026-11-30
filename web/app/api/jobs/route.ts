@@ -5,6 +5,7 @@ import path from "path";
 import { getJob, jobDir, saveJob, listJobs } from "@/lib/store";
 import { templateById } from "@/lib/templates";
 import { PHOTO_EXT, VIDEO_EXT } from "@/lib/upload";
+import { usage, blocked, limitMessage } from "@/lib/plan";
 
 export const runtime = "nodejs";
 
@@ -35,6 +36,8 @@ export async function POST(req: Request) {
     files[slot.name] = f;
   }
   if (missing.length) return NextResponse.json({ error: `Still missing: ${missing.join(", ")}.` }, { status: 400 });
+  const u = usage(await listJobs());
+  if (blocked(u)) return NextResponse.json({ error: limitMessage(u), limit: true }, { status: 403 });
 
   const fields = (body.fields || {}) as Record<string, unknown>;
   const params: Record<string, string> = {};

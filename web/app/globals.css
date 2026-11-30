@@ -190,3 +190,8 @@ button.q-shot { position: relative; border: 0; padding: 0; cursor: pointer; disp
 .q-watch { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.9); display: grid; place-items: center; padding: 16px; }
 .q-watch video { max-width: 100%; max-height: 100%; aspect-ratio: 9 / 16; border-radius: 14px; background: #000; }
 .q-close { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; color: #fff; }
+
+/* monthly allowance (lib/plan.ts) */
+.usage { font-variant-numeric: tabular-nums; margin: 0 0 4px; }
+.card.limit { background: var(--warn-bg); border-color: transparent; }
+.card.limit h2 { color: var(--warn); }

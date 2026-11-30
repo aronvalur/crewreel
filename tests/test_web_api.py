@@ -388,3 +388,52 @@ def test_trial_signup_keeps_the_ad_it_came_from(server, tmp_path):
     assert s["src"] == {"utm_source": "facebook", "utm_campaign": "driveway-v1", "fbclid": "abc"}
     html = urllib.request.urlopen(base + "/signups").read().decode()
     assert "Shine Exterior" in html and "facebook · driveway-v1" in html
+
+
+@pytest.fixture(scope="module")
+def limited(tmp_path_factory):
+    """A Starter deployment with limits switched on (CREWREEL_ENFORCE_LIMITS=1)."""
+    data = tmp_path_factory.mktemp("limited")
+    s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+    p = subprocess.Popen(["npx", "next", "start", "-p", str(port)], cwd=WEB, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         env={**os.environ, "CREWREEL_DATA": str(data), "CREWREEL_PLAN": "starter", "CREWREEL_ENFORCE_LIMITS": "1"})
+    base = f"http://127.0.0.1:{port}"
+    for _ in range(60):
+        try:
+            urllib.request.urlopen(base + "/api/jobs", timeout=1); break
+        except Exception:
+            time.sleep(.5)
+    yield base, data
+    p.terminate(); p.wait()
+
+
+def _job(data, jid, status, created):
+    d = data / "jobs" / jid
+    d.mkdir(parents=True)
+    (d / "job.json").write_text(json.dumps({"id": jid, "createdAt": created, "template": "driveway", "title": "x",
+                                            "status": status, "params": {}, "files": {}}))
+
+
+def test_monthly_allowance_counts_real_reels_and_stops_at_the_limit(limited):
+    import datetime
+    base, data = limited
+    now = datetime.datetime.now(datetime.timezone.utc)
+    this = now.strftime("%Y-%m-01T08:00:00.000Z")
+    last = (now.replace(day=1) - datetime.timedelta(days=3)).strftime("%Y-%m-%dT08:00:00.000Z")
+    for i in range(7):
+        _job(data, f"20260101-aaaa000{i}", "done", this)
+    _job(data, "20260101-bbbb0000", "failed", this)                       # failed render: doesn't count
+    _job(data, "20260101-cccc0000", "done", last)                         # last month: doesn't count
+    u = call(base, "GET", "/api/usage")[1]
+    assert (u["used"], u["limit"], u["left"], u["blocked"]) == (7, 8, 1, False)
+    assert "7 of 8 reels this month" in urllib.request.urlopen(base + "/").read().decode()
+    # the 8th goes through end to end
+    jid = draft(base)
+    for slot, name in (("before", "b.jpg"), ("action1", "a.mp4"), ("after", "c.jpg")):
+        assert put(base, jid, slot, name, b"x")[0] == 200
+    assert call(base, "POST", "/api/jobs", {"draft": jid, "template": "driveway"})[0] == 201
+    # the 9th is stopped before anything is uploaded, with a message that says what to do
+    code, body = call(base, "POST", "/api/drafts")
+    assert code == 403 and body["limit"] and "8 reels on Starter" in body["error"] and "Pro" in body["error"]
+    u = call(base, "GET", "/api/usage")[1]
+    assert u["blocked"] and u["message"] == body["error"]

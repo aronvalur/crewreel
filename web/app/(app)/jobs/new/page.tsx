@@ -77,6 +77,9 @@ export default function NewReel() {
   // where it stopped, and pressing the button again after a failure reuses the same draft.
   const draft = useRef<string | null>(null);
   const [note, setNote] = useState("");
+  // monthly allowance (lib/plan.ts): say so before anyone films for a reel they can't make this month
+  const [quota, setQuota] = useState<{ blocked: boolean; message: string; left: number; enforced: boolean } | null>(null);
+  useEffect(() => { fetch("/api/usage").then(r => r.ok ? r.json() : null).then(setQuota).catch(() => {}); }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -86,7 +89,7 @@ export default function NewReel() {
     try {
       if (!draft.current) {
         const d = await fetch("/api/drafts", { method: "POST" });
-        if (!d.ok) throw new Error("Couldn't start the upload. Try again.");
+        if (!d.ok) throw new Error((await d.json().catch(() => ({}))).error || "Couldn't start the upload. Try again.");
         draft.current = (await d.json()).id as string;
       }
       const id = draft.current;
@@ -118,6 +121,15 @@ export default function NewReel() {
     <form onSubmit={submit} style={{ maxWidth: 720 }}>
       <h1>New reel</h1>
       <p className="muted" style={{ marginTop: 6 }}>Three steps. Takes about a minute once you have the clips.</p>
+      {quota?.blocked && (
+        <div className="card limit" role="status" style={{ marginTop: 20 }}>
+          <h2>No reels left this month</h2>
+          <p className="muted" style={{ marginTop: 6 }}>{quota.message} Clips you film now stay on this phone until then.</p>
+        </div>
+      )}
+      {quota && !quota.blocked && quota.enforced && quota.left <= 2 && (
+        <p className="muted small" style={{ marginTop: 10 }}>{quota.left === 1 ? "1 reel" : `${quota.left} reels`} left this month.</p>
+      )}
 
       <section className="section">
         <h2>1. Style</h2>
