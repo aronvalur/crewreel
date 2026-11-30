@@ -343,3 +343,48 @@ def test_phone_upload_resumes_after_signal_loss(server, tmp_path):
     assert (data / "jobs" / jid / "in" / "action1.mov").read_bytes() == big
     assert out["bytes"] <= len(big) + 2 * 8 * 1024 * 1024        # only the two dropped chunks were resent
     assert out["notes"], out                                      # the crew was told what's happening
+
+
+def test_landing_page_is_public_and_signups_stay_private(locked):
+    """The ad's landing page and its trial form work without sign-in; the list of sign-ups needs it."""
+    base, data = locked
+    op = urllib.request.build_opener(NoRedirect)
+    def status(path):
+        try:
+            return op.open(base + path).status
+        except urllib.error.HTTPError as e:
+            return e.code
+    assert status("/start") == 200 and status("/start?plan=pro&utm_source=fb") == 200
+    assert status("/signups") == 307
+    assert call(base, "POST", "/api/signups", {"name": "Bo", "business": "Bo Wash", "email": "bo@example.com"})[0] == 201
+    assert len(list((data / "signups").glob("*.json"))) == 1
+
+
+def test_trial_signup_keeps_the_ad_it_came_from(server, tmp_path):
+    base, data = server
+    code, body = call(base, "POST", "/api/signups", {"name": "Ann", "business": "Ann's Wash", "email": "nope"})
+    assert code == 400 and "email" in body["error"]
+    assert call(base, "POST", "/api/signups", {"name": "Bot", "business": "x", "email": "b@x.io", "website": "spam"})[0] == 201
+    assert not (data / "signups").exists()                                   # honeypot: nothing stored
+    # through the real page on a phone: plan from the pricing button, utm params from the ad link
+    js = """
+    const { chromium, devices } = require('playwright');
+    (async () => {
+      const base = process.argv.at(-1); const b = await chromium.launch();
+      const p = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
+      await p.goto(base + '/start?plan=pro&utm_source=facebook&utm_campaign=driveway-v1&fbclid=abc#trial');
+      const noScroll = await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+      await p.fill('input[name=name]', 'Ann Lee'); await p.fill('input[name=business]', 'Shine Exterior');
+      await p.fill('input[name=email]', 'Ann@Shine.co'); await p.selectOption('select[name=trade]', 'Soft washing');
+      await p.click('form.lp-form button'); await p.waitForSelector('.lp-done');
+      console.log(JSON.stringify({ noScroll })); await b.close();
+    })();"""
+    r = subprocess.run(["node", "-e", js, base], capture_output=True, text=True, cwd=ROOT, timeout=90)
+    assert r.returncode == 0, r.stderr[-1200:]
+    assert json.loads(r.stdout)["noScroll"]                                  # no sideways scroll on a phone
+    [f] = list((data / "signups").glob("*.json"))
+    s = json.loads(f.read_text())
+    assert s["plan"] == "pro" and s["email"] == "ann@shine.co" and s["trade"] == "Soft washing"
+    assert s["src"] == {"utm_source": "facebook", "utm_campaign": "driveway-v1", "fbclid": "abc"}
+    html = urllib.request.urlopen(base + "/signups").read().decode()
+    assert "Shine Exterior" in html and "facebook · driveway-v1" in html

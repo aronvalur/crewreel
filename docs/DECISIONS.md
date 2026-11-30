@@ -92,3 +92,14 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **No third-party music from archive.org/ccMixter** for customer reels: provenance can't be verified and a
   Rights Manager claim on a contractor's ad is worse than a plain bed. Revisit with a licensed library when
   there is revenue.
+- **Music is arranged on the edit, not looped** (`render/music.py`, run 9b, applied run 11): bar downbeat phased
+  onto the reveal (`impacts[0]`), tempo 96–112 chosen so the end card (`cuts[-1]`) lands on a beat; filtered intro →
+  one-bar build → drop with kick/clap/hats/bass + gentle sidechain → drums out under the CTA. Stereo bed, voice +
+  thump centred, whooshes sweep across. Per-job variety seeded by job id. Keep the META convention in new templates.
+- **Landing page lives at `/start`** in the same Next app (public, like /q); the app home stays behind sign-in.
+  Split hosts later (marketing domain vs app) when there are accounts. Its look has its own tokens (`app/start/start.css`).
+- **Landing page shows only real customer reels**, listed by hand in `web/public/showcase/showcase.json` with
+  `permission: true`. With none, the hero explains the reel as an edit timeline — no test footage, no stock, no AI.
+- **Trial sign-ups = interest capture until Stripe**: stored with utm_*/fbclid, listed at `/signups`; Aron sets each
+  one up and emails the login himself. No card asked, so the page may say "No card needed for the trial" — change
+  that line the day Stripe asks for one.

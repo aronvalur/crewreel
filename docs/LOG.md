@@ -162,3 +162,15 @@
   both blocked on accounts.
 - Grade: B+ (holds). Real, invisible-until-real-footage gains (colour accuracy, 4K close-ups, uploads that
   survive bad signal) plus one visible design upgrade. Still no real footage, still not online.
+
+## 2026-11-29 — run 9b (parallel nightly, couldn't push; applied in run 11)
+- A second run 9 shipped **music that follows the edit** (`render/music.py`: downbeat on the reveal, build + drop,
+  drums out under the CTA), a stereo mix with travelling whooshes, and per-job music variety seeded by job id.
+
+## 2026-11-30 — run 10 (nightly, couldn't push; applied in run 11)
+- Shipped **landing page `/start`** (public): headline + trial CTA; the reel explained as an edit timeline instead of
+  test footage; how it works; "Real footage. Nothing faked." + six outputs; five job types; pricing $49 (8 reels) /
+  $99 (25 reels), 7-day trial; trial form; FAQ. Phone-first, no sideways scroll at 390 px.
+- Shipped **trial sign-ups**: POST /api/signups (validation, honeypot), stored with utm_*/fbclid; `/signups` lists
+  them behind sign-in. Wrote `docs/ADS.md` (three ad concepts). Tests 110 → 116.
+- Grade: A- on completeness, B+ on what matters most (no real footage, not online).

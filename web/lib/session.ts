@@ -40,8 +40,8 @@ export function passwordOk(given: string) {
 // What homeowners may reach without signing in: the quote page, its form post, finished reels + posters
 // (they're the proof on the quote page; ids are unguessable and the reels are made to be posted publicly).
 export function isPublic(path: string, method: string) {
-  return path === "/q" || path === "/login" ||
-    (path === "/api/leads" && method === "POST") ||
+  return path === "/q" || path === "/login" || path === "/start" || path.startsWith("/showcase/") ||
+    (path === "/api/leads" && method === "POST") || (path === "/api/signups" && method === "POST") ||
     /^\/api\/files\/[a-z0-9-]{6,40}\/(poster\.jpg|reel\.mp4)$/.test(path) ||
     path.startsWith("/_next/") || path.startsWith("/fonts/") || path.startsWith("/icons/") ||
     path === "/manifest.webmanifest" || path === "/sw.js" || path === "/favicon.ico";
