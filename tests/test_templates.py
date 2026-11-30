@@ -124,3 +124,17 @@ def test_process_rail_tracks_clips_and_sits_with_the_plate(tpl, names, n, where,
     assert a["bottom"] <= a["ptop"] and a["ptop"] - a["bottom"] < 60
     y0, y1 = (330, 1920 - 600) if frame == "reel" else (285 + 60, 1635 - 60)
     assert a["top"] >= y0 - 1 and a["pbottom"] <= y1 + 1
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "windows", "deck"])
+def test_result_line_is_spoken_after_the_reveal_lands(tpl, tmp_path):
+    """'Same day. No damage.' over a still-dirty wall undercuts the reveal: the result VO line starts just
+    after the reveal impact (the music drop), never before it."""
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "render"))
+    import render
+    p = tmp_path / "p.json"
+    p.write_text("{}")
+    m = render.template_meta(os.path.join(ROOT, "templates", tpl, "index.html"), str(p))
+    hit, at = m["impacts"][0], m["vo"][2]["at"]
+    assert hit + .1 <= at <= hit + 1.0, (tpl, hit, at)
