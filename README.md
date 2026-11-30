@@ -53,10 +53,11 @@ claimed by the worker with an O_EXCL lock. Swap for Postgres + a bucket when it 
 
 `render/render.py`: ingest every upload (`render/ingest.py`: HDR→SDR tonemap, rotation, EXIF, letterbox removal,
 landscape → action-following 9:16 crop, activity profile so text avoids the subject, quality hints) →
-align before/after (`render/align.py`) → focus + calm bands (`render/focus.py`: close-ups aim where the clean-up
+align before/after (`render/align.py`) → colour-match them on what didn't change (`render/match.py`: light and
+white balance between the two visits, never grading the clean-up away) → focus + calm bands (`render/focus.py`: close-ups aim where the clean-up
 shows most, hooks avoid the subject) → overlay PNGs + plan (`render/overlay.js`) → tripod-lock before/after
 (`render/stabilize.py`) →
-numpy composite (short clips play in blended slow motion, down to 0.5x) → x264 → audio (`render/audio.py`: synth bed, whooshes, ElevenLabs VO if `ELEVENLABS_API_KEY` +
+numpy composite (short clips play in blended slow motion, down to 0.5x) → x264 → audio (`render/audio.py` + `render/music.py`: bed arranged on the edit, whooshes, ElevenLabs VO if `ELEVENLABS_API_KEY` +
 `ELEVENLABS_VOICE_ID` are set, ducking, loudnorm) → mp4.
 
 Docs: `docs/STRATEGY.md`, `docs/LOG.md`, `docs/NEXT.md`, `docs/NEEDS_ARON.md`.

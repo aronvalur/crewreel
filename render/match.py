@@ -1,0 +1,98 @@
+"""Colour-match the before and after shots.
+
+The crew films the before at 8 am in shade and the after at noon in sun (or the phone re-meters). In a split
+reveal that shows as a hard brightness/white-balance edge across things that never changed — sky, windows,
+trim, lawn — the tell of a cheap edit, and it either exaggerates or hides the real clean-up. An editor would
+grade the two shots to match. So do we, from the parts of the frame that did NOT change:
+
+  stable pixels   lowest before->after change (focus.change_map: global exposure shift already removed),
+                  not clipped, not near-black
+  gain            per channel, in linear light, after/before over the stable pixels (trimmed means)
+  meet halfway    before *= sqrt(g), after /= sqrt(g): neither shot drifts far from what the phone saw
+  consistency     a real light change moves every unchanged pixel by the same ratio; a wide spread means the
+                  "unchanged" set is really part of the clean-up -> back off (none above 0.30 log spread)
+  safety          the clean-up itself (most-changed pixels) must keep >= 60 % of its lightness change and its
+                  direction; otherwise the correction is scaled back. Never more than +-25 % exposure or
+                  +-12 % white balance. Too few stable pixels -> no correction.
+
+Returns per-clip 256-entry LUTs applied by the compositor (cv2.LUT on uint8, cheap per frame).
+"""
+import cv2
+import numpy as np
+
+import focus
+
+GAMMA = 2.2
+
+
+def _lin(x):
+    return (np.asarray(x, np.float32) / 255.0) ** GAMMA
+
+
+def lut_for(gain):
+    """(256, 3) uint8 LUT: multiply linear light by gain per channel."""
+    v = np.arange(256, dtype=np.float32) / 255.0
+    out = [np.clip((v ** GAMMA * g) ** (1 / GAMMA), 0, 1) * 255 for g in gain]
+    return np.round(np.stack(out, 1)).astype(np.uint8)
+
+
+def apply(img, lut):
+    return cv2.LUT(img, lut.reshape(1, 256, 3)) if lut is not None else img
+
+
+def _lightness(img):
+    return cv2.cvtColor(img, cv2.COLOR_RGB2LAB)[..., 0].astype(np.float32)
+
+
+def _trimmed_mean(x):
+    lo, hi = np.percentile(x, [20, 80])
+    m = (x >= lo) & (x <= hi)
+    return float(x[m].mean()) if m.any() else float(x.mean())
+
+
+def estimate(before, after, stable_pct=35, min_stable=.10, keep=.6):
+    """before/after: render-space RGB uint8 frames (same framing). -> dict(gain, before_lut, after_lut, why)."""
+    b = cv2.resize(before, (focus.SW, focus.SH), interpolation=cv2.INTER_AREA)
+    a = cv2.resize(after, (focus.SW, focus.SH), interpolation=cv2.INTER_AREA)
+    d = focus.change_map(before, after)
+    ok = (b.min(2) > 12) & (a.min(2) > 12) & (b.max(2) < 245) & (a.max(2) < 245)
+    if ok.mean() < min_stable:
+        return dict(gain=[1.0] * 3, before_lut=None, after_lut=None, why="too few usable pixels")
+    thr = np.percentile(d[ok], stable_pct)
+    stable = ok & (d <= thr)
+    if stable.mean() < min_stable:
+        return dict(gain=[1.0] * 3, before_lut=None, after_lut=None, why="too few unchanged pixels")
+    bl, al = _lin(b), _lin(a)
+    # one light change explains every unchanged pixel the same way. A wide spread of after/before ratios over
+    # the "stable" set means it's really a mix (most of the frame was cleaned, plus a lawn that wasn't):
+    # then a match would grade the clean-up away and mis-colour the rest, so back off.
+    Y = np.array([.2126, .7152, .0722], np.float32)
+    yb, ya = cv2.GaussianBlur(bl @ Y, (0, 0), 2), cv2.GaussianBlur(al @ Y, (0, 0), 2)
+    r = np.log(np.maximum(ya[stable], 1e-4) / np.maximum(yb[stable], 1e-4))
+    spread = float(np.subtract(*np.percentile(r, [90, 10])))
+    trust = float(np.clip((.30 - spread) / (.30 - .12), 0, 1))
+    if trust == 0:
+        return dict(gain=[1.0] * 3, before_lut=None, after_lut=None, why=f"light change not uniform (spread {spread:.2f})")
+    g = np.array([_trimmed_mean(al[..., c][stable]) / max(_trimmed_mean(bl[..., c][stable]), 1e-4) for c in range(3)])
+    # split into exposure (luma) and white balance (chroma ratios), cap each
+    y = float(np.clip(g @ np.array([.2126, .7152, .0722]), 1 / 1.25, 1.25))
+    wb = np.clip(g / max(g @ np.array([.2126, .7152, .0722]), 1e-4), 1 / 1.12, 1.12)
+    g = (y * wb) ** trust
+    if np.allclose(g, 1, atol=.015):
+        return dict(gain=[1.0] * 3, before_lut=None, after_lut=None, why="already matched")
+    # safety: the clean-up (most-changed pixels) keeps most of its lightness change
+    hot = ok & (d >= np.percentile(d[ok], 90)) & (d > 4)
+    if hot.sum() > 50:
+        d0 = float((_lightness(a)[hot] - _lightness(b)[hot]).mean())
+        s = 1.0
+        for _ in range(12):
+            gs = g ** s
+            bb = apply(b, lut_for(np.sqrt(gs)))
+            aa = apply(a, lut_for(1 / np.sqrt(gs)))
+            d1 = float((_lightness(aa)[hot] - _lightness(bb)[hot]).mean())
+            if abs(d0) < 2 or (np.sign(d1) == np.sign(d0) and abs(d1) >= keep * abs(d0)):
+                break
+            s *= .7
+        g = g ** s
+    gh = np.sqrt(g)
+    return dict(gain=[round(float(x), 4) for x in g], before_lut=lut_for(gh), after_lut=lut_for(1 / gh), why="matched")

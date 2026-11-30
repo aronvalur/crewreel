@@ -1,0 +1,89 @@
+"""Before/after colour match: unchanged things (sky, windows, trim) match; the clean-up itself is kept."""
+import os, sys
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "render"))
+import match  # noqa: E402
+
+W, H = 1080, 1920
+
+
+def scene(seed=0):
+    r = np.random.default_rng(seed)
+    img = np.zeros((H, W, 3), np.float32)
+    img[:500] = (150, 185, 225)                                   # sky
+    img[500:] = (128, 124, 118)                                   # grimy wall
+    img[(np.arange(H) % 60 < 4) & (np.arange(H) > 500)] *= .7     # board joints
+    img[700:1100, 300:780] = (52, 60, 72)                         # window
+    img[1500:] = (70, 120, 60)                                    # lawn
+    img += r.normal(0, 4, (H, W, 1))
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+
+def clean(img):
+    a = img.astype(np.float32)
+    a[1150:1480, 100:1000] = np.clip(a[1150:1480, 100:1000] * 1.45 + 10, 0, 255)   # the washed band
+    return a.astype(np.uint8)
+
+
+def relight(img, gain):
+    return match.apply(img, match.lut_for(gain))
+
+
+def L(img, sl):
+    import cv2
+    return cv2.cvtColor(img, cv2.COLOR_RGB2LAB)[sl][..., 0].astype(np.float32).mean()
+
+
+def test_unchanged_parts_match_and_the_clean_up_stays():
+    b = scene()
+    a = relight(clean(b), (1.18 * 1.06, 1.18, 1.18 * .92))      # after: brighter and warmer (sun came out)
+    m = match.estimate(b, a)
+    assert m["why"] == "matched" and m["gain"][0] > m["gain"][2]
+    bb, aa = match.apply(b, m["before_lut"]), match.apply(a, m["after_lut"])
+    for sl in (np.s_[:450], np.s_[750:1050, 350:730], np.s_[1550:]):          # sky, window, lawn
+        assert abs(L(aa, sl) - L(bb, sl)) < 2.5, sl
+        assert np.abs(aa[sl].reshape(-1, 3).mean(0) - bb[sl].reshape(-1, 3).mean(0)).max() < 6
+    band = np.s_[1200:1450, 150:950]
+    raw = L(clean(b), band) - L(b, band)                                         # the real clean-up
+    assert L(aa, band) - L(bb, band) > .8 * raw
+
+
+def test_identical_light_needs_no_correction():
+    b = scene()
+    m = match.estimate(b, clean(b))
+    assert m["after_lut"] is None and m["gain"] == [1.0, 1.0, 1.0]
+
+
+def test_never_undoes_a_clean_up_that_fills_the_frame():
+    """Whole wall washed (nothing much else in shot): the 'stable' pixels are mostly wall, so a naive match
+    would grade the clean-up away. The safety keeps most of it."""
+    b = scene()
+    b[:500] = b[600:1100]                                          # no sky
+    a = b.astype(np.float32)
+    a[:1500] = np.clip(a[:1500] * 1.35 + 8, 0, 255)               # everything but the lawn got cleaned
+    a = a.astype(np.uint8)
+    m = match.estimate(b, a)
+    bb = match.apply(b, m["before_lut"]) if m["before_lut"] is not None else b
+    aa = match.apply(a, m["after_lut"]) if m["after_lut"] is not None else a
+    wall = np.s_[1150:1450, 100:1000]
+    assert L(aa, wall) - L(bb, wall) >= .6 * (L(a, wall) - L(b, wall)) - .5
+
+
+def test_lut_is_identity_at_unit_gain_and_monotonic():
+    lut = match.lut_for((1, 1, 1))
+    assert (lut[:, 0] == np.arange(256)).all()
+    lut = match.lut_for((1.3, .8, 1.0))
+    assert (np.diff(lut.astype(int), axis=0) >= 0).all()
+
+
+def test_mixed_change_is_left_alone():
+    """Most of the frame cleaned + an untouched lawn: no consistent light change, so no grade at all
+    (a grade here would tint the lawn and shrink the clean-up)."""
+    b = scene()
+    b[:500] = b[600:1100]
+    a = b.astype(np.float32)
+    a[:1500] = np.clip(a[:1500] * 1.35 + 8, 0, 255)
+    m = match.estimate(b, a.astype(np.uint8))
+    assert m["after_lut"] is None and "not uniform" in m["why"]

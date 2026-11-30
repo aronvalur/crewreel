@@ -22,6 +22,7 @@ import align
 import audio
 import focus
 import ingest
+import match
 import stabilize
 
 W, H = 1080, 1920
@@ -38,8 +39,9 @@ def probe_frames(path):
 class Clip:
     """Sequential reader with hold-last-frame. Scales to cover 1080x1920, optional warp + zoom."""
 
-    def __init__(self, path, fps, warp=None, zoom=1.0, speed=1.0, stab=None, k=1.0, pre=None):
+    def __init__(self, path, fps, warp=None, zoom=1.0, speed=1.0, stab=None, k=1.0, pre=None, lut=None):
         self.path, self.fps, self.warp, self.zoom, self.speed = path, fps, warp, zoom, speed
+        self.lut = lut                       # (256, 3) colour-match LUT (match.py), before/after only
         self.stab = stab or None              # per-frame lock to frame 0 (stabilize.track)
         # k > 1: a detail reader. Decodes the ORIGINAL upload (pre = ingest's tonemap/bar-crop chain) at
         # k x the canvas, with every 1080-space warp scaled to match, so close-ups keep the phone's real
@@ -61,6 +63,8 @@ class Clip:
         self.idx, self.cur, self.prev = -1, None, None
 
     def _post(self, f, i=0):
+        if self.lut is not None:
+            f = match.apply(f, self.lut)
         warp = self.warp
         if self.stab:
             S = self.stab[min(i, len(self.stab) - 1)]
@@ -372,7 +376,16 @@ def main():
             params["busy"][name] = focus.busy_profile(fr)
             if name == "before":
                 fb = fr
+    luts = {}
     if al["ok"]:
+        # grade before/after to match on what didn't change (light, white balance), before anything reads them
+        cm = match.estimate(fb, fr) if not os.environ.get("CREWREEL_NO_MATCH") else dict(
+            gain=[1.0] * 3, before_lut=None, after_lut=None, why="off (CREWREEL_NO_MATCH)")
+        luts = {"before": cm["before_lut"], "after": cm["after_lut"]}
+        print(f"colour match: {cm['why']} gain={cm['gain']}")
+        if cm["after_lut"] is not None:
+            fb, fr = match.apply(fb, cm["before_lut"]), match.apply(fr, cm["after_lut"])
+            params["busy"] = {"before": focus.busy_profile(fb), "after": focus.busy_profile(fr)}
         params["focus"] = focus.change_points(fb, fr)
         print("focus:", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
     params["activity"] = {k: v.get("activity") for k, v in report.items() if v.get("activity")}
@@ -434,12 +447,13 @@ def main():
                     "Keep filming a little longer next time.")))
             if speed < 1:
                 print(f"{name}: clip is {have:.1f}s, slot needs {needed_seconds(plan, name):.1f}s -> {speed:.2f}x slow motion")
-        clips[name] = Clip(p, fps, warp, zoom, speed, stab)
+        clips[name] = Clip(p, fps, warp, zoom, speed, stab, lut=luts.get(name))
         k = detail_scale(report.get(name))
         if k > 1:
             still = report[name]["kind"] == "image"
             clips[name + "@detail"] = Clip(report[name]["detail"] if still else report[name]["src"], fps, warp, zoom,
-                                           speed, stab, k=k, pre=None if still else report[name].get("vf_pre"))
+                                           speed, stab, k=k, pre=None if still else report[name].get("vf_pre"),
+                                           lut=luts.get(name))
             print(f"{name}: close-ups from the original upload at {k:.2f}x")
     silent = os.path.join(work, "silent.mp4")
     composite(work, plan, clips, silent, fps, args.frame)
