@@ -174,6 +174,25 @@ def blur(img, px):
     return cv2.resize(small, (W, H), interpolation=cv2.INTER_LINEAR)
 
 
+LUMA = np.array([.2126, .7152, .0722], np.float32)   # BT.709
+
+
+def tone(img, luma=36.0, sat=1.3, fall=.35, lift=None):
+    """Grade a (blurred) frame into a backdrop for text: whatever the footage, its mean luma lands on `luma`
+    (0..255) so white text always has the same contrast; a flat dim of grey siding or concrete left a muddy
+    mid-grey. Saturation is raised so the scene's colour survives as a tint, and the frame falls off by `fall`
+    towards the bottom (depth; the UI zone). `lift` (hex) mixes a little of that colour into the shadows."""
+    y = img @ LUMA
+    g = float(np.clip(luma / max(float(y.mean()), 1.0), .05, 1.5))
+    img = img * g
+    y = (y * g)[..., None]
+    img = y + (img - y) * sat
+    if lift:
+        img = img + hexrgb(lift) * .06 * (1 - np.clip(y / 80, 0, 1))
+    v = 1 - fall * np.clip((YS - H * .35) / (H * .65), 0, 1) ** 1.5
+    return np.clip(img * v[:, None, None], 0, 255)
+
+
 def hexrgb(h):
     h = h.lstrip("#")
     return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32)
@@ -216,6 +235,8 @@ def render_layer(L, clips):
         img = (c or clips[L["src"]]).frame(L.get("t", 0)).astype(np.float32)
         img = transform(img, z, L.get("fx", .5), L.get("fy", .5))
         img = blur(img, L.get("blur", 0))
+    if L.get("tone"):
+        img = tone(img, **L["tone"])
     if L.get("dim"):
         img = img * (1 - L["dim"])
     a = np.full((1, W, 1), float(L.get("alpha", 1)), np.float32)

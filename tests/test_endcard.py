@@ -92,3 +92,23 @@ def test_feed_frame_keeps_every_text_inside_the_4x5_crop():
         arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html"])
         out = json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
         assert out == [], f"{tpl}: text outside the feed crop: {out[:5]}"
+
+
+def test_end_card_backdrop_has_the_same_depth_whatever_the_footage():
+    """Grey siding, bright concrete or dark decking: the graded backdrop lands on one deep luma (white text
+    always has the same contrast), keeps the scene's colour as a tint and falls off towards the bottom."""
+    for rgb in ((150, 150, 150), (235, 232, 225), (60, 42, 30), (90, 140, 70)):
+        img = np.broadcast_to(np.array(rgb, np.float32), (H, W, 3)).copy()
+        out = render.tone(img, luma=34, sat=1.35, fall=.4)
+        y = out @ render.LUMA
+        assert abs(y.mean() - 34) < 6, (rgb, y.mean())
+        assert y[:300].mean() > y[-300:].mean() * 1.3                     # deeper at the bottom
+        hue_in, hue_out = np.argsort(rgb), np.argsort(out[H // 2, W // 2])
+        if max(rgb) - min(rgb) > 20:
+            assert hue_in[-1] == hue_out[-1]                              # dominant channel survives
+    # white text (area line is 72% white) stays above WCAG AA on the backdrop's brightest part
+    out = render.tone(np.full((H, W, 3), 240, np.float32), luma=34)
+    lum = lambda v: (lambda c: np.where(c <= .03928, c / 12.92, ((c + .055) / 1.055) ** 2.4))(np.asarray(v) / 255) @ render.LUMA
+    bg = float(lum(out[:H // 2].reshape(-1, 3).max(0)))
+    fg = float(lum([.72 * 255 + .28 * out[:H // 2].max()] * 3))
+    assert (fg + .05) / (bg + .05) > 4.5

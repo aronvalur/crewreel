@@ -49,7 +49,33 @@ def change_map(before, after):
     return d
 
 
-def change_points(before, after, n=2, zoom=1.6, min_dist=.3):
+def objectness(img):
+    """0..1 per analysis pixel: how much it belongs to a distinct object (dark window on pale siding, a door,
+    a gutter line). Flat surfaces -> ~0."""
+    g = cv2.cvtColor(_small(img), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    big = cv2.GaussianBlur(g, (0, 0), 2)
+    return np.clip(np.abs(big - np.median(g)) / 50 - .25, 0, 1)
+
+
+def edge_cut(obj, vw, vh):
+    """For every view centre: mean objectness along the view's four borders (0..1). High = the crop slices
+    through a window/door/roofline — the framing tell of an amateur close-up."""
+    hl = cv2.blur(obj, (vw, 1), borderType=cv2.BORDER_CONSTANT)      # mean along a horizontal line, centred
+    vl = cv2.blur(obj, (1, vh), borderType=cv2.BORDER_CONSTANT)
+    def shift(a, dy, dx):                       # out[y, x] = a[y + dy, x + dx] (0 outside)
+        out = np.zeros_like(a)
+        H_, W_ = a.shape
+        ys, ye = max(0, -dy), min(H_, H_ - dy)
+        xs, xe = max(0, -dx), min(W_, W_ - dx)
+        if ye > ys and xe > xs:
+            out[ys:ye, xs:xe] = a[ys + dy:ye + dy, xs + dx:xe + dx]
+        return out
+    top, bot = shift(hl, -(vh // 2), 0), shift(hl, vh // 2, 0)
+    lef, rig = shift(vl, 0, -(vw // 2)), shift(vl, 0, vw // 2)
+    return (top + bot + lef + rig) / 4
+
+
+def change_points(before, after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
     """Up to n focus points (fx, fy in 0..1) where the clean-up is most visible in a push-in of `zoom`.
 
     Each point is the centre of the zoomed view with the most change inside it. Views stay inside the
@@ -66,7 +92,12 @@ def change_points(before, after, n=2, zoom=1.6, min_dist=.3):
     lo_y = max(vh / 2, 300 / 1920 * SH + vh * .15)
     hi_y = min(SH - vh / 2, SH - 520 / 1920 * SH - vh * .15)
     valid = (xs >= vw / 2) & (xs <= SW - vw / 2) & (ys >= min(lo_y, SH / 2)) & (ys <= max(hi_y, SH / 2))
-    score = np.where(valid, win * (.5 + .5 * cen), -1)
+    # clean framing: avoid views whose final (most zoomed) crop slices through a window or door. Objects are
+    # judged on both frames (a dark grimy area is not an object; a window is dark in both).
+    obj = np.minimum(objectness(before), objectness(after))
+    cut = edge_cut(obj, int(SW / end_zoom), int(SH / end_zoom))
+    frame = 1 - .7 * np.clip(cut / .35, 0, 1)
+    score = np.where(valid, win * (.5 + .5 * cen) * frame, -1)
     pts = []
     for _ in range(n):
         y, x = np.unravel_index(int(np.argmax(score)), score.shape)

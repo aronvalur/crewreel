@@ -144,3 +144,25 @@ def test_vertical_mask_in_compositor():
     img, a = R.render_layer({"src": "x", "vmask": [-1, .5], "feather": 2}, {"x": C()})
     col = a[:, 0, 0]
     assert col[100] == 1 and col[-100] == 0 and abs(col[R.H // 2]) - .5 < .3
+
+
+def test_close_up_framing_does_not_slice_through_a_window():
+    """The cleaned patch sits just under a window. The most-change view would cut the window in half at its
+    top edge; the chosen view keeps the window either whole or out of the crop."""
+    b = wall()
+    b[1000:1500, 150:930] = np.clip(b[1000:1500, 150:930].astype(int) - 45, 0, 255)       # grime
+    a = b.copy()
+    a[1000:1500, 150:930] = np.clip(a[1000:1500, 150:930].astype(int) + 45, 0, 255)       # cleaned
+    for img in (a, b):
+        img[620:1060, 300:780] = (40, 48, 60)                                              # window, both frames
+    zoom_end = 1.75
+    vw, vh = W / zoom_end, H / zoom_end
+    p = focus.change_points(b, a, n=1)[0]
+    x0, x1 = p["fx"] * W - vw / 2, p["fx"] * W + vw / 2
+    y0, y1 = p["fy"] * H - vh / 2, p["fy"] * H + vh / 2
+    cuts_h = (x0 < 780 and x1 > 300) and (300 < x0 < 780 or 300 < x1 < 780)
+    cuts_v = (y0 < 1060 and y1 > 620) and (620 < y0 < 1060 or 620 < y1 < 1060)
+    inside = x0 <= 300 and x1 >= 780 and y0 <= 620 and y1 >= 1060
+    overlaps = x0 < 780 and x1 > 300 and y0 < 1060 and y1 > 620
+    assert inside or not overlaps or not (cuts_h or cuts_v), (p, (x0, y0, x1, y1))
+    assert 1000 - 80 < p["fy"] * H < 1500 + 80                                              # still on the clean-up
