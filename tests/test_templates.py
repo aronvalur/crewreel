@@ -201,3 +201,67 @@ def test_deck_boards_running_away_wipe_down_each_board_left_first():
             first.setdefault(i, fr["t"])
     assert sorted(first) == list(range(len(cuts) - 1))
     assert [first[i] for i in sorted(first)] == sorted(first.values())     # left board starts first
+
+
+def window_plan(params, ts):
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, params, ts] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, params);
+      await p.goto('file://' + tpl);
+      const r = await p.evaluate(ts => ts.map(t => { seek(t);
+        const blades = [...document.querySelectorAll('#blades .blade')].filter(e => getComputedStyle(e).display !== 'none')
+          .map(e => ({ left: parseFloat(e.style.left), top: parseFloat(e.style.top), h: parseFloat(e.style.height) }));
+        const op = id => parseFloat(document.getElementById(id).style.opacity || 0);
+        return { t, layers: window.__plan.layers, blades, tagA: op('tagA'), tagB: op('tagB') }; }), ts);
+      console.log(JSON.stringify({ frames: r }));
+      const meta = await p.evaluate(() => window.META); console.log(JSON.stringify(meta));
+      await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/windows/index.html", params, ts])
+    out = subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout.splitlines()
+    return json.loads(out[0])["frames"], json.loads(out[1])
+
+
+def test_windows_squeegee_cleans_pane_by_pane_and_stops_at_the_bars():
+    grid = {"xs": [0, .45, 1], "ys": [0, .52, 1], "xslope": 0, "yslope": 0}
+    frames, meta = window_plan({"aligned": True, "panes": grid}, [7.4 + .05 * i for i in range(36)])
+    started, seen_blades = {}, 0
+    for fr in frames:
+        z = next(L["zoom"] for L in fr["layers"] if L["src"] == "before")
+        to = lambda c: .5 + (c - .5) * z
+        for L in fr["layers"]:
+            if L["src"] != "after" or "mask" not in L:
+                continue
+            assert L["seams"] == "xy" and L["feather"] <= 8
+            col = 0 if L["mask"][0] < 0 else 1
+            row = 0 if L["vmask"][0] < 0 else 1
+            # the pane's own edges sit in the middle of the bars; the wipe never runs past its pane
+            if col == 1:
+                assert abs(L["mask"][0] + .002 - to(.45)) < 1e-6
+            else:
+                assert L["mask"][1] <= to(.45) + .002 + 1e-6
+            if row == 1:
+                assert abs(L["vmask"][0] + .002 - to(.52)) < 1e-6
+            else:
+                assert abs(L["vmask"][1] - .002 - to(.52)) < 1e-6
+            started.setdefault((row, col), fr["t"])
+        for b in fr["blades"]:                       # each blade is one pane tall, not the whole frame
+            seen_blades += 1
+            assert b["h"] < 1920 * .6
+    assert sorted(started) == [(0, 0), (0, 1), (1, 0), (1, 1)]
+    order = sorted(started, key=lambda k: started[k])
+    assert order == [(0, 0), (0, 1), (1, 0), (1, 1)]           # reading order
+    assert seen_blades > 0
+    assert len([s for s in meta["sfx"] if s["kind"] == "squeegee"]) >= 4   # a pull per pane (+ the close-up)
+
+
+def test_windows_without_a_grid_keeps_one_full_frame_blade():
+    frames, meta = window_plan({"aligned": True}, [8.2, 8.6, 9.0])
+    for fr in frames:
+        afters = [L for L in fr["layers"] if L["src"] == "after"]
+        assert len(afters) == 1 and afters[0]["mask"][0] == -1 and "vmask" not in afters[0]
+        assert all(b["h"] > 1920 for b in fr["blades"])
+    assert meta["impacts"][0] == pytest.approx(7.4 + 1.75 - .05)

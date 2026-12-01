@@ -8,11 +8,11 @@
 <script src="../_lib/steps.js"></script>
 <style>
   /* the squeegee: rubber blade + metal channel riding the wipe edge, a wet sheen just ahead of it */
-  #blade{position:absolute;top:-40px;bottom:-40px;width:0}
-  #blade .ch{position:absolute;left:-22px;top:0;bottom:0;width:26px;border-radius:6px;
+  .blade{position:absolute;top:-40px;height:2000px;width:0;transform-origin:0 50%}
+  .blade .ch{position:absolute;left:-22px;top:0;bottom:0;width:26px;border-radius:6px;
     background:linear-gradient(90deg,#8d959c,#e9edf0 40%,#b6bcc2 70%,#6f777e);box-shadow:-6px 0 24px rgba(0,0,0,.28)}
-  #blade .rb{position:absolute;left:4px;top:0;bottom:0;width:9px;background:#101214}
-  #blade .wet{position:absolute;left:13px;top:0;bottom:0;width:90px;
+  .blade .rb{position:absolute;left:4px;top:0;bottom:0;width:9px;background:#101214}
+  .blade .wet{position:absolute;left:13px;top:0;bottom:0;width:90px;
     background:linear-gradient(90deg,rgba(255,255,255,.55),rgba(255,255,255,.12) 35%,rgba(255,255,255,0));mix-blend-mode:screen}
   #big{position:absolute;left:80px;right:80px;top:var(--st);font-weight:700;font-size:92px;line-height:1.02;letter-spacing:-3px;
     text-shadow:0 2px 40px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.35)}
@@ -26,14 +26,16 @@
 <div id="scrim" class="layer scrim"></div>
 <div id="hook" class="hook"></div>
 <div id="plate" class="plate"><div class="k" id="plateK"></div><div class="v" id="plateV"></div></div>
-<div id="blade"><div class="wet"></div><div class="ch"></div><div class="rb"></div></div>
+<div id="blades"></div>
 <div id="tagA" class="chip">After</div><div id="tagB" class="chip">Before</div>
 <div id="big"></div>
 <div id="label" class="chip"></div>
 <script>
 // Template 4 — "Window Cleaning" (9:16, 16.4 s)
 // 0–2.6 hook over the spotted glass (slow push) · 2.6–7.4 scrub + squeegee clips, step labels, method plate
-// 7.4–11.8 squeegee wipe before→after (a blade pulled across the glass) + result line
+// 7.4–11.8 squeegee wipe before→after + result line: one blade per real pane when the renderer found the window's
+//   grid (P.panes: mullions/transoms), panes in reading order, each blade the height of its pane and stopping at
+//   the bars; else one blade across the whole frame
 // 11.8–13.4 up-close wipe where the change is biggest · 13.4–16.4 end card
 const P = Object.assign({
   accent: "#8FE3E0", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
@@ -50,13 +52,74 @@ const P = Object.assign({
   ]
 }, window.PARAMS || {});
 const T = { hook: 2.6, a1: 5.0, action: 7.4, reveal: 11.8, close: 13.4, total: 16.4 };
-const W0 = T.action + .45, W1 = T.action + 1.75;        // the squeegee pull: quick and crisp
+// pane grid in footage space (cuts 0..1, first 0 and last 1); a single pane = the whole frame
+const GRID = P.aligned && P.panes && P.panes.xs && P.panes.ys && (P.panes.xs.length - 1) * (P.panes.ys.length - 1) >= 2 ? P.panes : null;
+const XS = GRID ? GRID.xs : [0, 1], YS = GRID ? GRID.ys : [0, 1];
+const XSL = GRID ? GRID.xslope || 0 : 0, YSL = GRID ? GRID.yslope || 0 : 0;
+// half a bar's width either side of an inner cut (the blade stops at the bar's edge, not its middle)
+const XHW = [0].concat((GRID && GRID.xw) || XS.slice(1, -1).map(() => 0)).concat([0]).map(w => w / 2);
+const YHW = [0].concat((GRID && GRID.yw) || YS.slice(1, -1).map(() => 0)).concat([0]).map(w => w / 2);
+const PANES = [];                        // reading order: top row first, left to right
+for (let r = 0; r < YS.length - 1; r++) for (let c = 0; c < XS.length - 1; c++) PANES.push({ c, r });
+const NP = PANES.length;
+// the pull keeps its end (W1: the impact and the result line are timed to it); more panes start a little earlier
+const W1 = T.action + 1.75, SPAN = Math.min(1.65, 1.3 + .1 * (NP - 1)), W0 = W1 - SPAN;
+// one squeegee moving pane to pane: the next pull starts as the last one is finishing (no two blades side by side)
+const BD = SPAN / (1 + .8 * (NP - 1)), STAG = NP > 1 ? (SPAN - BD) / (NP - 1) : 0;
+const CW0 = T.reveal + .2, CSPAN = .75;                  // the up-close pass
+const CBD = CSPAN / (1 + .8 * (NP - 1)), CSTAG = NP > 1 ? (CSPAN - CBD) / (NP - 1) : 0;
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2"],
   cuts: [T.hook, T.a1, T.action, T.reveal, T.close], impacts: [W1 - .05], vo: P.vo,
-  sfx: [{ at: W0, dur: W1 - W0, kind: "squeegee" }].concat(P.aligned && (P.focus || []).length ? [{ at: T.reveal + .2, dur: .75, kind: "squeegee" }] : []) };
+  sfx: (NP > 1 ? PANES.map((_, i) => ({ at: W0 + i * STAG, dur: BD, kind: "squeegee" })) : [{ at: W0, dur: W1 - W0, kind: "squeegee" }])
+    .concat(P.aligned && (P.focus || []).length ? [{ at: CW0, dur: CSPAN, kind: "squeegee" }] : []) };
+// footage cut -> screen fraction under a layer's zoom toward (fx, fy) (same crop as the compositor)
+const view = (z, f) => ({ z, o: clamp(f - .5 / z, 0, 1 - 1 / z) });
+const sx = (c, vx, vy) => (c - vx.o) * vx.z + XSL * (1920 / 1080) * (.5 - (.5 - vy.o) * vy.z);
+const sy = (c, vx, vy) => (c - vy.o) * vy.z + YSL * (1080 / 1920) * (.5 - (.5 - vx.o) * vx.z);
+// each pane's layer of 'after' and its blade position at time t, for a pass starting at w0
+function panePass(t, w0, bd, stag, src, ct, zoom, fx, fy, edgeOut) {
+  const vx = view(zoom, fx), vy = view(zoom, fy), layers = [], blades = [];
+  PANES.forEach((p, i) => {
+    const k = prog(t, w0 + i * stag, w0 + i * stag + bd);
+    if (k <= 0) return;
+    const a = p.c === 0 ? -1 : sx(XS[p.c], vx, vy) - .002, b = p.c === XS.length - 2 ? 2 : sx(XS[p.c + 1], vx, vy) + .002;
+    const top = p.r === 0 ? -1 : sy(YS[p.r], vx, vy) - .002, bot = p.r === YS.length - 2 ? 2 : sy(YS[p.r + 1], vx, vy) + .002;
+    // the blade runs from the inside edge of the pane's left bar to its right bar (off-screen at the frame
+    // edge); the clean area starts in the bar's middle, where before and after look the same
+    const l = p.c === 0 ? -edgeOut : a + .002 + XHW[p.c] * vx.z, r = p.c === XS.length - 2 ? 1 + edgeOut : b - .002 - XHW[p.c + 1] * vx.z;
+    const x = l + (r - l) * inOutCubic(k);
+    const L = { src, t: ct, zoom, fx, fy, mask: [a, k < 1 ? (p.c === 0 ? x : Math.max(x, a)) : b], feather: 6 };
+    if (GRID) Object.assign(L, { mslope: XSL, vmask: [top, bot], vfeather: 4, slope: YSL, seams: "xy" });
+    layers.push(L);
+    const bt = p.r === 0 ? -.03 : top + .002 + YHW[p.r] * vy.z, bb = p.r === YS.length - 2 ? 1.03 : bot - .002 - YHW[p.r + 1] * vy.z;
+    // the squeegee is set down and lifted off: a short fade at each end of every pull (only between panes)
+    const op = NP > 1 ? clamp(Math.min(k, 1 - k) / .12) : 1;
+    if (k < 1) blades.push({ x, top: bt, bot: bb, k, op });
+  });
+  return { layers, blades };
+}
+// how far (px) the blade has gone past screen point (px, py) in the main pull: > 0 = clean there
+function cleanBy(t, px, py) {
+  const vx = view(pushAt(t), .5), vy = vx;
+  let i = 0;
+  PANES.forEach((p, j) => {
+    const a = p.c === 0 ? -1 : sx(XS[p.c], vx, vy), top = p.r === 0 ? -1 : sy(YS[p.r], vx, vy);
+    if (px / 1080 >= a && py / 1920 >= top) i = j;
+  });
+  const p = PANES[i], k = prog(t, W0 + i * STAG, W0 + i * STAG + BD);
+  if (k <= 0) return -1e3;
+  if (k >= 1) return 1e3;
+  const a = p.c === 0 ? -.06 : sx(XS[p.c], vx, vy), b = p.c === XS.length - 2 ? 1.06 : sx(XS[p.c + 1], vx, vy);
+  return (a + (b - a) * inOutCubic(k)) * 1080 - px;
+}
+const pushAt = t => 1.02 + .05 * inOutSine(prog(t, W1, T.reveal));
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;
+for (let i = 0; i < Math.max(NP, 1); i++) {
+  const b = document.createElement("div"); b.className = "blade";
+  b.innerHTML = '<div class="wet"></div><div class="ch"></div><div class="rb"></div>'; $("blades").appendChild(b);
+}
 const hookWords = M.words($("hook"), P.hook);
 const bigWords = M.words($("big"), P.result);
 $("plateK").textContent = P.methodLabel; $("plateV").textContent = P.method;
@@ -91,7 +154,7 @@ window.relayout();
 
 window.seek = function (t) {
   const L = [];
-  let wipeX = null;
+  let wipeX = null, blades = [];
   if (t < T.hook) {
     L.push({ src: "before", t, zoom: 1.04 + .08 * inOutSine(t / T.hook), fy: .5 });     // slow push into the spots
   } else if (t < T.action) {
@@ -100,13 +163,14 @@ window.seek = function (t) {
   } else if (t < T.reveal) {
     const ct = 1.5 + (t - T.action) * .4;
     const k = inOutCubic(prog(t, W0, W1));
-    const push = 1.02 + .05 * inOutSine(prog(t, W1, T.reveal));
+    const push = pushAt(t);
     L.push({ src: "before", t: ct, zoom: push });
     if (P.aligned) {
-      wipeX = -.06 + 1.12 * k;                         // blade starts just off-screen left, exits right
-      const a = { src: "after", t: ct, zoom: push };
-      if (k < 1) Object.assign(a, { mask: [-1, wipeX], feather: 6 });   // a squeegee leaves a crisp edge
-      L.push(a);
+      wipeX = k;
+      if (t < W1) {                                    // a squeegee leaves a crisp edge; pane edges sit in the bars
+        const pass = panePass(t, W0, BD, STAG, "after", ct, push, .5, .5, .06);
+        L.push(...pass.layers); blades = pass.blades;
+      } else L.push({ src: "after", t: ct, zoom: push });
     } else {
       L.push({ src: "after", t: ct, zoom: push, alpha: k });          // no reliable alignment: soft crossfade
     }
@@ -114,9 +178,12 @@ window.seek = function (t) {
     const f = M.focusAt(P, 0, { fx: .5, fy: .5 });
     const base = { zoom: 1.6 + .15 * inOutSine(prog(t, T.reveal, T.close)), fx: f.fx, fy: f.fy };
     if (P.aligned && (P.focus || []).length) {
-      const k = inOutCubic(prog(t, T.reveal + .2, T.reveal + .95));
-      L.push({ src: "before", t: 2.5 + (t - T.reveal) * .5, ...base });
-      L.push({ src: "after", t: 2.5 + (t - T.reveal) * .5, ...base, mask: [-1, -.1 + 1.2 * k], feather: 6 });
+      const ct = 2.5 + (t - T.reveal) * .5;
+      L.push({ src: "before", t: ct, ...base });
+      if (t < CW0 + CSPAN) {
+        const pass = panePass(t, CW0, CBD, CSTAG, "after", ct, base.zoom, base.fx, base.fy, .1);
+        L.push(...pass.layers); blades = pass.blades;
+      } else L.push({ src: "after", t: ct, ...base });
     } else {
       L.push({ src: "after", t: 2.5 + (t - T.reveal) * .5, ...base });
     }
@@ -135,23 +202,28 @@ window.seek = function (t) {
   show($("plate"), outExpo((t - T.hook - .3) / .55) * (1 - inOutSine(prog(t, plateOut - .4, plateOut))), 28);
   Steps.seek(t);
 
-  // the blade rides the wipe edge (main reveal and the up-close pass)
-  let bx = null, bk = 0;
-  if (wipeX !== null) { bk = prog(t, W0, W1); bx = wipeX; }
-  else if (t >= T.reveal && t < T.close && P.aligned && (P.focus || []).length) {
-    bk = prog(t, T.reveal + .2, T.reveal + .95); bx = -.1 + 1.2 * inOutCubic(bk);
-  }
-  $("blade").style.display = bx !== null && bk > 0 && bk < 1 ? "block" : "none";
-  if (bx !== null) $("blade").style.left = bx * 1080 + "px";
+  // one blade per pane being pulled (main reveal and the up-close pass), its length the pane's height,
+  // parallel to the vertical bars
+  [...$("blades").children].forEach((e, i) => {
+    const b = blades[i];
+    e.style.display = b ? "block" : "none";
+    if (!b) return;
+    const top = b.top * 1920, h = (b.bot - b.top) * 1920, mid = top + h / 2;
+    e.style.top = top + "px"; e.style.height = h + "px";
+    e.style.left = (b.x * 1080 + XSL * (mid - 960)) + "px";
+    e.style.transform = XSL ? `skewX(${Math.atan(XSL)}rad)` : "";
+    e.style.opacity = b.op;
+  });
 
   // tags: AFTER (left) appears once the blade has passed it, BEFORE (right) until the blade reaches it
   const inRev = t >= T.action && t < T.reveal;
   const tagK = inRev ? outExpo((t - T.action - .15) / .45) : 0;
-  const x = wipeX === null ? (P.aligned ? 2 : -1) : wipeX * 1080;
+  // each tag shows only while the pane under it agrees with it
   const fade = P.aligned ? 1 : inOutSine(prog(t, W0, W1));
-  const aw = $("tagA").offsetWidth, bw = $("tagB").offsetWidth;
-  $("tagA").style.opacity = tagK * (P.aligned ? clamp((x - 64 - aw - 20) / 60) : fade) * (1 - prog(t, W1, W1 + .3));
-  $("tagB").style.opacity = tagK * (P.aligned ? clamp((1080 - 64 - bw - 20 - x) / 60) : 1 - fade) * (1 - prog(t, W1, W1 + .3));
+  const aw = $("tagA").offsetWidth, bw = $("tagB").offsetWidth, ty = S.t + $("tagA").offsetHeight / 2;
+  const cA = wipeX === null ? -1e3 : cleanBy(t, 64 + aw + 20, ty), cB = wipeX === null ? -1e3 : cleanBy(t, 1080 - 64 - bw - 20, ty);
+  $("tagA").style.opacity = tagK * (P.aligned ? clamp(cA / 60) : fade) * (1 - prog(t, W1, W1 + .3));
+  $("tagB").style.opacity = tagK * (P.aligned ? clamp(-cB / 60) : 1 - fade) * (1 - prog(t, W1, W1 + .3));
   $("tagA").style.display = $("tagB").style.display = inRev ? "block" : "none";
 
   M.riseWords(bigWords, t, W1 + .25, { out: T.reveal, outDur: .3 });

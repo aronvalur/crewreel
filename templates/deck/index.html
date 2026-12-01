@@ -182,7 +182,7 @@ window.seek = function (t) {
         const x0 = bandY(CUTS[i], z) * 1080, x1 = bandY(CUTS[i + 1], z) * 1080;
         e.style.top = x * 1920 + "px"; e.style.height = "";
         e.style.left = (x0 + SLOPE * (x * 1920 - 960)) + "px"; e.style.width = (x1 - x0) + "px";
-        e.style.transform = SLOPE ? `skewX(${-Math.atan(SLOPE)}rad)` : "";
+        e.style.transform = SLOPE ? `skewX(${Math.atan(SLOPE)}rad)` : "";   // x grows by SLOPE per px down, like the seam
       } else {
         const y0 = bandY(CUTS[i], z) * 1920, y1 = bandY(CUTS[i + 1], z) * 1920;
         e.style.left = x * 1080 + "px"; e.style.width = "";

@@ -22,6 +22,7 @@ import align
 import audio
 import focus
 import boards
+import panes
 import ingest
 import match
 import stabilize
@@ -228,6 +229,17 @@ def box_alpha(box, radius=0.0, feather=1.5):
     return np.clip(.5 - d / max(feather, .5), 0, 1)[..., None].astype(np.float32)
 
 
+def rescale_cut(s, extra, zoom=1.0, f=.5):
+    """A screen position (0..1) the template put on a feature measured in footage space, moved to where that
+    feature lands after the tripod lock crops a further `extra` x about the centre (layer zoom toward f)."""
+    if s <= -.5 or s >= 1.5:                          # an open end (-1 / 2): off-screen either way
+        return s
+    z = max(zoom, 1.0)
+    o = min(max(f - .5 / z, 0), 1 - 1 / z)
+    c = o + s / z                                     # footage position
+    return (.5 + (c - .5) * extra - o) * z
+
+
 def render_layer(L, clips):
     if "color" in L:
         img = np.broadcast_to(hexrgb(L["color"]), (H, W, 3)).astype(np.float32)
@@ -402,6 +414,10 @@ def main():
         if params["boards"]:
             bd = params["boards"]
             print(f"boards: {len(bd['cuts']) - 1} {'rows' if bd['axis'] == 'h' else 'columns'} on seams, slope {bd['slope']:+.3f}")
+        params["panes"] = panes.grid(fr, fb)
+        if params["panes"]:
+            pg = params["panes"]
+            print(f"panes: {len(pg['xs']) - 1} x {len(pg['ys']) - 1} grid, slopes {pg['xslope']:+.3f}/{pg['yslope']:+.3f}")
         print("focus:", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
     params["activity"] = {k: v.get("activity") for k, v in report.items() if v.get("activity")}
     pfile = os.path.join(work, "params.json")
@@ -447,10 +463,12 @@ def main():
     extra = pair_zoom / (al["zoom"] if al["ok"] else 1.0)
     for fp in plan["frames"]:
         for L in fp["layers"]:
-            axis = L.pop("seams", False)              # True/"y": vmask is on seams; "x": mask is
-            key = "mask" if axis == "x" else "vmask"
-            if axis and key in L and abs(extra - 1) > 1e-4:
-                L[key] = [.5 + (v - .5) * extra for v in L[key]]
+            axis = L.pop("seams", False)              # True/"y": vmask is on seams; "x": mask is; "xy": both
+            if not axis or abs(extra - 1) < 1e-4:
+                continue
+            for key, f in (("mask", "fx"), ("vmask", "fy")):
+                if key in L and (axis == "xy" or (axis == "x") == (key == "mask")):
+                    L[key] = [rescale_cut(v, extra, L.get("zoom", 1), L.get(f, .5)) for v in L[key]]
     clips = {}
     for name in plan["meta"]["sources"]:
         p = find_clip(footage, name)
