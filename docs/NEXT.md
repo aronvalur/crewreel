@@ -11,9 +11,8 @@
    Measure real render-to-ready time and make the FAQ's "before you're back in the van" match it.
 3. First ad creative (docs/ADS.md concept A or B) as a composition: guided-camera screen capture + quote alert +
    a real customer reel. Blocked on (1).
-4. Close-ups know the grid: on windows, frame the up-close view on one pane (between mullions) instead of a
-   mullion cross; on decks, along a board. Weak change scores (< ~3, e.g. lightly spotted glass): push in less
-   (1.35) and hold longer instead of a 1.6x zoom on nothing.
+4. Close-ups know the grid on decks too (along one board, seams parallel to the frame edge); check the windows
+   pane-centred close-up and the faint-change 1.32x zoom on real glass (threshold score 3 is a guess).
 5. Close-up framing when the UI zones leave no clean view: allow a slightly lower zoom (1.45) so the window fits
    whole, instead of slicing it. Measure on real footage first.
 6. Landing page polish once a real reel exists: hero phone with the reel, OG image from the poster, Lighthouse

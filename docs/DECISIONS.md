@@ -140,6 +140,8 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Roof rinse = a water front**: compositor `ragged` (fixed wavy sheet + narrow runs, ±110 px) and `wet` sheen
   (+16 % toward white, 150 px falloff) replace the 260 px feather and the white CSS band. Front follows the
   shingle-course slope from `boards.seams` (axis h, |slope| ≤ .25), else level.
+- **Windows close-up** centres on the pane holding the strongest change (grid known); faint change (focus score
+  < 3) pushes in 1.32→1.42x instead of 1.6→1.75x.
 - Tripod-lock rescale of measured masks works for zoomed close-ups too (`rescale_cut`, footage space).
 - Commons API unreachable from the build machine this run (empty response); no footage fetched.
 - No ElevenLabs credits spent this run.

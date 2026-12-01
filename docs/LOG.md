@@ -246,12 +246,13 @@
 - Shipped **water-front rinse** on the roof: ragged front with runs, wet sheen right behind it, tilted with the
   shingle courses (reuses run 12's seam finder). Old vs new at the same frame: fog band vs a crisp running edge.
 - Fixed the deck's vertical sheen skew sign (run 12); tripod-lock rescale now correct for zoomed close-ups.
-- Tests: 141 → 155 (pane finder on synthetic windows: 2×2 white, 3-column dark, tilted, dirty before, one-visit
+- Tests: 141 → 157 (141 pass + 16 web skipped) (pane finder on synthetic windows: 2×2 white, 3-column dark, tilted, dirty before, one-visit
   bar, single pane, siding, sliver, widths; template pane order/bounds/blades/fallback; water front, ragged mask,
   wet sheen, roof template). All green (16 web tests skip: web not built here, untouched).
 - Self-check notes that changed direction: (a) first pane version put two blades side by side at each mullion
   (overlapping pulls) and ran blades to the bar's centre — looked doubled on frames; changed to sequential pulls
-  with lift-off and bar-edge stops; (b) Commons retry: API returned nothing, moved on in one try; (c) left the
-  weak windows close-up for next run (NEXT #4) rather than half-doing it.
+  with lift-off and bar-edge stops; (b) Commons retry: API returned nothing, moved on in one try; (c) with time left, did
+  the windows close-up too: centred on the pane with the most change, 1.32x instead of 1.6x when the change is
+  faint (score < 3) — the shot now shows a pane of glass, not a blurred mullion cross.
 - Grade: B+ (holds; windows reveal C → A-, roof reveal B- → A- on placeholder footage). Still no real footage,
   still not online.

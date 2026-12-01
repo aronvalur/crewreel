@@ -112,6 +112,20 @@ function cleanBy(t, px, py) {
   const a = p.c === 0 ? -.06 : sx(XS[p.c], vx, vy), b = p.c === XS.length - 2 ? 1.06 : sx(XS[p.c + 1], vx, vy);
   return (a + (b - a) * inOutCubic(k)) * 1080 - px;
 }
+// the up-close view: centred on the pane where the clean-up shows most (a pane, not a mullion cross); when the
+// change is faint (lightly spotted glass) push in less, so the shot still shows a window and not a blur
+function closeView() {
+  const f = M.focusAt(P, 0, { fx: .5, fy: .5, score: 0 });
+  let fx = f.fx, fy = f.fy;
+  if (GRID) {
+    let c = 0, r = 0;
+    while (c < XS.length - 2 && XS[c + 1] <= fx) c++;
+    while (r < YS.length - 2 && YS[r + 1] <= fy) r++;
+    fx = (XS[c] + XS[c + 1]) / 2; fy = (YS[r] + YS[r + 1]) / 2;
+  }
+  const faint = f.score !== undefined && f.score < 3;
+  return { fx, fy, z0: faint ? 1.32 : 1.6, dz: faint ? .1 : .15 };
+}
 const pushAt = t => 1.02 + .05 * inOutSine(prog(t, W1, T.reveal));
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
@@ -175,8 +189,8 @@ window.seek = function (t) {
       L.push({ src: "after", t: ct, zoom: push, alpha: k });          // no reliable alignment: soft crossfade
     }
   } else if (t < T.close) {
-    const f = M.focusAt(P, 0, { fx: .5, fy: .5 });
-    const base = { zoom: 1.6 + .15 * inOutSine(prog(t, T.reveal, T.close)), fx: f.fx, fy: f.fy };
+    const f = closeView();
+    const base = { zoom: f.z0 + f.dz * inOutSine(prog(t, T.reveal, T.close)), fx: f.fx, fy: f.fy };
     if (P.aligned && (P.focus || []).length) {
       const ct = 2.5 + (t - T.reveal) * .5;
       L.push({ src: "before", t: ct, ...base });

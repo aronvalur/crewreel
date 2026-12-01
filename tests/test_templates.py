@@ -265,3 +265,14 @@ def test_windows_without_a_grid_keeps_one_full_frame_blade():
         assert len(afters) == 1 and afters[0]["mask"][0] == -1 and "vmask" not in afters[0]
         assert all(b["h"] > 1920 for b in fr["blades"])
     assert meta["impacts"][0] == pytest.approx(7.4 + 1.75 - .05)
+
+
+def test_windows_close_up_centres_on_a_pane_and_eases_off_on_faint_change():
+    grid = {"xs": [0, .45, 1], "ys": [0, .52, 1], "xslope": 0, "yslope": 0}
+    focus = [{"fx": .47, "fy": .55, "score": 12}]          # strongest change right next to the mullion cross
+    frames, _ = window_plan({"aligned": True, "panes": grid, "focus": focus}, [12.5])
+    L = [L for L in frames[0]["layers"] if L["src"] == "before"][0]
+    assert L["fx"] == pytest.approx((.45 + 1) / 2) and L["fy"] == pytest.approx((.52 + 1) / 2) and L["zoom"] >= 1.6
+    frames, _ = window_plan({"aligned": True, "focus": [{"fx": .3, "fy": .6, "score": 1.5}]}, [12.5])
+    L = [L for L in frames[0]["layers"] if L["src"] == "before"][0]
+    assert L["fx"] == pytest.approx(.3) and L["zoom"] < 1.45
