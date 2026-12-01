@@ -138,3 +138,48 @@ def test_result_line_is_spoken_after_the_reveal_lands(tpl, tmp_path):
     m = render.template_meta(os.path.join(ROOT, "templates", tpl, "index.html"), str(p))
     hit, at = m["impacts"][0], m["vo"][2]["at"]
     assert hit + .1 <= at <= hit + 1.0, (tpl, hit, at)
+
+
+def deck_bands(params, ts):
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, params, ts] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, params);
+      await p.goto('file://' + tpl);
+      const r = await p.evaluate(ts => ts.map(t => { seek(t);
+        const edges = [...document.querySelectorAll('#edges .edge')].filter(e => getComputedStyle(e).display !== 'none')
+          .map(e => ({ top: parseFloat(e.style.top), h: parseFloat(e.style.height) }));
+        return { t, layers: window.__plan.layers, edges }; }), ts);
+      console.log(JSON.stringify(r)); await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/deck/index.html", params, ts])
+    return json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+
+
+def test_deck_reveal_wipes_board_by_board_on_the_measured_seams():
+    cuts = [0, .11, .2, .29, .38, .47, .56, .65, .74, .83, 1]
+    params = {"aligned": True, "boards": {"slope": .05, "cuts": cuts}}
+    seen = set()
+    for fr in deck_bands(params, [8.0 + .1 * i for i in range(14)]):
+        for L in fr["layers"]:
+            if "vmask" not in L:
+                continue
+            assert L["seams"] and L["slope"] == .05 and L["vfeather"] <= 8
+            z = L["zoom"]
+            # the band's ends are cuts under the layer's push-in (centre zoom), give or take the gap overlap
+            band = [(L["vmask"][0] + .002 - .5) / z + .5, (L["vmask"][1] - .002 - .5) / z + .5]
+            i = min(range(len(cuts) - 1), key=lambda k: abs(cuts[k] - band[0]))
+            assert abs(cuts[i] - band[0]) < 1e-6 and abs(cuts[i + 1] - band[1]) < 1e-6
+            seen.add(i)
+        for e in fr["edges"]:                         # the sheen covers one board, not a fixed eighth
+            assert any(abs(e["h"] - (b - a) * 1920 * 1.02) < 1920 * .01 for a, b in zip(cuts, cuts[1:]))
+    assert seen == set(range(len(cuts) - 1))          # every board gets its own wipe
+
+
+def test_deck_without_seams_keeps_even_soft_bands():
+    for fr in deck_bands({"aligned": True}, [8.3, 8.6]):
+        bands = [L for L in fr["layers"] if "vmask" in L]
+        assert bands and all("seams" not in L and L["feather"] == 40 for L in bands)
+        assert all(abs((L["vmask"][1] - L["vmask"][0]) / L["zoom"] - .125) < .01 for L in bands)

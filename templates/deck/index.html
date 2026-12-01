@@ -8,7 +8,10 @@
 <script src="../_lib/steps.js"></script>
 <style>
   /* wet edge: a soft sheen leading each board's wipe */
-  .edge{position:absolute;width:120px;margin-left:-100px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.32));
+  /* bright where the water is (the wipe edge), fading behind it and just ahead of it, soft at the board ends */
+  .edge{position:absolute;width:130px;margin-left:-100px;
+    background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.3) 77%,rgba(255,255,255,0));
+    -webkit-mask-image:linear-gradient(180deg,transparent,#000 22%,#000 78%,transparent);
     mix-blend-mode:screen;display:none}
   #big{position:absolute;left:80px;right:80px;top:var(--st);font-weight:700;font-size:92px;line-height:1.02;letter-spacing:-3px;
     text-shadow:0 2px 40px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.35)}
@@ -46,8 +49,14 @@ const P = Object.assign({
   ]
 }, window.PARAMS || {});
 const T = { hook: 2.6, a1: 5.0, action: 7.4, reveal: 11.8, close: 13.4, total: 16.4 };
-const N = 8, W0 = T.action + .4, STAG = .13, BD = .6;  // board bands, cascade stagger, one board's wipe
+// board bands: on the real seams between boards when the renderer found them (P.boards), else 8 even bands.
+// The cascade keeps the same length whatever the board count.
+const SEAMS = !!(P.boards && P.boards.cuts && P.boards.cuts.length > 4);
+const CUTS = SEAMS ? P.boards.cuts : Array.from({ length: 9 }, (_, i) => i / 8);
+const SLOPE = SEAMS ? (P.boards.slope || 0) : 0;
+const N = CUTS.length - 1, W0 = T.action + .4, BD = .6, STAG = (1.51 - BD) / (N - 1);
 const W1 = W0 + (N - 1) * STAG + BD;
+const bandY = (c, z) => .5 + (c - .5) * z;   // a cut in footage space -> screen, under the layer's push-in
 const boardX = (t, i) => -.08 + 1.16 * inOutCubic(prog(t, W0 + i * STAG, W0 + i * STAG + BD));
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2"],
   cuts: [T.hook, T.a1, T.action, T.reveal, T.close], impacts: [W1 - .05], vo: P.vo,
@@ -60,8 +69,7 @@ const bigWords = M.words($("big"), P.result);
 $("plateK").textContent = P.methodLabel; $("plateV").textContent = P.method;
 $("label").textContent = P.closeLabel;
 for (let i = 0; i < N; i++) {
-  const e = document.createElement("div"); e.className = "edge";
-  e.style.top = (i / N * 1920) + "px"; e.style.height = (1920 / N) + "px"; $("edges").appendChild(e);
+  const e = document.createElement("div"); e.className = "edge"; $("edges").appendChild(e);
 }
 EndCard.mount(P);
 Byline.mount(P);
@@ -110,7 +118,12 @@ window.seek = function (t) {
         // one 'after' band per board, each wiping left to right a beat after the one above
         for (let i = 0; i < N; i++) {
           const x = boardX(t, i);
-          if (x > -.08) L.push({ src: "after", t: ct, zoom: push, mask: [-1, x], vmask: [i / N - .003, (i + 1) / N + .003], feather: 40 });
+          if (x <= -.08) continue;
+          const y0 = bandY(CUTS[i], push), y1 = bandY(CUTS[i + 1], push);
+          // on seams: crisp band ends hidden in the gap; even bands (mid-board): soft ends
+          L.push(SEAMS
+            ? { src: "after", t: ct, zoom: push, mask: [-1, x], feather: 40, vmask: [y0 - .002, y1 + .002], vfeather: 6, slope: SLOPE, seams: true }
+            : { src: "after", t: ct, zoom: push, mask: [-1, x], feather: 40, vmask: [y0 - .003, y1 + .003] });
         }
       } else L.push({ src: "after", t: ct, zoom: push });
     } else {
@@ -146,7 +159,13 @@ window.seek = function (t) {
   for (let i = 0; i < N; i++) {
     const e = ed.children[i], x = boardX(t, i), on = wipeX !== null && P.aligned && x > -.05 && x < 1.05 && t < W1;
     e.style.display = on ? "block" : "none";
-    if (on) { e.style.left = x * 1080 + "px"; e.style.opacity = Math.sin(Math.PI * prog(t, W0 + i * STAG, W0 + i * STAG + BD)); }
+    if (on) {
+      const z = 1.02 + .05 * inOutSine(prog(t, W1, T.reveal)), y0 = bandY(CUTS[i], z) * 1920, y1 = bandY(CUTS[i + 1], z) * 1920;
+      e.style.left = x * 1080 + "px";
+      e.style.top = (y0 + SLOPE * (x * 1080 - 540)) + "px"; e.style.height = (y1 - y0) + "px";
+      e.style.transform = SLOPE ? `skewY(${Math.atan(SLOPE)}rad)` : "";
+      e.style.opacity = Math.sin(Math.PI * prog(t, W0 + i * STAG, W0 + i * STAG + BD));
+    }
   }
 
   // tags: AFTER (left) appears once the wipe has passed it, BEFORE (right) until the wipe reaches it

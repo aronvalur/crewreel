@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import align
 import audio
 import focus
+import boards
 import ingest
 import match
 import stabilize
@@ -252,8 +253,13 @@ def render_layer(L, clips):
         a = a * (np.clip((XS - x0) / f + .5, 0, 1) * np.clip((x1 - XS) / f + .5, 0, 1))[None, :, None]
     if "vmask" in L:  # vertical band [y0, y1] in 0..1 (top->bottom wipes, e.g. a roof rinsed ridge to gutter)
         y0, y1 = L["vmask"][0] * H, L["vmask"][1] * H
-        f = float(L.get("feather", 1.5))
-        a = a * (np.clip((YS - y0) / f + .5, 0, 1) * np.clip((y1 - YS) / f + .5, 0, 1))[:, None, None]
+        f = float(L.get("vfeather", L.get("feather", 1.5)))
+        s = float(L.get("slope", 0))   # band edges along y = y0 + slope * (x - W/2) (a deck filmed at an angle)
+        if s:
+            ys = YS[:, None] - s * (XS[None, :] - W / 2)
+            a = a * (np.clip((ys - y0) / f + .5, 0, 1) * np.clip((y1 - ys) / f + .5, 0, 1))[..., None]
+        else:
+            a = a * (np.clip((YS - y0) / f + .5, 0, 1) * np.clip((y1 - YS) / f + .5, 0, 1))[:, None, None]
     return img, a
 
 
@@ -387,6 +393,9 @@ def main():
             fb, fr = match.apply(fb, cm["before_lut"]), match.apply(fr, cm["after_lut"])
             params["busy"] = {"before": focus.busy_profile(fb), "after": focus.busy_profile(fr)}
         params["focus"] = focus.change_points(fb, fr)
+        params["boards"] = boards.seams(fr, fb)
+        if params["boards"]:
+            print(f"boards: {len(params['boards']['cuts']) - 1} bands on seams, slope {params['boards']['slope']:+.3f}")
         print("focus:", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
     params["activity"] = {k: v.get("activity") for k, v in report.items() if v.get("activity")}
     pfile = os.path.join(work, "params.json")
@@ -427,6 +436,13 @@ def main():
             pair_zoom = max([pair_zoom] + [align.crop_zoom_for(stabilize.compose(A, S), W, H) for S in stabs[name][::5]])
     if stabs:
         print(f"stabilise: {', '.join(stabs)} locked, shared zoom {pair_zoom:.3f}")
+    # bands the template placed on board seams were measured at the alignment zoom; the tripod lock may
+    # have cropped in a little more, which pushes every seam away from the centre by the same factor
+    extra = pair_zoom / (al["zoom"] if al["ok"] else 1.0)
+    for fp in plan["frames"]:
+        for L in fp["layers"]:
+            if L.pop("seams", False) and "vmask" in L and abs(extra - 1) > 1e-4:
+                L["vmask"] = [.5 + (y - .5) * extra for y in L["vmask"]]
     clips = {}
     for name in plan["meta"]["sources"]:
         p = find_clip(footage, name)

@@ -45,7 +45,7 @@ claimed by the worker with an O_EXCL lock. Swap for Postgres + a bucket when it 
 `templates/<name>/index.html` is a deterministic HTML composition (no timers, no CSS animation):
 - `window.META` — fps, duration, footage `sources`, `cuts` (whoosh), `impacts` (thump), `vo` lines, `sfx` (reveal foley: squeegee, rinse).
 - `window.seek(t)` — draws the graphics for time t **and** sets `window.__plan.layers`: which footage goes underneath
-  (`src`, clip time `t`, `zoom`/`fx`/`fy` Ken Burns, `mask` (horizontal) / `vmask` (vertical) + `feather` split, `alpha`, `blur`, `dim`).
+  (`src`, clip time `t`, `zoom`/`fx`/`fy` Ken Burns, `mask` (horizontal) / `vmask` (vertical; `vfeather`, `slope` for tilted edges, `seams` = measured in footage space) + `feather` split, `alpha`, `blur`, `dim`).
 - `PARAMS` (business, accent, url, hook, method, vo, frame…) are injected per job; text positions come from
   `M.safe(P)` (reel UI zones or the 4:5 feed band), so one template serves both outputs; the renderer adds `aligned` and
   `activity` (per-clip motion profile; `M.quietZone` uses it to keep text off the action).
@@ -53,7 +53,7 @@ claimed by the worker with an O_EXCL lock. Swap for Postgres + a bucket when it 
 
 `render/render.py`: ingest every upload (`render/ingest.py`: HDR→SDR tonemap, rotation, EXIF, letterbox removal,
 landscape → action-following 9:16 crop, activity profile so text avoids the subject, quality hints) →
-align before/after (`render/align.py`) → colour-match them on what didn't change (`render/match.py`: light and
+align before/after (`render/align.py`) → deck board seams (`render/boards.py`: the deck reveal wipes one real board at a time) → colour-match them on what didn't change (`render/match.py`: light and
 white balance between the two visits, never grading the clean-up away) → focus + calm bands (`render/focus.py`: close-ups aim where the clean-up
 shows most, hooks avoid the subject) → overlay PNGs + plan (`render/overlay.js`) → tripod-lock before/after
 (`render/stabilize.py`) →
