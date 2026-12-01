@@ -231,3 +231,27 @@
   run (Commons downloads 429'd three runs running) — no new route found.
 - Grade: B+ (holds; deck reveal from C to A- on placeholder footage). Still no real footage, still not online,
   and this run's work isn't on main until the patch is applied.
+
+## 2026-12-01 — run 13 (nightly)
+- Push works again: applied run 12's patch (seam-snapped deck reveal, boards running away from the camera), pushed.
+- Self-review (windows + roof on placeholder footage, frames read): weakest were (1) the windows squeegee was one
+  blade the full frame height sliding straight over the mullions — physically impossible, any window cleaner spots
+  it; (2) the roof rinse was a 260 px feather plus a 300 px white band: a grey-white fog drifting down instead of
+  water; (3) the windows close-up zooms 1.6x onto a mullion cross because the change score on spotted glass is
+  tiny (2 vs ~14 on the roof).
+- Shipped **pane-by-pane squeegee** (`render/panes.py` + windows template): finds mullions/transoms (white or dark,
+  tilted ±4.5°, agreed by both visits, rejects siding/slivers), one blade per pane sized to the pane and stopping
+  at the bar's edge, reading order, one blade at a time, lift-off fade, a squeegee sound per pull; up-close pass
+  does the same under its zoom. Falls back to the old full-frame blade when there's no grid.
+- Shipped **water-front rinse** on the roof: ragged front with runs, wet sheen right behind it, tilted with the
+  shingle courses (reuses run 12's seam finder). Old vs new at the same frame: fog band vs a crisp running edge.
+- Fixed the deck's vertical sheen skew sign (run 12); tripod-lock rescale now correct for zoomed close-ups.
+- Tests: 141 → 155 (pane finder on synthetic windows: 2×2 white, 3-column dark, tilted, dirty before, one-visit
+  bar, single pane, siding, sliver, widths; template pane order/bounds/blades/fallback; water front, ragged mask,
+  wet sheen, roof template). All green (16 web tests skip: web not built here, untouched).
+- Self-check notes that changed direction: (a) first pane version put two blades side by side at each mullion
+  (overlapping pulls) and ran blades to the bar's centre — looked doubled on frames; changed to sequential pulls
+  with lift-off and bar-edge stops; (b) Commons retry: API returned nothing, moved on in one try; (c) left the
+  weak windows close-up for next run (NEXT #4) rather than half-doing it.
+- Grade: B+ (holds; windows reveal C → A-, roof reveal B- → A- on placeholder footage). Still no real footage,
+  still not online.

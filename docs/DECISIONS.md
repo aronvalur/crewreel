@@ -128,3 +128,18 @@ Every run reads this file and follows it. Reverse a decision only with a written
   seams are 6 px crisp (hidden in the gap); even fallback bands keep the 40 px soft ends.
 - Seam masks are measured at the alignment zoom; the renderer rescales them when the tripod lock crops further.
 - No ElevenLabs credits spent this run.
+
+## Run 13 (2026-12-01)
+- **Window reveal = one squeegee per real pane** (`render/panes.py`): a bar is a pair of long parallel edges
+  (≥ 45 % of the frame) 0.8–9 % of the frame apart whose inside differs from both sides by ≥ 14 levels the same
+  way (white or dark frames); slope searched ±4.5°; only bars both visits agree on; > 3 bars on an axis = a
+  pattern (siding, blinds) → no grid; panes < 12 % of a side are dropped. 2–12 panes, reading order, one blade at
+  a time (next pull starts at 80 % of the last) with a lift-off fade; pane mask edges in the bar's middle, blade
+  ends at the bar's edge. The pull still ends at the same moment (impact + result VO unchanged); more panes start
+  earlier (span 1.3–1.65 s). One squeegee sound per pane.
+- **Roof rinse = a water front**: compositor `ragged` (fixed wavy sheet + narrow runs, ±110 px) and `wet` sheen
+  (+16 % toward white, 150 px falloff) replace the 260 px feather and the white CSS band. Front follows the
+  shingle-course slope from `boards.seams` (axis h, |slope| ≤ .25), else level.
+- Tripod-lock rescale of measured masks works for zoomed close-ups too (`rescale_cut`, footage space).
+- Commons API unreachable from the build machine this run (empty response); no footage fetched.
+- No ElevenLabs credits spent this run.
