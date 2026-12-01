@@ -272,12 +272,38 @@ def render_layer(L, clips):
         y0, y1 = L["vmask"][0] * H, L["vmask"][1] * H
         f = float(L.get("vfeather", L.get("feather", 1.5)))
         s = float(L.get("slope", 0))   # band edges along y = y0 + slope * (x - W/2) (a deck filmed at an angle)
-        if s:
+        rag = L.get("ragged")          # water front: the bottom edge runs ahead in uneven fingers
+        if s or rag:
             ys = YS[:, None] - s * (XS[None, :] - W / 2)
+            y1 = y1 + (water_front(int(rag.get("seed", 0)))[None, :] * float(rag.get("amp", 0)) if rag else 0)
             a = a * (np.clip((ys - y0) / f + .5, 0, 1) * np.clip((y1 - ys) / f + .5, 0, 1))[..., None]
+            if L.get("wet"):           # just-rinsed surface catches the light right behind the front
+                d = np.clip(y1 - ys, 0, None)
+                w = (np.exp(-d / float(L["wet"])) * np.clip(d / 12, 0, 1))[..., None].astype(np.float32)
+                img = img + (255 - img) * (.16 * w)
         else:
             a = a * (np.clip((YS - y0) / f + .5, 0, 1) * np.clip((y1 - YS) / f + .5, 0, 1))[:, None, None]
     return img, a
+
+
+_FRONTS = {}
+
+
+def water_front(seed=0):
+    """Per-column offset (W,) in -1..1 of a water front running down a surface: a gently wavy sheet with a few
+    narrow runs ahead of it. Fixed per seed, so the same front advances frame after frame."""
+    if seed not in _FRONTS:
+        r = np.random.default_rng(1000 + seed)
+        x = XS / W
+        y = np.zeros(W, np.float32)
+        for k, amp in ((2, .35), (5, .25), (11, .15), (23, .08)):
+            y += amp * np.sin(2 * np.pi * (k * x + r.random()))
+        for _ in range(r.integers(4, 7)):               # runs: narrow fingers of water ahead of the sheet
+            c, wd, h = r.random() * W, r.uniform(14, 40), r.uniform(.5, 1.0)
+            y += h * np.exp(-.5 * ((XS - c) / wd) ** 2)
+        y -= y.mean()
+        _FRONTS[seed] = (y / (np.abs(y).max() + 1e-6)).astype(np.float32)
+    return _FRONTS[seed]
 
 
 DETAIL_ZOOM = 1.25        # close-ups at or above this zoom read from the full-resolution upload when it has more pixels

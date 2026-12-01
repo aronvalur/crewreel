@@ -7,9 +7,6 @@
 <script src="../_lib/byline.js"></script>
 <script src="../_lib/steps.js"></script>
 <style>
-  /* the rinse line: a soft bright band riding the wipe edge, like water sheeting down the roof */
-  #rinse{position:absolute;left:0;right:0;height:300px;margin-top:-150px;
-    background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.42) 50%,rgba(255,255,255,0));mix-blend-mode:screen}
   #big{position:absolute;left:80px;right:80px;top:var(--st);font-weight:700;font-size:92px;line-height:1.02;letter-spacing:-3px;
     text-shadow:0 2px 40px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.35)}
   .chip{position:absolute;left:80px;font-weight:650;font-size:30px;letter-spacing:5px;text-transform:uppercase;
@@ -21,7 +18,6 @@
 <div id="scrim" class="layer scrim"></div>
 <div id="hook" class="hook"></div>
 <div id="plate" class="plate"><div class="k" id="plateK"></div><div class="v" id="plateV"></div></div>
-<div id="rinse"></div>
 <div id="tagA" class="chip">After</div><div id="tagB" class="chip">Before</div>
 <div id="big"></div>
 <div id="label" class="chip"></div>
@@ -46,6 +42,11 @@ const P = Object.assign({
 }, window.PARAMS || {});
 const T = { hook: 2.8, a1: 5.4, action: 8.0, reveal: 13.0, close: 15.0, total: 18.0 };
 const W0 = T.action + .5, W1 = T.action + 2.4;          // rinse wipe runs ridge -> gutter
+// the rinse front: a sheet of water with runs ahead of it (compositor 'ragged'), a wet sheen just behind it, and
+// tilted like the shingle courses when the renderer measured them (a roof is rarely filmed square-on)
+const COURSE = P.boards && P.boards.axis === "h" && Math.abs(P.boards.slope || 0) <= .25 ? P.boards.slope : 0;
+const FRONT = { vfeather: 70, slope: COURSE, ragged: { amp: 110, seed: 0 }, wet: 150 };
+const RUN = 110 / 1920;                                  // how far the runs lead the sheet (frame heights)
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2"],
   cuts: [T.hook, T.a1, T.action, T.reveal, T.close], impacts: [W1 - .1], vo: P.vo,
   sfx: [{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }].concat(P.aligned && (P.focus || []).length ? [{ at: T.reveal + .2, dur: 1.0, kind: "rinse" }] : []) };
@@ -100,9 +101,9 @@ window.seek = function (t) {
     const push = 1.02 + .05 * inOutSine(prog(t, W1, T.reveal));
     L.push({ src: "before", t: ct, zoom: push });
     if (P.aligned) {
-      wipeY = -.15 + 1.3 * k;
+      wipeY = -RUN - .08 + (1.16 + 2 * RUN) * k;    // the sheet's front: from above the frame to below it, runs and all
       const a = { src: "after", t: ct, zoom: push };
-      if (k < 1) Object.assign(a, { vmask: [-1, wipeY], feather: 260 });
+      if (k < 1) Object.assign(a, FRONT, { vmask: [-1, wipeY] });
       L.push(a);
     } else {
       L.push({ src: "after", t: ct, zoom: push, alpha: k });   // no reliable alignment: soft crossfade
@@ -113,7 +114,8 @@ window.seek = function (t) {
     if (P.aligned && (P.focus || []).length) {
       const k = inOutCubic(prog(t, T.reveal + .2, T.reveal + 1.1));
       L.push({ src: "before", t: 2.5 + (t - T.reveal), ...base });
-      L.push({ src: "after", t: 2.5 + (t - T.reveal), ...base, vmask: [-1, -.2 + 1.4 * k], feather: 200 });
+      if (k < 1) L.push({ src: "after", t: 2.5 + (t - T.reveal), ...base, ...FRONT, vmask: [-1, -RUN - .1 + (1.2 + 2 * RUN) * k] });
+      else L.push({ src: "after", t: 2.5 + (t - T.reveal), ...base });
     } else {
       L.push({ src: "after", t: 2.5 + (t - T.reveal), ...base });
     }
@@ -131,11 +133,6 @@ window.seek = function (t) {
   $("plate").style.display = inAct ? "block" : "none";
   const plateOut = Math.min(T.action, T.hook + .3 + M.readTime(P.methodLabel + " " + P.method) + .4);
   show($("plate"), outExpo((t - T.hook - .3) / .55) * (1 - inOutSine(prog(t, plateOut - .4, plateOut))), 28);
-
-  // rinse line rides the wipe edge
-  const rk = prog(t, W0, W1);
-  $("rinse").style.display = wipeY !== null && rk > 0 && rk < 1 ? "block" : "none";
-  if (wipeY !== null) { $("rinse").style.top = wipeY * 1920 + "px"; $("rinse").style.opacity = Math.sin(Math.PI * rk); }
 
   // tags: BEFORE (low) until the rinse reaches it, AFTER (top) once the rinse has passed it
   const inRev = t >= T.action && t < T.reveal;

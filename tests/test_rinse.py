@@ -1,0 +1,72 @@
+"""Roof rinse: a water front with runs ahead of it and a wet sheen behind it, tilted with the shingle courses."""
+import json, os, subprocess, sys
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "render"))
+import render as R  # noqa: E402
+
+
+class Flat:
+    def frame(self, t):
+        return np.full((R.H, R.W, 3), 100, np.uint8)
+
+
+def test_water_front_is_fixed_bounded_and_has_runs():
+    a, b = R.water_front(0), R.water_front(0)
+    assert a is b and a.shape == (R.W,)
+    assert np.abs(a).max() <= 1 + 1e-6 and abs(float(a.mean())) < .05
+    assert not np.allclose(a, R.water_front(1))
+    # runs: narrow peaks well ahead of the sheet's typical line
+    assert (a > np.percentile(a, 50) + .5).mean() < .25 and a.max() > .8
+
+
+def test_ragged_mask_follows_the_front_and_slope():
+    amp, s = 100, .05
+    _, al = R.render_layer({"src": "x", "vmask": [-1, .5], "vfeather": 2, "slope": s, "ragged": {"amp": amp, "seed": 0}},
+                           {"x": Flat()})
+    f = R.water_front(0)
+    for x in (10, R.W // 3, R.W // 2, R.W - 10):
+        edge = .5 * R.H + s * (x - R.W / 2) + amp * f[x]
+        assert al[int(edge - 5), x, 0] > .99 and al[int(edge + 5), x, 0] < .01
+
+
+def test_wet_sheen_only_just_behind_the_front():
+    img, al = R.render_layer({"src": "x", "vmask": [-1, .5], "vfeather": 2, "ragged": {"amp": 0}, "wet": 120},
+                             {"x": Flat()})
+    x, front = R.W // 2, R.H // 2
+    near, far = img[front - 40, x, 0], img[front - 600, x, 0]
+    assert near > 110 and abs(far - 100) < 1          # brighter right behind the front, untouched further back
+
+
+def roof_plan(params, ts):
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, params, ts] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, params);
+      await p.goto('file://' + tpl);
+      console.log(JSON.stringify(await p.evaluate(ts => ts.map(t => { seek(t); return window.__plan.layers; }), ts)));
+      await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/roof/index.html", params, ts])
+    return json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+
+
+def test_roof_rinse_front_is_ragged_wet_and_follows_the_courses():
+    frames = roof_plan({"aligned": True, "focus": [{"fx": .5, "fy": .5, "score": 9}],
+                        "boards": {"axis": "h", "slope": -.04, "cuts": [0, .2, .4, .6, .8, 1]}},
+                       [8.0 + .2 * i for i in range(10)] + [13.4, 13.8])
+    fronts = []
+    for layers in frames:
+        for L in layers:
+            if L["src"] == "after" and "vmask" in L:
+                assert L["ragged"]["amp"] > 0 and L["wet"] > 0 and L["slope"] == -.04 and L["vfeather"] <= 100
+                fronts.append(L["vmask"][1])
+    assert len(fronts) >= 8
+    # starts with the whole front (runs too) above the frame, ends with it below
+    assert min(fronts) * 1920 + 110 < 0 and max(fronts) > .5
+    # no measured courses (or boards running the other way): a level front
+    for layers in roof_plan({"aligned": True, "boards": {"axis": "v", "slope": .1, "cuts": [0, .3, .6, 1]}}, [9.0]):
+        assert all(L["slope"] == 0 for L in layers if "vmask" in L)
