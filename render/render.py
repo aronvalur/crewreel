@@ -250,7 +250,12 @@ def render_layer(L, clips):
     if "mask" in L:  # horizontal band [x0, x1] in 0..1; feather = soft edge width in px (default 1.5)
         x0, x1 = L["mask"][0] * W, L["mask"][1] * W
         f = float(L.get("feather", 1.5))
-        a = a * (np.clip((XS - x0) / f + .5, 0, 1) * np.clip((x1 - XS) / f + .5, 0, 1))[None, :, None]
+        s = float(L.get("mslope", 0))  # band edges along x = x0 + mslope * (y - H/2) (boards running away, filmed at an angle)
+        if s:
+            xs = XS[None, :] - s * (YS[:, None] - H / 2)
+            a = a * (np.clip((xs - x0) / f + .5, 0, 1) * np.clip((x1 - xs) / f + .5, 0, 1))[..., None]
+        else:
+            a = a * (np.clip((XS - x0) / f + .5, 0, 1) * np.clip((x1 - XS) / f + .5, 0, 1))[None, :, None]
     if "vmask" in L:  # vertical band [y0, y1] in 0..1 (top->bottom wipes, e.g. a roof rinsed ridge to gutter)
         y0, y1 = L["vmask"][0] * H, L["vmask"][1] * H
         f = float(L.get("vfeather", L.get("feather", 1.5)))
@@ -395,7 +400,8 @@ def main():
         params["focus"] = focus.change_points(fb, fr)
         params["boards"] = boards.seams(fr, fb)
         if params["boards"]:
-            print(f"boards: {len(params['boards']['cuts']) - 1} bands on seams, slope {params['boards']['slope']:+.3f}")
+            bd = params["boards"]
+            print(f"boards: {len(bd['cuts']) - 1} {'rows' if bd['axis'] == 'h' else 'columns'} on seams, slope {bd['slope']:+.3f}")
         print("focus:", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
     params["activity"] = {k: v.get("activity") for k, v in report.items() if v.get("activity")}
     pfile = os.path.join(work, "params.json")
@@ -441,8 +447,10 @@ def main():
     extra = pair_zoom / (al["zoom"] if al["ok"] else 1.0)
     for fp in plan["frames"]:
         for L in fp["layers"]:
-            if L.pop("seams", False) and "vmask" in L and abs(extra - 1) > 1e-4:
-                L["vmask"] = [.5 + (y - .5) * extra for y in L["vmask"]]
+            axis = L.pop("seams", False)              # True/"y": vmask is on seams; "x": mask is
+            key = "mask" if axis == "x" else "vmask"
+            if axis and key in L and abs(extra - 1) > 1e-4:
+                L[key] = [.5 + (v - .5) * extra for v in L[key]]
     clips = {}
     for name in plan["meta"]["sources"]:
         p = find_clip(footage, name)

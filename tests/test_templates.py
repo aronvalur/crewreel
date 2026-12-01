@@ -183,3 +183,21 @@ def test_deck_without_seams_keeps_even_soft_bands():
         bands = [L for L in fr["layers"] if "vmask" in L]
         assert bands and all("seams" not in L and L["feather"] == 40 for L in bands)
         assert all(abs((L["vmask"][1] - L["vmask"][0]) / L["zoom"] - .125) < .01 for L in bands)
+
+
+def test_deck_boards_running_away_wipe_down_each_board_left_first():
+    cuts = [0, .18, .35, .52, .69, .86, 1]
+    params = {"aligned": True, "boards": {"axis": "v", "slope": -.04, "cuts": cuts}}
+    frames = deck_bands(params, [7.9 + .1 * i for i in range(16)])
+    first = {}
+    for fr in frames:
+        for L in fr["layers"]:
+            if "vmask" not in L:
+                continue
+            assert L["seams"] == "x" and L["mslope"] == -.04 and L["feather"] <= 8 and L["vmask"][0] == -1
+            band = [(L["mask"][0] + .002 - .5) / L["zoom"] + .5, (L["mask"][1] - .002 - .5) / L["zoom"] + .5]
+            i = min(range(len(cuts) - 1), key=lambda k: abs(cuts[k] - band[0]))
+            assert abs(cuts[i + 1] - band[1]) < 1e-6
+            first.setdefault(i, fr["t"])
+    assert sorted(first) == list(range(len(cuts) - 1))
+    assert [first[i] for i in sorted(first)] == sorted(first.values())     # left board starts first

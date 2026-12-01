@@ -13,6 +13,10 @@
     background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.3) 77%,rgba(255,255,255,0));
     -webkit-mask-image:linear-gradient(180deg,transparent,#000 22%,#000 78%,transparent);
     mix-blend-mode:screen;display:none}
+  /* boards running away from the camera: the water runs down each board */
+  .edge.v{width:auto;height:130px;margin-left:0;margin-top:-100px;
+    background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.3) 77%,rgba(255,255,255,0));
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
   #big{position:absolute;left:80px;right:80px;top:var(--st);font-weight:700;font-size:92px;line-height:1.02;letter-spacing:-3px;
     text-shadow:0 2px 40px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.35)}
   .chip{position:absolute;top:var(--st);font-weight:650;font-size:30px;letter-spacing:5px;text-transform:uppercase;
@@ -32,7 +36,8 @@
 <script>
 // Template 5 — "Deck Cleaning" (9:16, 16.4 s)
 // 0–2.6 hook over the grey deck (slow push) · 2.6–7.4 wash + brighten clips, step labels, method plate
-// 7.4–11.8 board-by-board reveal: each board band wipes clean in a cascade, the way a deck is washed
+// 7.4–11.8 board-by-board reveal: each board wipes clean in a cascade, the way a deck is washed — boards across
+//   the frame wipe left to right, top board first; boards running away from the camera wipe top to bottom, left first
 // 11.8–13.4 up-close wipe where the change is biggest · 13.4–16.4 end card
 const P = Object.assign({
   accent: "#F2B880", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
@@ -54,9 +59,18 @@ const T = { hook: 2.6, a1: 5.0, action: 7.4, reveal: 11.8, close: 13.4, total: 1
 const SEAMS = !!(P.boards && P.boards.cuts && P.boards.cuts.length > 4);
 const CUTS = SEAMS ? P.boards.cuts : Array.from({ length: 9 }, (_, i) => i / 8);
 const SLOPE = SEAMS ? (P.boards.slope || 0) : 0;
+const VERT = SEAMS && P.boards.axis === "v";
 const N = CUTS.length - 1, W0 = T.action + .4, BD = .6, STAG = (1.51 - BD) / (N - 1);
 const W1 = W0 + (N - 1) * STAG + BD;
 const bandY = (c, z) => .5 + (c - .5) * z;   // a cut in footage space -> screen, under the layer's push-in
+const pushAt = t => 1.02 + .05 * inOutSine(prog(t, W1, T.reveal));
+// how far (px) the wipe front has gone past screen point (px, py): > 0 = that spot is already clean
+function cleanBy(t, px, py) {
+  const z = pushAt(t), a = VERT ? px - SLOPE * (py - 960) : py - SLOPE * (px - 540), span = VERT ? 1080 : 1920;
+  let i = 0;
+  while (i < N - 1 && bandY(CUTS[i + 1], z) * span <= a) i++;
+  return VERT ? boardX(t, i) * 1920 - py : boardX(t, i) * 1080 - px;
+}
 const boardX = (t, i) => -.08 + 1.16 * inOutCubic(prog(t, W0 + i * STAG, W0 + i * STAG + BD));
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2"],
   cuts: [T.hook, T.a1, T.action, T.reveal, T.close], impacts: [W1 - .05], vo: P.vo,
@@ -110,7 +124,7 @@ window.seek = function (t) {
   } else if (t < T.reveal) {
     const ct = 1.5 + (t - T.action) * .4;
     const k = prog(t, W0, W1);
-    const push = 1.02 + .05 * inOutSine(prog(t, W1, T.reveal));
+    const push = pushAt(t);
     L.push({ src: "before", t: ct, zoom: push });
     if (P.aligned) {
       wipeX = k;
@@ -120,8 +134,10 @@ window.seek = function (t) {
           const x = boardX(t, i);
           if (x <= -.08) continue;
           const y0 = bandY(CUTS[i], push), y1 = bandY(CUTS[i + 1], push);
-          // on seams: crisp band ends hidden in the gap; even bands (mid-board): soft ends
-          L.push(SEAMS
+          // on seams: crisp board edges hidden in the gap; even bands (mid-board): soft ends
+          L.push(VERT
+            ? { src: "after", t: ct, zoom: push, mask: [y0 - .002, y1 + .002], feather: 6, mslope: SLOPE, vmask: [-1, x], vfeather: 40, seams: "x" }
+            : SEAMS
             ? { src: "after", t: ct, zoom: push, mask: [-1, x], feather: 40, vmask: [y0 - .002, y1 + .002], vfeather: 6, slope: SLOPE, seams: true }
             : { src: "after", t: ct, zoom: push, mask: [-1, x], feather: 40, vmask: [y0 - .003, y1 + .003] });
         }
@@ -160,10 +176,19 @@ window.seek = function (t) {
     const e = ed.children[i], x = boardX(t, i), on = wipeX !== null && P.aligned && x > -.05 && x < 1.05 && t < W1;
     e.style.display = on ? "block" : "none";
     if (on) {
-      const z = 1.02 + .05 * inOutSine(prog(t, W1, T.reveal)), y0 = bandY(CUTS[i], z) * 1920, y1 = bandY(CUTS[i + 1], z) * 1920;
-      e.style.left = x * 1080 + "px";
-      e.style.top = (y0 + SLOPE * (x * 1080 - 540)) + "px"; e.style.height = (y1 - y0) + "px";
-      e.style.transform = SLOPE ? `skewY(${Math.atan(SLOPE)}rad)` : "";
+      const z = pushAt(t);
+      e.classList.toggle("v", VERT);
+      if (VERT) {
+        const x0 = bandY(CUTS[i], z) * 1080, x1 = bandY(CUTS[i + 1], z) * 1080;
+        e.style.top = x * 1920 + "px"; e.style.height = "";
+        e.style.left = (x0 + SLOPE * (x * 1920 - 960)) + "px"; e.style.width = (x1 - x0) + "px";
+        e.style.transform = SLOPE ? `skewX(${-Math.atan(SLOPE)}rad)` : "";
+      } else {
+        const y0 = bandY(CUTS[i], z) * 1920, y1 = bandY(CUTS[i + 1], z) * 1920;
+        e.style.left = x * 1080 + "px"; e.style.width = "";
+        e.style.top = (y0 + SLOPE * (x * 1080 - 540)) + "px"; e.style.height = (y1 - y0) + "px";
+        e.style.transform = SLOPE ? `skewY(${Math.atan(SLOPE)}rad)` : "";
+      }
       e.style.opacity = Math.sin(Math.PI * prog(t, W0 + i * STAG, W0 + i * STAG + BD));
     }
   }
@@ -171,11 +196,13 @@ window.seek = function (t) {
   // tags: AFTER (left) appears once the wipe has passed it, BEFORE (right) until the wipe reaches it
   const inRev = t >= T.action && t < T.reveal;
   const tagK = inRev ? outExpo((t - T.action - .15) / .45) : 0;
-  const x = wipeX === null ? (P.aligned ? 2 : -1) : boardX(t, Math.floor(S.t / 1920 * N)) * 1080;   // the board the tags sit on
+  // each tag shows only while the board under it agrees with it (after the wipe has passed / before it arrives)
   const fade = P.aligned ? 1 : inOutSine(prog(t, W0, W1));
-  const aw = $("tagA").offsetWidth, bw = $("tagB").offsetWidth;
-  $("tagA").style.opacity = tagK * (P.aligned ? clamp((x - 64 - aw - 20) / 60) : fade) * (1 - prog(t, W1, W1 + .3));
-  $("tagB").style.opacity = tagK * (P.aligned ? clamp((1080 - 64 - bw - 20 - x) / 60) : 1 - fade) * (1 - prog(t, W1, W1 + .3));
+  const aw = $("tagA").offsetWidth, bw = $("tagB").offsetWidth, ty = S.t + $("tagA").offsetHeight / 2;
+  const cA = wipeX === null ? -1e3 : cleanBy(t, 64 + aw + 20, ty);
+  const cB = wipeX === null ? -1e3 : cleanBy(t, 1080 - 64 - bw - 20, ty);
+  $("tagA").style.opacity = tagK * (P.aligned ? clamp(cA / 60) : fade) * (1 - prog(t, W1, W1 + .3));
+  $("tagB").style.opacity = tagK * (P.aligned ? clamp(-cB / 60) : 1 - fade) * (1 - prog(t, W1, W1 + .3));
   $("tagA").style.display = $("tagB").style.display = inRev ? "block" : "none";
 
   M.riseWords(bigWords, t, W1 + .25, { out: T.reveal, outDur: .3 });

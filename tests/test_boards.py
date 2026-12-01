@@ -44,7 +44,7 @@ def test_bands_snap_to_horizontal_seams():
     img, seams = deck()
     b = boards.seams(img)
     assert b is not None
-    assert b["cuts"][0] == 0 and b["cuts"][-1] == 1
+    assert b["axis"] == "h" and b["cuts"][0] == 0 and b["cuts"][-1] == 1
     assert boards.MIN_BANDS <= len(b["cuts"]) - 1 <= boards.MAX_BANDS
     assert _near(b["cuts"], seams, 4 / H)
     assert abs(b["slope"]) < .02
@@ -82,10 +82,17 @@ def test_no_boards_no_bands():
     r = np.random.default_rng(3)
     flat = np.clip(np.full((H, W, 3), 140.0) + r.normal(0, 12, (H, W, 3)), 0, 255).astype(np.uint8)
     assert boards.seams(flat) is None
-    # boards running top to bottom: not horizontal seams -> even bands
-    img, _ = deck()
+
+
+def test_boards_running_away_from_the_camera_give_columns():
+    img, seams = deck(pitch=150, slope=.06)
     vertical = cv2.resize(np.ascontiguousarray(np.transpose(img, (1, 0, 2))), (W, H))
-    assert boards.seams(vertical) is None
+    xs = [s * H / H for s in seams]                 # seam positions keep their fraction of the side they cross
+    b = boards.seams(vertical)
+    assert b is not None and b["axis"] == "v"
+    assert _near(b["cuts"], [x for x in xs if x < 1], 8 / W)
+    # the frame was squeezed H->W across the seams, so the slope scales by W/H
+    assert abs(b["slope"] - .06 * W / H) < .03
 
 
 def test_one_dark_object_is_not_a_seam():
