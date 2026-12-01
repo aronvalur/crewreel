@@ -1,6 +1,4 @@
 # Next (ranked)
-0. If `git log origin/main` lacks "Deck reveal wipes one real board": apply the project's
-   `claude/crewreel-patches/run12-2026-12-01.patch` (`git am`) and push first.
 1. Real footage test set: when Aron drops real before/after clips (or films with the guided camera), render all five
    templates; tune focus/busy thresholds, the deck seam finder (contrast floor 12, line coverage .35), the alignment gate, the colour match (stable-pixel spread threshold
    0.12–0.30) and the close-up framing penalty on real pixels; check 4K close-ups, 709 colour (HDR + SDR), the rail

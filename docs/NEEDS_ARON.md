@@ -1,10 +1,6 @@
 # Needs Aron
 Only things that physically need you (accounts, money, publishing, messaging). Everything else is decided in DECISIONS.md.
 
-0. Repo access for the nightly run (new, 2026-12-01): the scheduled task can clone aronvalur/crewreel but can't
-   push — the repo isn't in its authorized set. Fix: in a claude.ai chat, ask Claude to add the aronvalur/crewreel
-   repository (push access) and replace this scheduled task with a new one created in that chat. Until then each
-   run saves its work as a patch in the project (`claude/crewreel-patches/`).
 1. Real before/after clips from any job you or a contractor friend does (driveway, house, roof or windows). Phone
    upright, same spot before and after, 5–10 s each. Easiest now: open the app's New reel → "Film" on each shot
    (it guides you and shows the before as a ghost for the after). Biggest lever on reel quality: everything is
