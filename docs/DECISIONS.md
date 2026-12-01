@@ -119,3 +119,12 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Commons media is test-only** if it ever downloads: CC BY/BY-SA clips may be used to tune the pipeline, never in
   customer reels, ads or the landing page.
 - No ElevenLabs credits spent this run (0 / 400).
+
+## Run 12 (2026-12-01)
+- **Deck bands follow the real boards** (`render/boards.py`): seams = thin gaps darker than both sides (≥ 12
+  levels, multi-width), must cross ≥ 35 % of the frame as a line, slope searched ±14°, spacing regular (neighbour
+  ratio 0.6–1.6). ≥ 3 seams or no seam bands; > 12 boards are grouped (cuts still on seams). Boards across the
+  frame wipe left→right top-first; boards running away from the camera wipe top→bottom left-first. Band ends on
+  seams are 6 px crisp (hidden in the gap); even fallback bands keep the 40 px soft ends.
+- Seam masks are measured at the alignment zoom; the renderer rescales them when the tripod lock crops further.
+- No ElevenLabs credits spent this run.

@@ -206,3 +206,28 @@
   the ad composition (NEXT #3) because every version would need test footage on screen.
 - Grade: B+ (holds). Four real reel-quality fixes (two visible on any footage, two that only matter on real
   footage) and plan limits. Still no real footage, still not online.
+
+## 2026-12-01 — run 12 (nightly, couldn't push: repo not in this run's authorized set; patch saved to the project)
+- Self-review (deck template on placeholder footage, 16.4 s, VO take). Weakest: (1) the deck's "board by board"
+  reveal used 8 fixed bands, so every band edge ran through the middle of a board: a staircase of half-cleaned
+  boards, the one moment the template exists for; (2) the wet sheen ended in a hard bright edge just ahead of each
+  wipe, and its first frames showed as a light strip at the left edge; (3) boards filmed running away from the
+  camera (very common on decks) would get horizontal bands across them.
+- Shipped **seam-snapped deck reveal** (`render/boards.py` + deck template): finds the gaps between boards in the
+  aligned before/after (multi-width dark ridge, sheared profiles for a tilted deck, regular-spacing check, centre
+  of the gap), up to 12 bands (narrow boards grouped, cuts still on seams). Each band's ends sit in a gap with a
+  6 px edge, along the measured slope. Falls back to the old even bands when no clear seams.
+- Shipped **boards running away from the camera**: one column per board, water runs down each board, left board
+  first; sheen turns with it. BEFORE/AFTER tags now ask the board actually under them (was: assumed eighths).
+- Compositor: `vmask` slope + `vfeather`, `mask` `mslope`; seam masks rescaled when the tripod lock crops more
+  than the alignment did (seams would drift ~2–3 % at the frame edges otherwise).
+- Sheen: fades out at its leading edge and at the board ends; no more hard bright strip.
+- Checked on frames: placeholder deck (rows, slope -0.025 found) and a transposed version (columns): every band
+  edge lands in a gap; tags agree with the board under them.
+- Tests: 129 → 141, 125 pass + 16 web tests skipped (web not built here, untouched) (seam finder on synthetic decks: straight, tilted, perspective, grimy before, narrow boards,
+  columns, flat, single mark; compositor slope; template bands/order/tags).
+- Self-check notes that changed direction: (a) the first version took wood grain stripes (soft, periodic) for
+  seams in columns — raised the gap contrast floor to 12 levels, test kept; (b) did not chase real footage this
+  run (Commons downloads 429'd three runs running) — no new route found.
+- Grade: B+ (holds; deck reveal from C to A- on placeholder footage). Still no real footage, still not online,
+  and this run's work isn't on main until the patch is applied.
