@@ -72,9 +72,35 @@ function cleanBy(t, px, py) {
   return VERT ? boardX(t, i) * 1920 - py : boardX(t, i) * 1080 - px;
 }
 const boardX = (t, i) => -.08 + 1.16 * inOutCubic(prog(t, W0 + i * STAG, W0 + i * STAG + BD));
+// Up close the same boards wipe one at a time (the ones in view, under the zoom), so the close-up shows the
+// grime coming off along a board, not a soft blur sliding across the grain.
+const C0 = T.reveal + .15, C1 = T.reveal + 1.15;
+const onScreen = (c, z, f) => { const o = clamp(f - .5 / z, 0, 1 - 1 / z); return (c - o) * z; };
+function closeBoards(t, ct, base) {
+  const { zoom: z, fx, fy } = base, out = [];
+  const ox = clamp(fx - .5 / z, 0, 1 - 1 / z), oy = clamp(fy - .5 / z, 0, 1 - 1 / z);
+  // a seam's tilt pivots on the frame centre; under a zoom toward (fx, fy) its screen intercept shifts by this
+  const tilt = VERT ? SLOPE * 1920 / 1080 * (.5 + z * (oy - .5)) : SLOPE * 1080 / 1920 * (.5 + z * (ox - .5));
+  const f = VERT ? fx : fy;
+  const vis = [];
+  for (let i = 0; i < N; i++) {
+    const a = onScreen(CUTS[i], z, f) + tilt, b = onScreen(CUTS[i + 1], z, f) + tilt;
+    if (b > -.05 && a < 1.05) vis.push([a, b]);
+  }
+  const n = Math.max(vis.length, 1), bd = Math.min(.55, (C1 - C0) * .6), stag = n > 1 ? (C1 - C0 - bd) / (n - 1) : 0;
+  if (t >= C1) return [{ src: "after", t: ct, ...base }];
+  vis.forEach(([a, b], j) => {
+    const x = -.08 + 1.16 * inOutCubic(prog(t, C0 + j * stag, C0 + j * stag + bd));
+    if (x <= -.08) return;
+    out.push(VERT
+      ? { src: "after", t: ct, ...base, mask: [a - .002, b + .002], feather: 6, mslope: SLOPE, vmask: [-1, x], vfeather: 30, seams: "x" }
+      : { src: "after", t: ct, ...base, mask: [-1, x], feather: 30, vmask: [a - .002, b + .002], vfeather: 6, slope: SLOPE, seams: true });
+  });
+  return out;
+}
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2"],
   cuts: [T.hook, T.a1, T.action, T.reveal, T.close], impacts: [W1 - .05], vo: P.vo,
-  sfx: [{ at: W0 - .1, dur: W1 - W0 + .3, kind: "rinse" }].concat(P.aligned && (P.focus || []).length ? [{ at: T.reveal + .2, dur: .9, kind: "rinse" }] : []) };
+  sfx: [{ at: W0 - .1, dur: W1 - W0 + .3, kind: "rinse" }].concat(P.aligned && (P.focus || []).length ? [{ at: C0 - .05, dur: C1 - C0 + .2, kind: "rinse" }] : []) };
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;
@@ -149,9 +175,13 @@ window.seek = function (t) {
     const f = M.focusAt(P, 0, { fx: .5, fy: .5 });
     const base = { zoom: 1.6 + .15 * inOutSine(prog(t, T.reveal, T.close)), fx: f.fx, fy: f.fy };
     if (P.aligned && (P.focus || []).length) {
-      const k = inOutCubic(prog(t, T.reveal + .2, T.reveal + .95));
-      L.push({ src: "before", t: 2.5 + (t - T.reveal) * .5, ...base });
-      L.push({ src: "after", t: 2.5 + (t - T.reveal) * .5, ...base, mask: [-1, -.2 + 1.4 * k], feather: 120 });
+      const ct = 2.5 + (t - T.reveal) * .5;
+      L.push({ src: "before", t: ct, ...base });
+      if (SEAMS) L.push(...closeBoards(t, ct, base));
+      else {
+        const k = inOutCubic(prog(t, T.reveal + .2, T.reveal + .95));
+        L.push({ src: "after", t: ct, ...base, mask: [-1, -.2 + 1.4 * k], feather: 120 });
+      }
     } else {
       L.push({ src: "after", t: 2.5 + (t - T.reveal) * .5, ...base });
     }

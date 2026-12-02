@@ -115,3 +115,39 @@ def test_tilted_band_mask_follows_the_seam():
     # without a slope: straight edge, and a separate vfeather doesn't change the horizontal feather
     _, a = R.render_layer({"src": "x", "vmask": [-1, .5], "vfeather": 2, "mask": [-1, .5], "feather": 200}, {"x": C()})
     assert a[R.H // 2 - 6, R.W // 2 - 60, 0] < .9 < a[R.H // 2 - 6, 100, 0]
+
+
+def _deck_plans(params, ts):
+    import json as _j, subprocess as _s
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, params, ts] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, params);
+      await p.goto('file://' + tpl);
+      console.log(JSON.stringify(await p.evaluate(ts => ts.map(t => { seek(t); return window.__plan.layers; }), ts)));
+      await b.close();
+    })();"""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    arg = _j.dumps([f"{root}/templates/deck/index.html", params, ts])
+    return _j.loads(_s.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=root).stdout)
+
+
+def test_deck_close_up_wipes_the_boards_in_view_on_their_seams():
+    cuts = [i / 10 for i in range(11)]
+    params = {"aligned": True, "focus": [{"fx": .5, "fy": .5, "score": 9}],
+              "boards": {"axis": "h", "slope": 0, "cuts": cuts}}
+    frames = _deck_plans(params, [12.0, 12.3, 12.6, 12.9, 13.1])
+    bands = [L for L in frames[2] if L["src"] == "after"]
+    assert bands and all("vmask" in L and L["vfeather"] <= 6 and "mask" in L for L in bands)
+    # each band's edges sit on a seam as seen through the zoom (focus at the centre)
+    for L in bands:
+        z = L["zoom"]; o = .5 - .5 / z
+        for edge, pad in ((L["vmask"][0], .002), (L["vmask"][1], -.002)):
+            c = (edge + pad) / z + o
+            assert min(abs(c - x) for x in cuts) < 1e-6
+    # boards wipe one after another, never the whole frame at once
+    xs = [L["mask"][1] for L in bands]
+    assert xs == sorted(xs, reverse=True) and xs[0] > xs[-1]
+    assert [L["src"] for L in frames[-1]] == ["before", "after"] and "vmask" not in frames[-1][1]
