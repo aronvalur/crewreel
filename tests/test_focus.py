@@ -98,8 +98,8 @@ def test_house_wash_close_ups_follow_focus():
     f = [{"fx": .7, "fy": .6, "score": 9}, {"fx": .3, "fy": .4, "score": 7}]
     plans = layout("house-wash", {"aligned": True, "focus": f})["plans"]
     first, mid, second = plans
-    # close-up 1: before + after wiping in, both aimed at focus point 1
-    assert [l["src"] for l in mid] == ["before", "after"] and "mask" in mid[1]
+    # close-up 1: before + the rinse running down through it, both aimed at focus point 1
+    assert [l["src"] for l in mid] == ["before", "after"] and "vmask" in mid[1] and mid[1]["ragged"]["amp"] > 0
     assert all(abs(l["fx"] - .7) < 1e-6 and abs(l["fy"] - .6) < 1e-6 for l in mid)
     assert second[-1]["fx"] == .3 and second[-1]["fy"] == .4
     # no focus data -> designed fallback, single after layer

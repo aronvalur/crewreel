@@ -7,8 +7,6 @@
 <script src="../_lib/byline.js"></script>
 <script src="../_lib/steps.js"></script>
 <style>
-  #sweep{position:absolute;top:0;bottom:0;width:520px;margin-left:-260px;
-    background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 50%,rgba(255,255,255,0));mix-blend-mode:screen}
   #label{position:absolute;left:80px;bottom:var(--sb);font-weight:650;font-size:30px;letter-spacing:5px;text-transform:uppercase;
     padding:14px 22px 13px;border-radius:12px;background:rgba(12,14,16,.5);backdrop-filter:blur(12px)}
   #big{position:absolute;left:80px;right:80px;top:var(--st);font-weight:700;font-size:92px;line-height:1.02;letter-spacing:-3px;
@@ -20,12 +18,11 @@
 <div id="scrim" class="layer scrim"></div>
 <div id="hook" class="hook"></div>
 <div id="plate" class="plate"><div class="k" id="plateK"></div><div class="v" id="plateV"></div></div>
-<div id="sweep"></div>
 <div id="big"></div>
 <div id="label"></div>
 <script>
 // Template 2 — "House Wash Transformation" (9:16, 20 s)
-// 0–2.5 hook over wide before · 2.5–9 three action clips with method plate · 9–14 before→after with light sweep
+// 0–2.5 hook over wide before · 2.5–9 three action clips with method plate · 9–14 before→after: the rinse runs down the wall
 // 14–17 two detail shots (push-in + label) · 17–20 end card over blurred after
 const P = Object.assign({
   accent: "#9BE7B0", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
@@ -38,13 +35,22 @@ const P = Object.assign({
   vo: [
     { at: 0.3, text: "This house hadn't been washed in years." },
     { at: 2.9, text: "Low-pressure soft wash. Safe on siding, tough on algae." },
-    { at: 10.9, text: "Same day. No damage." },     // after the reveal lands (impact 10.6), with the big line
+    { at: 11.5, text: "Same day. No damage." },     // after the rinse lands (impact 11.2), with the big line
     { at: 17.3, text: "Get a free quote at the link." }
   ]
 }, window.PARAMS || {});
 const T = { hook: 2.5, a1: 4.6, a2: 6.8, action: 9.0, sweep: 14.0, d1: 15.5, details: 17.0, total: 20.0 };
+// A wall is rinsed top-down (the dirty water runs off below the clean part), so the reveal is the same water
+// front as the roof: a sheet with runs ahead of it and a wet sheen behind, tilted with the siding courses when
+// the renderer measured them (a wall filmed from the side, slightly up).
+const W0 = T.action + .6, W1 = T.action + 2.3;
+const COURSE = P.boards && P.boards.axis === "h" && Math.abs(P.boards.slope || 0) <= .25 ? P.boards.slope : 0;
+const FRONT = { vfeather: 70, slope: COURSE, ragged: { amp: 110, seed: 1 }, wet: 150 };
+const RUN = 110 / 1920;
+const CLOSE = !!(P.aligned && (P.focus || []).length);
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2", "action3"],
-  cuts: [T.hook, T.a1, T.a2, T.action, T.sweep, T.d1, T.details], impacts: [T.action + 1.6], vo: P.vo };
+  cuts: [T.hook, T.a1, T.a2, T.action, T.sweep, T.d1, T.details], impacts: [W1 - .1], vo: P.vo,
+  sfx: [{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }].concat(CLOSE ? [{ at: T.sweep + .2, dur: 1.0, kind: "rinse" }] : []) };
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;
@@ -85,23 +91,27 @@ window.seek = function (t) {
     const i = t < T.a1 ? 0 : t < T.a2 ? 1 : 2, s = [T.hook, T.a1, T.a2][i];
     L.push({ src: "action" + (i + 1), t: t - s, zoom: 1.03 + .03 * prog(t, s, s + 2.2) });
   } else if (t < T.sweep) {
-    // before → after: a soft light bar sweeps left→right and the after image follows it
-    const k = inOutCubic(prog(t, T.action + .9, T.action + 2.3));
-    window.__sx = -0.25 + 1.5 * k;
-    L.push({ src: "before", t: 2 + (t - T.action) * .4, zoom: 1.02 });
-    if (P.aligned) L.push({ src: "after", t: 2 + (t - T.action) * .4, zoom: 1.02, mask: [-1, window.__sx], feather: 220 });
-    else L.push({ src: "after", t: 2 + (t - T.action) * .4, zoom: 1.02, alpha: k });
-    // after the reveal, slow push on the clean result
-    if (t > T.action + 2.3) L[L.length - 1].zoom = L[0].zoom = 1.02 + .05 * inOutSine(prog(t, T.action + 2.3, T.sweep));
-    if (t > T.action + 2.3) L[L.length - 1].mask = undefined, L[L.length - 1].alpha = 1;
+    // before → after: the rinse runs from above the frame to below it, runs and all
+    const ct = 2 + (t - T.action) * .4;
+    const k = inOutCubic(prog(t, W0, W1));
+    const push = 1.02 + .05 * inOutSine(prog(t, W1, T.sweep));
+    L.push({ src: "before", t: ct, zoom: push });
+    if (P.aligned) {
+      const a = { src: "after", t: ct, zoom: push };
+      if (k < 1) Object.assign(a, FRONT, { vmask: [-1, -RUN - .08 + (1.16 + 2 * RUN) * k] });
+      L.push(a);
+    } else {
+      L.push({ src: "after", t: ct, zoom: push, alpha: k });   // no reliable alignment: soft crossfade
+    }
   } else if (t < T.details) {
     const i = t < T.d1 ? 0 : 1, s = i ? T.d1 : T.sweep, d = M.focusAt(P, i, P.details[i]);
     const base = { zoom: 1.6 + .15 * inOutSine(prog(t, s, s + 1.5)), fx: d.fx, fy: d.fy };
-    if (i === 0 && P.aligned && (P.focus || []).length) {
-      // up close, right where the change is biggest: grime wipes away under the viewer's eyes
-      const k = inOutCubic(prog(t, s + .2, s + 1.0));
+    if (i === 0 && CLOSE) {
+      // up close, right where the change is biggest: the rinse runs down through the grime
+      const k = inOutCubic(prog(t, s + .2, s + 1.1));
       L.push({ src: "before", t: 2 + (t - s), ...base });
-      L.push({ src: "after", t: 2 + (t - s), ...base, mask: [-1, -.2 + 1.4 * k], feather: 180 });
+      if (k < 1) L.push({ src: "after", t: 2 + (t - s), ...base, ...FRONT, vmask: [-1, -RUN - .1 + (1.2 + 2 * RUN) * k] });
+      else L.push({ src: "after", t: 2 + (t - s), ...base });
     } else {
       L.push({ src: "after", t: 1 + (t - s), ...base });
     }
@@ -122,11 +132,7 @@ window.seek = function (t) {
   Steps.seek(t);
 
   const inSweep = t >= T.action && t < T.sweep;
-  const sk = prog(t, T.action + .9, T.action + 2.3);
-  $("sweep").style.display = inSweep && sk > 0 && sk < 1 ? "block" : "none";
-  $("sweep").style.left = (window.__sx || 0) * 1080 + "px";
-  $("sweep").style.opacity = Math.sin(Math.PI * sk);
-  M.riseWords(bigWords, t, T.action + 2.2, { out: T.sweep, outDur: .3 });
+  M.riseWords(bigWords, t, W1 - .1, { out: T.sweep, outDur: .3 });
   $("big").style.display = inSweep ? "block" : "none";
 
   const inDet = t >= T.sweep && t < T.details;

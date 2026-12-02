@@ -39,7 +39,7 @@ def test_wet_sheen_only_just_behind_the_front():
     assert near > 110 and abs(far - 100) < 1          # brighter right behind the front, untouched further back
 
 
-def roof_plan(params, ts):
+def roof_plan(params, ts, tpl="roof"):
     js = """
     const { chromium } = require('playwright');
     (async () => {
@@ -50,7 +50,7 @@ def roof_plan(params, ts):
       console.log(JSON.stringify(await p.evaluate(ts => ts.map(t => { seek(t); return window.__plan.layers; }), ts)));
       await b.close();
     })();"""
-    arg = json.dumps([f"{ROOT}/templates/roof/index.html", params, ts])
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", params, ts])
     return json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
 
 
@@ -70,3 +70,42 @@ def test_roof_rinse_front_is_ragged_wet_and_follows_the_courses():
     # no measured courses (or boards running the other way): a level front
     for layers in roof_plan({"aligned": True, "boards": {"axis": "v", "slope": .1, "cuts": [0, .3, .6, 1]}}, [9.0]):
         assert all(L["slope"] == 0 for L in layers if "vmask" in L)
+
+
+def test_house_wash_rinse_runs_down_the_wall_with_the_siding():
+    """House wash used to reveal with a left-to-right light bar: no crew rinses a wall sideways under a glow."""
+    params = {"aligned": True, "focus": [{"fx": .5, "fy": .5, "score": 9}],
+              "boards": {"axis": "h", "slope": .03, "cuts": [0, .2, .4, .6, .8, 1]}}
+    ts = [9.0 + .2 * i for i in range(14)]
+    fronts = []
+    for layers in roof_plan(params, ts, "house-wash"):
+        assert all("mask" not in L for L in layers)               # no sideways wipe left anywhere
+        for L in layers:
+            if L["src"] == "after" and "vmask" in L:
+                assert L["ragged"]["amp"] > 0 and L["wet"] > 0 and L["slope"] == .03
+                fronts.append(L["vmask"][1])
+    assert len(fronts) >= 6 and fronts == sorted(fronts)       # only ever runs downhill
+    assert min(fronts) * 1920 + 110 < 0 and max(fronts) > .5
+    # once the rinse has passed, the after stands alone (no mask left at the end of the shot)
+    last = roof_plan(params, [13.9], "house-wash")[0]
+    assert [L["src"] for L in last] == ["before", "after"] and "vmask" not in last[1]
+    # the close-up rinses too
+    close = roof_plan(params, [14.6], "house-wash")[0]
+    assert "vmask" in close[-1] and close[-1]["ragged"]["amp"] > 0
+    meta = roof_plan_meta(params)
+    assert [s["kind"] for s in meta["sfx"]] == ["rinse", "rinse"]
+
+
+def roof_plan_meta(params):
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, params] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage();
+      await p.addInitScript(x => { window.PARAMS = x; }, params);
+      await p.goto('file://' + tpl);
+      console.log(JSON.stringify(await p.evaluate(() => window.META)));
+      await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/house-wash/index.html", params])
+    return json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
