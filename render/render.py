@@ -307,18 +307,20 @@ _FRONTS = {}
 
 
 def water_front(seed=0):
-    """Per-column offset (W,) in -1..1 of a water front running down a surface: a gently wavy sheet with a few
-    narrow runs ahead of it. Fixed per seed, so the same front advances frame after frame."""
+    """Per-column offset (W,) in -1..1 of a water front running down a surface: a smooth, gently wavy sheet with a
+    few thin runs ahead of it that end in rounded drips (not a jagged skyline). Fixed per seed, so the same front
+    advances frame after frame."""
     if seed not in _FRONTS:
         r = np.random.default_rng(1000 + seed)
         x = XS / W
         y = np.zeros(W, np.float32)
-        for k, amp in ((2, .35), (5, .25), (11, .15), (23, .08)):
+        for k, amp in ((1.5, .16), (3, .1), (7, .04)):          # the sheet: slow undulation only
             y += amp * np.sin(2 * np.pi * (k * x + r.random()))
-        for _ in range(r.integers(4, 7)):               # runs: narrow fingers of water ahead of the sheet
-            c, wd, h = r.random() * W, r.uniform(14, 40), r.uniform(.5, 1.0)
-            y += h * np.exp(-.5 * ((XS - c) / wd) ** 2)
-        y -= y.mean()
+        for _ in range(r.integers(4, 7)):               # runs: narrow fingers with a round tip (half-ellipse)
+            c, wd, h = r.random() * W, r.uniform(7, 15), r.uniform(.55, 1.0)
+            u = np.clip(1 - ((XS - c) / wd) ** 2, 0, None)
+            y += h * np.sqrt(u)
+        y -= np.median(y)
         _FRONTS[seed] = (y / (np.abs(y).max() + 1e-6)).astype(np.float32)
     return _FRONTS[seed]
 

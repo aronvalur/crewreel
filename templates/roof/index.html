@@ -45,7 +45,7 @@ const W0 = T.action + .5, W1 = T.action + 2.4;          // rinse wipe runs ridge
 // the rinse front: a sheet of water with runs ahead of it (compositor 'ragged'), a wet sheen just behind it, and
 // tilted like the shingle courses when the renderer measured them (a roof is rarely filmed square-on)
 const COURSE = P.boards && P.boards.axis === "h" && Math.abs(P.boards.slope || 0) <= .25 ? P.boards.slope : 0;
-const FRONT = { vfeather: 70, slope: COURSE, ragged: { amp: 110, seed: 0 }, wet: 150 };
+const FRONT = { vfeather: 22, slope: COURSE, ragged: { amp: 110, seed: 0 }, wet: 150 };
 const RUN = 110 / 1920;                                  // how far the runs lead the sheet (frame heights)
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2"],
   cuts: [T.hook, T.a1, T.action, T.reveal, T.close], impacts: [W1 - .1], vo: P.vo,

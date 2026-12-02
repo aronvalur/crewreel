@@ -15,7 +15,7 @@ class Flat:
 def test_water_front_is_fixed_bounded_and_has_runs():
     a, b = R.water_front(0), R.water_front(0)
     assert a is b and a.shape == (R.W,)
-    assert np.abs(a).max() <= 1 + 1e-6 and abs(float(a.mean())) < .05
+    assert np.abs(a).max() <= 1 + 1e-6 and abs(float(np.median(a))) < .05      # the sheet sits on the line, runs lead it
     assert not np.allclose(a, R.water_front(1))
     # runs: narrow peaks well ahead of the sheet's typical line
     assert (a > np.percentile(a, 50) + .5).mean() < .25 and a.max() > .8
@@ -109,3 +109,15 @@ def roof_plan_meta(params):
     })();"""
     arg = json.dumps([f"{ROOT}/templates/house-wash/index.html", params])
     return json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+
+
+def test_water_runs_are_thin_with_round_tips_and_the_sheet_is_smooth():
+    a = R.water_front(0)
+    sheet = a[a < np.percentile(a, 80)]
+    # the sheet barely changes pixel to pixel (no jagged skyline); only run sides are steep
+    d = np.abs(np.diff(a))
+    assert np.percentile(d, 90) < .004
+    # each run is a narrow finger: count columns well ahead of the sheet
+    ahead = a > np.percentile(a, 50) + .4
+    assert 4 * 6 <= ahead.sum() <= 7 * 32
+    assert sheet.max() - sheet.min() < .7

@@ -49,7 +49,7 @@ const T = { hook: 2.5, a1: 4.6, a2: 6.8, action: 9.0, sweep: 14.0, d1: 15.5, det
 // the renderer measured them (a wall filmed from the side, slightly up).
 const W0 = T.action + .6, W1 = T.action + 2.3;
 const COURSE = P.boards && P.boards.axis === "h" && Math.abs(P.boards.slope || 0) <= .25 ? P.boards.slope : 0;
-const FRONT = { vfeather: 70, slope: COURSE, ragged: { amp: 110, seed: 1 }, wet: 150 };
+const FRONT = { vfeather: 22, slope: COURSE, ragged: { amp: 110, seed: 1 }, wet: 150 };
 const RUN = 110 / 1920;
 const CLOSE = !!(P.aligned && (P.focus || []).length);
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2", "action3"],
