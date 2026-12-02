@@ -97,7 +97,7 @@ window.seek = function (t) {
     L.push({ src: "action" + (i + 1), t: t - s + .15, zoom: 1.03 + .04 * prog(t, s, s + 2.6) });
   } else if (t < T.reveal) {
     const ct = 1.5 + (t - T.action) * .4;
-    const k = inOutCubic(prog(t, W0, W1));
+    const kw = prog(t, W0, W1), k = .4 * kw + .6 * inOutSine(kw);   // near-steady pace: a rinse is read, not flashed
     const push = 1.02 + .05 * inOutSine(prog(t, W1, T.reveal));
     L.push({ src: "before", t: ct, zoom: push });
     if (P.aligned) {

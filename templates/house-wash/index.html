@@ -12,12 +12,16 @@
   #big{position:absolute;left:80px;right:80px;top:var(--st);font-weight:700;font-size:92px;line-height:1.02;letter-spacing:-3px;
     text-shadow:0 2px 40px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.35)}
   .plate .v{text-wrap:balance}
+  .chip{position:absolute;left:80px;font-weight:650;font-size:30px;letter-spacing:5px;text-transform:uppercase;
+    padding:14px 22px 13px;border-radius:12px;background:rgba(12,14,16,.5);backdrop-filter:blur(12px)}
+  #tagA{top:var(--st)} #tagB{bottom:var(--sb)}
 </style>
 </head>
 <body>
 <div id="scrim" class="layer scrim"></div>
 <div id="hook" class="hook"></div>
 <div id="plate" class="plate"><div class="k" id="plateK"></div><div class="v" id="plateV"></div></div>
+<div id="tagA" class="chip">After</div><div id="tagB" class="chip">Before</div>
 <div id="big"></div>
 <div id="label"></div>
 <script>
@@ -85,6 +89,7 @@ window.relayout();
 
 window.seek = function (t) {
   const L = [];
+  let wipeY = null;
   if (t < T.hook) {
     L.push({ src: "before", t, zoom: 1.12 - .08 * inOutSine(t / T.hook), fy: .45 });     // slow pull-out: shows the whole wall
   } else if (t < T.action) {
@@ -93,12 +98,13 @@ window.seek = function (t) {
   } else if (t < T.sweep) {
     // before → after: the rinse runs from above the frame to below it, runs and all
     const ct = 2 + (t - T.action) * .4;
-    const k = inOutCubic(prog(t, W0, W1));
+    const kw = prog(t, W0, W1), k = .4 * kw + .6 * inOutSine(kw);   // near-steady pace: a rinse is read, not flashed
     const push = 1.02 + .05 * inOutSine(prog(t, W1, T.sweep));
     L.push({ src: "before", t: ct, zoom: push });
     if (P.aligned) {
       const a = { src: "after", t: ct, zoom: push };
-      if (k < 1) Object.assign(a, FRONT, { vmask: [-1, -RUN - .08 + (1.16 + 2 * RUN) * k] });
+      wipeY = -RUN - .08 + (1.16 + 2 * RUN) * k;
+      if (k < 1) Object.assign(a, FRONT, { vmask: [-1, wipeY] });
       L.push(a);
     } else {
       L.push({ src: "after", t: ct, zoom: push, alpha: k });   // no reliable alignment: soft crossfade
@@ -132,7 +138,15 @@ window.seek = function (t) {
   Steps.seek(t);
 
   const inSweep = t >= T.action && t < T.sweep;
-  M.riseWords(bigWords, t, W1 - .1, { out: T.sweep, outDur: .3 });
+  // tags: BEFORE (low) until the rinse reaches it, AFTER (top) once the rinse has passed it
+  const tagK = inSweep ? outExpo((t - T.action - .15) / .45) : 0;
+  const bTop = 1920 - S.b - 60, aBottom = S.t + 60;
+  const y = wipeY === null ? (P.aligned ? 2 : -1) : wipeY * 1920;
+  const fade = P.aligned ? 1 : inOutSine(prog(t, W0, W1));
+  $("tagB").style.opacity = tagK * (P.aligned ? clamp((bTop - y) / 60) : 1 - fade) * (1 - prog(t, W1, W1 + .3));
+  $("tagA").style.opacity = tagK * (P.aligned ? clamp((y - aBottom) / 60) : fade) * (1 - prog(t, W1, W1 + .3));
+  $("tagA").style.display = $("tagB").style.display = inSweep ? "block" : "none";
+  M.riseWords(bigWords, t, W1 + .2, { out: T.sweep, outDur: .3 });
   $("big").style.display = inSweep ? "block" : "none";
 
   const inDet = t >= T.sweep && t < T.details;
