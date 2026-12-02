@@ -69,7 +69,22 @@ def rinse(dur=1.9):
     return .45 * y / (np.abs(y).max() + 1e-9)
 
 
-SFX = {"squeegee": squeegee, "rinse": rinse}
+def surface(dur=1.2):
+    """A rotary surface cleaner on concrete: water hiss with a low spinning whirr (the bar turning ~20 times a
+    second), steady while it moves, soft in and out."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    hiss = _band(rng.standard_normal(n), 300, 3800)
+    hiss /= np.abs(hiss).max() + 1e-9
+    whirr = _band(rng.standard_normal(n), 90, 600)
+    whirr /= np.abs(whirr).max() + 1e-9
+    whirr *= .6 + .4 * np.sin(2 * np.pi * 21 * t)                 # the spray bar sweeping past
+    env = np.minimum(1, t / .12) * np.minimum(1, (dur - t) / .2)
+    y = (.7 * hiss + .5 * whirr) * env
+    return .45 * y / (np.abs(y).max() + 1e-9)
+
+
+SFX = {"squeegee": squeegee, "rinse": rinse, "surface": surface}
 
 
 def _centre(x):

@@ -36,8 +36,27 @@ const P = Object.assign({
   ]
 }, window.PARAMS || {});
 const T = { hook: 2.8, action: 6.8, reveal: 10.4, close: 12.0, total: 15.0 };
+// Up close the clean-up is done the way a driveway really is: a rotary surface cleaner pushed in overlapping
+// passes (up, back down, up again), each leaving a clean swath with a round front where the disc is. These
+// stripes are what driveway customers recognise and share.
+const SW = { r: 200, feather: 8 };                       // swath radius in px (~1/3 of the frame wide per pass)
+const PASS = [[1 / 6, 1], [1 / 2, -1], [5 / 6, 1]];      // centre x, direction (1 = away from camera = up)
+const P0 = T.reveal + .1, PD = .38;                      // first pass starts, seconds per pass
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1"],
-  cuts: [T.hook, T.action, T.reveal, T.close], impacts: [T.action + 0.05], vo: P.vo };
+  cuts: [T.hook, T.action, T.reveal, T.close], impacts: [T.action + 0.05], vo: P.vo,
+  sfx: P.aligned ? [{ at: P0 - .05, dur: PASS.length * PD + .15, kind: "surface" }] : [] };
+// strokes so far at time t: finished passes run edge to edge, the current one ends at the disc
+function strokes(t) {
+  const e = SW.r / 1920, out = [];
+  PASS.forEach(([cx, dir], i) => {
+    const k = clamp((t - P0 - i * PD) / PD, 0, 1);
+    if (k <= 0) return;
+    const kk = .12 * k + .88 * inOutSine(k);              // steady push, softened at the turn
+    const from = dir > 0 ? 1 + e : -e, to = dir > 0 ? -e : 1 + e;
+    out.push([cx, from, from + (to - from) * kk]);
+  });
+  return out;
+}
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;
@@ -90,13 +109,14 @@ window.seek = function (t) {
       window.__x = null;
     }
   } else if (t < T.close) {
-    // up close where the change is biggest: the grime wipes off under the viewer's eyes
+    // up close where the change is biggest: surface-cleaner passes strip the grime in stripes
     const f = M.focusAt(P, 0, { fx: .5, fy: .62 }), s = T.reveal;
     const base = { zoom: 1.65 + .12 * inOutSine(prog(t, s, T.close)), fx: f.fx, fy: f.fy };
     if (P.aligned) {
-      const k = inOutCubic(prog(t, s + .15, s + .95));
       layers.push({ src: "before", t: 2.2 + (t - s) * .5, ...base });
-      layers.push({ src: "after", t: 2.2 + (t - s) * .5, ...base, mask: [-1, -.2 + 1.4 * k], feather: 180 });
+      const st = strokes(t), done = t >= P0 + PASS.length * PD;
+      if (done) layers.push({ src: "after", t: 2.2 + (t - s) * .5, ...base });
+      else if (st.length) layers.push({ src: "after", t: 2.2 + (t - s) * .5, ...base, passes: { ...SW, strokes: st } });
     } else layers.push({ src: "after", t: 2.2 + (t - s) * .5, ...base });
   } else {
     layers.push(...EndCard.layers(t, T.close));

@@ -283,7 +283,24 @@ def render_layer(L, clips):
                 img = img + (255 - img) * (.16 * w)
         else:
             a = a * (np.clip((YS - y0) / f + .5, 0, 1) * np.clip((y1 - YS) / f + .5, 0, 1))[:, None, None]
+    if "passes" in L:  # surface-cleaner swaths: union of capsules (a disc of radius r dragged along each stroke)
+        a = a * passes_alpha(L["passes"])
     return img, a
+
+
+def passes_alpha(p):
+    """Alpha (H, W, 1) of the clean swaths a rotary surface cleaner leaves: each stroke [cx, y0, y1] (0..1 of the
+    frame) is a straight pass from y0 to y1 by a disc of radius r px, so the swath has straight sides and a round
+    front where the disc is now. Overlapping strokes merge; edges are feathered by `feather` px."""
+    r, f = float(p.get("r", 180)), float(p.get("feather", 6))
+    best = np.full((H, W), -1e9, np.float32)
+    for cx, y0, y1 in p.get("strokes", []):
+        cx, y0, y1 = cx * W, y0 * H, y1 * H
+        lo, hi = min(y0, y1), max(y0, y1)
+        dy = np.clip(YS, lo, hi)[:, None] - YS[:, None]           # nearest point of the segment, per row
+        d = np.sqrt((XS[None, :] - cx) ** 2 + dy ** 2) - r
+        best = np.maximum(best, -d)
+    return np.clip(best / f + .5, 0, 1)[..., None]
 
 
 _FRONTS = {}
