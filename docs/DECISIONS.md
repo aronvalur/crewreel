@@ -145,3 +145,17 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - Tripod-lock rescale of measured masks works for zoomed close-ups too (`rescale_cut`, footage space).
 - Commons API unreachable from the build machine this run (empty response); no footage fetched.
 - No ElevenLabs credits spent this run.
+
+## Run 14 (2026-12-02)
+- **Every reveal and close-up copies the real tool.** No soft sideways blur wipes and no light-bar sweeps anywhere.
+  House wash = top-down water front (walls are rinsed top-down), same as roof; close-ups of house/roof rinse,
+  deck close-up wipes the boards in view on their seams, driveway close-up = surface-cleaner passes.
+- **Surface-cleaner passes** (compositor `passes: {r, feather, strokes: [[cx, from, to]]}`): swath radius 200 px at
+  ~1.65x zoom (~1/3 of the frame), 3 serpentine passes, 0.38 s each, ~20 px overlap. Sound kind `surface`.
+- **Water front shape**: smooth sheet (≤ 3 slow sines) + 4–6 runs as half-ellipses 7–15 px wide (round drip
+  tips), edge 22 px; median of the front sits on the line. Pace 0.4·linear + 0.6·inOutSine over the rinse window.
+- House wash: rinse W0 = action+0.6 → W1 = action+2.3, impact W1−0.1, result VO moved 10.9 → 11.5 s (same take,
+  split on pauses, no new credits).
+- Don't `npm install` at the repo root on the build machine: the pinned playwright doesn't match the preinstalled
+  browser; the global playwright works.
+- No ElevenLabs credits spent this run.

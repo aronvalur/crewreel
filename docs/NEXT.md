@@ -11,8 +11,8 @@
    Measure real render-to-ready time and make the FAQ's "before you're back in the van" match it.
 3. First ad creative (docs/ADS.md concept A or B) as a composition: guided-camera screen capture + quote alert +
    a real customer reel. Blocked on (1).
-4. Close-ups know the grid on decks too (along one board, seams parallel to the frame edge); check the windows
-   pane-centred close-up and the faint-change 1.32x zoom on real glass (threshold score 3 is a guess).
+4. On real footage: check the windows pane-centred close-up and faint-change 1.32x zoom (score 3 is a guess); the
+   surface-cleaner swath size (r 200 px at ~1.65x) against a real cleaner's stripe width; drips on real siding/roof.
 5. Close-up framing when the UI zones leave no clean view: allow a slightly lower zoom (1.45) so the window fits
    whole, instead of slicing it. Measure on real footage first.
 6. Landing page polish once a real reel exists: hero phone with the reel, OG image from the poster, Lighthouse
@@ -20,6 +20,6 @@
 7. Quote + sign-up alerts by email (Resend once a sending domain exists); push already covers quotes.
 8. Music by ear: Aron's one listen → adjust hats/clap/sidechain; licensed library when there is revenue.
 9. Feed version polish on real footage in 4:5 (poster, end card backdrop falloff inside the crop, hooks).
-10. House wash + driveway reveals: same audit (does the wipe respect what's in the frame? siding courses,
-    paver joints) — self-review on frames, do it only if the edge reads as fake.
+10. Driveway main split: consider the surface-cleaner stripes on the full frame too (follow the paver joint
+    direction from `boards`), only if the split reads weaker than the close-up on real footage.
 11. Accounts + per-business quote pages (`/q/<slug>`) + plan per account (now env per deployment) with Stripe.

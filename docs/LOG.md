@@ -256,3 +256,30 @@
   faint (score < 3) — the shot now shows a pane of glass, not a blurred mullion cross.
 - Grade: B+ (holds; windows reveal C → A-, roof reveal B- → A- on placeholder footage). Still no real footage,
   still not online.
+
+## 2026-12-02 — run 14 (nightly)
+- Self-review (house wash + driveway on placeholder footage, frames read; NEXT #10 audit). Weakest: (1) house wash
+  revealed with a glowing white bar sliding left→right — nobody rinses a wall sideways under a light, it read as a
+  PowerPoint transition; (2) every close-up except roof/windows (house, driveway, deck) was a 120–180 px soft blur
+  sliding sideways across the surface — same fake look runs 12/13 removed from the main reveals; (3) the roof/house
+  water front was a jagged "mountain skyline" (high-frequency sines + wide gaussians under a 70 px feather) and
+  flashed past in ~0.4 s (cubic ease).
+- Shipped **house-wash rinse**: top-down water front (as walls are rinsed), tilted with the siding courses from
+  `boards.seams`, rinse sound, BEFORE/AFTER tags that follow the front, close-up rinses too. Light bar deleted.
+- Shipped **surface-cleaner close-up on driveways**: compositor `passes` (union of capsules: straight-sided swaths
+  with a round front where the disc is), three serpentine passes (up, down, up) with slight overlap, a synthesised
+  surface-cleaner sound (hiss + 21 Hz spray-bar whirr). The stripes driveway customers recognise.
+- Shipped **deck close-up on the boards**: the boards in view under the zoom wipe one at a time with crisp ends on
+  their seams (seam → screen mapping incl. slope pivot under an off-centre zoom; tripod-lock rescale applies).
+- Shipped **water front v2**: smooth sheet + 4–6 thin runs with round drip tips, 22 px edge; rinse paced
+  0.4·linear + 0.6·sine (peak speed ~2.2x lower). Roof and house wash both.
+- Checked on frames: house wash (front, tags, drips), driveway close-up (swaths, overlap, clean finish ~0.35 s before
+  the end card), deck close-up (band edges in the gaps).
+- Env note: a local `npm install` pins playwright 1.56 whose browser isn't on the build image; use the global
+  playwright (don't `npm install` at the repo root on the build machine). Commons API: still 429, one try.
+- Tests: 157 → 165 (149 pass + 16 web skipped).
+- Self-check notes that changed direction: (a) planned to only do house-wash; frames showed the same soft-wipe in
+  three close-ups, so did all three as small separate commits; (b) looked at the water front at full res after
+  shipping house wash — the jagged edge was worse than I'd graded it in run 13, fixed it rather than moving on.
+- Grade: A- (up from B+): no template has a fake-looking reveal left on placeholder footage; every reveal and
+  close-up now copies the real tool (squeegee, rinse, surface cleaner, board by board). Still no real footage, still not online.
