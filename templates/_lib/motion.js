@@ -70,6 +70,20 @@ window.M = (() => {
   };
   // Detail push-in focus: P.focus[i] (where the clean-up shows most, from render/focus.py) or a fallback.
   const focusAt = (P, i, fallback) => ((P.focus || [])[i]) || fallback;
+  // Hook teaser for rinsed surfaces (house wash, roof): one lane of the wall/roof rinsed top-down through footage x
+  // `fx` while the hook reads. Returns the 'after' layer's mask props (to merge into a layer with the same t/zoom/fx
+  // as the hook's 'before'), or null before it starts. The lane is `w` of the footage wide and moves with the
+  // footage under the layer's zoom (toward lfx); its bottom is the template's water front until it lands, then the
+  // clean strip holds. Soft sides (36 px): rinse water fans out, it has no blade edge.
+  const rinseLane = (t, at, dur, fx, front, zoom = 1, lfx = .5, w = .2) => {
+    const k = prog(t, at, at + dur);
+    if (k <= 0) return null;
+    const o = clamp(lfx - .5 / zoom, 0, 1 - 1 / zoom), cx = (fx - o) * zoom, hw = w / 2 * zoom;
+    const run = ((front.ragged || {}).amp || 0) / 1920, kk = .4 * k + .6 * inOutSine(k);
+    const L = { mask: [cx - hw, cx + hw], feather: 36 };
+    if (k < 1) Object.assign(L, front, { vmask: [-1, -run - .08 + (1.16 + 2 * run) * kk] });
+    return L;
+  };
   // Seconds a viewer needs to read a line: 0.9 s + 0.28 s per word, at least 2.2 s.
   const readTime = text => Math.max(2.2, .9 + .28 * String(text).trim().split(/\s+/).length);
   // Text safe zones per output frame. 'reel' (9:16): clear of the IG/TikTok UI. 'feed' (4:5): the renderer
@@ -82,5 +96,5 @@ window.M = (() => {
     return s;
   };
   const activity = (P, names) => names.map(n => (P.activity || {})[n] && P.activity[n].profile);
-  return { safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, rinseLane, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

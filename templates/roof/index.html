@@ -23,7 +23,7 @@
 <div id="label" class="chip"></div>
 <script>
 // Template 3 — "Roof Soft Wash" (9:16, 18 s)
-// 0–2.8 hook over the streaked roof (slow tilt down from the ridge) · 2.8–8 two action clips + method plate
+// 0–2.8 hook over the streaked roof (slow tilt down from the ridge; one lane rinses clean at ~1 s) · 2.8–8 two action clips + method plate
 // 8–13 top-to-bottom rinse wipe before→after (the way a roof is actually rinsed) + result line
 // 13–15 up-close wipe where the change is biggest · 15–18 end card
 const P = Object.assign({
@@ -47,9 +47,15 @@ const W0 = T.action + .5, W1 = T.action + 2.4;          // rinse wipe runs ridge
 const COURSE = P.boards && P.boards.axis === "h" && Math.abs(P.boards.slope || 0) <= .25 ? P.boards.slope : 0;
 const FRONT = { vfeather: 22, slope: COURSE, ragged: { amp: 110, seed: 0 }, wet: 150 };
 const RUN = 110 / 1920;                                  // how far the runs lead the sheet (frame heights)
+// Hook teaser: while the hook reads, one lane is rinsed top-down through the spot where the clean-up shows most
+// (a clean stripe down a dirty surface is the picture this trade is known for). The full rinse still comes later.
+// Only when before/after are aligned. Lane ~1/5 of the frame, kept off the edges so it reads as a stripe.
+const TZ = { at: 1.0, dur: .9 };
+const TEASE = P.aligned ? M.clamp(M.focusAt(P, 0, { fx: .5 }).fx, .3, .7) : null;
+const LANE = Object.assign({}, FRONT, { ragged: { amp: 70, seed: 3 } });
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2"],
   cuts: [T.hook, T.a1, T.action, T.reveal, T.close], impacts: [W1 - .1], vo: P.vo,
-  sfx: [{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }].concat(P.aligned && (P.focus || []).length ? [{ at: T.reveal + .2, dur: 1.0, kind: "rinse" }] : []) };
+  sfx: (TEASE !== null ? [{ at: TZ.at - .05, dur: TZ.dur + .25, kind: "rinse" }] : []).concat([{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }]).concat(P.aligned && (P.focus || []).length ? [{ at: T.reveal + .2, dur: 1.0, kind: "rinse" }] : []) };
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;
@@ -91,7 +97,10 @@ window.seek = function (t) {
   if (t < T.hook) {
     // slow tilt down from the ridge: the streaks reveal themselves as the shot settles
     const k = inOutSine(t / T.hook);
-    L.push({ src: "before", t, zoom: 1.14 - .08 * k, fy: .3 + .3 * k });
+    const wide = { t, zoom: 1.14 - .08 * k, fy: .3 + .3 * k };
+    L.push({ src: "before", ...wide });
+    const lane = TEASE !== null ? M.rinseLane(t, TZ.at, TZ.dur, TEASE, LANE, wide.zoom) : null;
+    if (lane) L.push({ src: "after", ...wide, ...lane });   // one lane rinsed ridge-down: the promise, not the payoff
   } else if (t < T.action) {
     const i = t < T.a1 ? 0 : 1, s = i ? T.a1 : T.hook;
     L.push({ src: "action" + (i + 1), t: t - s + .15, zoom: 1.03 + .04 * prog(t, s, s + 2.6) });

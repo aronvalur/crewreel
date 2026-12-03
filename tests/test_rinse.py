@@ -93,10 +93,40 @@ def test_house_wash_rinse_runs_down_the_wall_with_the_siding():
     close = roof_plan(params, [14.6], "house-wash")[0]
     assert "vmask" in close[-1] and close[-1]["ragged"]["amp"] > 0
     meta = roof_plan_meta(params)
-    assert [s["kind"] for s in meta["sfx"]] == ["rinse", "rinse"]
+    assert [s["kind"] for s in meta["sfx"]] == ["rinse", "rinse", "rinse"]      # hook lane, main rinse, close-up
 
 
-def roof_plan_meta(params):
+def test_hook_teaser_rinses_one_lane_down_through_the_focus():
+    """House wash + roof hooks: one lane rinses clean top-down while the hook reads, then holds to the cut."""
+    for tpl, hook in (("house-wash", 2.5), ("roof", 2.8)):
+        params = {"aligned": True, "focus": [{"fx": .9, "fy": .4, "score": 9}],
+                  "boards": {"axis": "h", "slope": .03, "cuts": [0, .2, .4, .6, .8, 1]}}
+        ts = [.5, 1.1, 1.3, 1.5, 1.7, 2.0, hook - .05]
+        frames = roof_plan(params, ts, tpl)
+        assert [L["src"] for L in frames[0]] == ["before"]                  # the hook lands on the plain before
+        fronts = []
+        for layers in frames[1:]:
+            b, a = layers
+            assert a["src"] == "after" and all(a.get(k) == b.get(k) for k in ("t", "zoom", "fy", "fx"))
+            z = a["zoom"]
+            o = min(max(.5 - .5 / z, 0), 1 - 1 / z)
+            cx = (a["mask"][0] + a["mask"][1]) / 2
+            assert abs(cx - (.7 - o) * z) < 1e-6                             # at the focus, kept off the edge
+            assert abs((a["mask"][1] - a["mask"][0]) - .2 * z) < 1e-6 and a["feather"] >= 20   # a lane, soft sides
+            if "vmask" in a:
+                assert a["ragged"]["amp"] > 0 and a["wet"] > 0 and a["slope"] == .03     # same water front as the rinse
+                fronts.append(a["vmask"][1])
+            else:
+                fronts.append(9)                                             # landed: the clean strip holds
+        assert fronts == sorted(fronts) and fronts[0] < .3 and fronts[-1] == 9
+        meta = roof_plan_meta(params, tpl)
+        assert meta["sfx"][0]["kind"] == "rinse" and .9 < meta["sfx"][0]["at"] < 1.1
+        un = {"aligned": False}
+        assert [L["src"] for L in roof_plan(un, [1.6], tpl)[0]] == ["before"]
+        assert all(s["at"] > hook for s in roof_plan_meta(un, tpl)["sfx"])
+
+
+def roof_plan_meta(params, tpl="house-wash"):
     js = """
     const { chromium } = require('playwright');
     (async () => {
@@ -107,7 +137,7 @@ def roof_plan_meta(params):
       console.log(JSON.stringify(await p.evaluate(() => window.META)));
       await b.close();
     })();"""
-    arg = json.dumps([f"{ROOT}/templates/house-wash/index.html", params])
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", params])
     return json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
 
 

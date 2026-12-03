@@ -26,7 +26,7 @@
 <div id="label"></div>
 <script>
 // Template 2 — "House Wash Transformation" (9:16, 20 s)
-// 0–2.5 hook over wide before · 2.5–9 three action clips with method plate · 9–14 before→after: the rinse runs down the wall
+// 0–2.5 hook over wide before (one lane rinses clean at ~1 s) · 2.5–9 three action clips with method plate · 9–14 before→after: the rinse runs down the wall
 // 14–17 two detail shots (push-in + label) · 17–20 end card over blurred after
 const P = Object.assign({
   accent: "#9BE7B0", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
@@ -51,10 +51,16 @@ const W0 = T.action + .6, W1 = T.action + 2.3;
 const COURSE = P.boards && P.boards.axis === "h" && Math.abs(P.boards.slope || 0) <= .25 ? P.boards.slope : 0;
 const FRONT = { vfeather: 22, slope: COURSE, ragged: { amp: 110, seed: 1 }, wet: 150 };
 const RUN = 110 / 1920;
+// Hook teaser: while the hook reads, one lane is rinsed top-down through the spot where the clean-up shows most
+// (a clean stripe down a dirty surface is the picture this trade is known for). The full rinse still comes later.
+// Only when before/after are aligned. Lane ~1/5 of the frame, kept off the edges so it reads as a stripe.
+const TZ = { at: 1.0, dur: .9 };
+const TEASE = P.aligned ? M.clamp(M.focusAt(P, 0, { fx: .5 }).fx, .3, .7) : null;
+const LANE = Object.assign({}, FRONT, { ragged: { amp: 70, seed: 2 } });
 const CLOSE = !!(P.aligned && (P.focus || []).length);
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2", "action3"],
   cuts: [T.hook, T.a1, T.a2, T.action, T.sweep, T.d1, T.details], impacts: [W1 - .1], vo: P.vo,
-  sfx: [{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }].concat(CLOSE ? [{ at: T.sweep + .2, dur: 1.0, kind: "rinse" }] : []) };
+  sfx: (TEASE !== null ? [{ at: TZ.at - .05, dur: TZ.dur + .25, kind: "rinse" }] : []).concat([{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }]).concat(CLOSE ? [{ at: T.sweep + .2, dur: 1.0, kind: "rinse" }] : []) };
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;
@@ -91,7 +97,10 @@ window.seek = function (t) {
   const L = [];
   let wipeY = null;
   if (t < T.hook) {
-    L.push({ src: "before", t, zoom: 1.12 - .08 * inOutSine(t / T.hook), fy: .45 });     // slow pull-out: shows the whole wall
+    const wide = { t, zoom: 1.12 - .08 * inOutSine(t / T.hook), fy: .45 };
+    L.push({ src: "before", ...wide });     // slow pull-out: shows the whole wall
+    const lane = TEASE !== null ? M.rinseLane(t, TZ.at, TZ.dur, TEASE, LANE, wide.zoom) : null;
+    if (lane) L.push({ src: "after", ...wide, ...lane });
   } else if (t < T.action) {
     const i = t < T.a1 ? 0 : t < T.a2 ? 1 : 2, s = [T.hook, T.a1, T.a2][i];
     L.push({ src: "action" + (i + 1), t: t - s, zoom: 1.03 + .03 * prog(t, s, s + 2.2) });
