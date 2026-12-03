@@ -300,3 +300,24 @@
 - Tests: 165 → 169, all 169 pass (web built this run, so 0 skipped).
 - Grade: A- (holds; hooks B → B+ on two of five templates). Hook now shows the payoff in the first 1.5 s.
   Still no real footage, still not online, still no push.
+
+## 2026-12-03 — run 16 (nightly)
+- Push works again: applied run 15's patch (driveway + deck hook teasers) first, pushed, then built on it.
+- Self-review (windows, house wash, roof on placeholder footage, frames read; full suite with the web app built).
+  Weakest: (1) three of five hooks were still 2.5–2.8 s of a dirty surface with nothing happening; (2) every windows
+  pull left a hard line down the middle of each mullion where the spotted half of the bar met the clean half — looked
+  like a compositing seam, in the reveal, the close-up and the new teaser; (3) end card sat still for its last ~1.6 s.
+- Shipped **hook teasers for windows, house wash and roof**: the squeegee pulls once across the pane under the focus
+  (blade drawn, stops at the bars, squeegee sound); house/roof rinse one lane ~1/5 of the frame top-down through the
+  focus with the water front, sticking to the footage under the hook's zoom/tilt, rinse sound. All five templates
+  now show the payoff in the first ~1.8 s.
+- Shipped **bar cross-fade**: compositor per-edge feathers; pane edges inside a bar fade over ~90 % of the bar, the
+  moving blade edge stays 6 px. Frames before/after: the jog in the mullion is gone.
+- Shipped **end-card push**: the proof card eases 1.15 → 1.22x after the divider settles (checked in 9:16 and 4:5).
+- Checked on frames: windows hook (one pane clear, blade mid-pull), house + roof hook lane, full house-wash reel,
+  windows 4:5 feed end card. Bars measured before vs after in the main reveal: aligned within 1–2 px.
+- Tests: 169 → 173, all pass (web built, 0 skipped). Commons: 429, one try.
+- Self-check notes that changed direction: (a) spotted the mullion "step" while checking the teaser and first
+  suspected misalignment; measured bar positions (1–2 px) — it was the dirty-vs-clean bar seam, fixed that instead;
+  (b) roof lane is low-contrast on placeholder streaks; left the width at .2 — real footage decides (NEXT #1).
+- Grade: A- (holds; hooks B+ → A- across all five templates, windows seam fixed). Still no real footage, still not online.

@@ -166,3 +166,17 @@ Every run reads this file and follows it. Reverse a decision only with a written
   reveal still comes later. Only when before/after are aligned; deck only on measured seams (a band cut mid-board
   would give it away). Next: windows (one pane pull), house/roof (a single rinse run), same rule.
 - No ElevenLabs credits spent this run.
+
+## Run 16 (2026-12-03)
+- **All five hooks tease the result** (run 15's rule, finished): windows — the squeegee pulls once across the pane
+  under the focus (only on a measured grid; a full-frame blade would be the reveal itself); house wash + roof — one
+  lane ~1/5 of the frame rinses top-down through the focus (`M.rinseLane`: the template's water front at 70 px runs,
+  36 px soft sides because rinse water fans out, lane follows the footage under the hook's zoom). At 1.0 s, ~0.6–0.9 s
+  long, holds to the cut, with its sound. Only when aligned.
+- **Edges that sit in a bar's middle cross-fade over ~90 % of the bar** (compositor `feathers` / `vfeathers`, per
+  edge). Frames and glass get wiped separately in real life, so a hard line down a mullion reads as a seam; the
+  moving blade edge stays crisp (6 px).
+- **End card proof keeps a slow push** (zoom 1.15 → 1.22, 1.2–3.2 s into the card) so the reel never sits still at
+  its end; small and slow so the eye stays on the CTA.
+- Push access works again (run 15's patch applied first). Commons still 429 (one try).
+- No ElevenLabs credits spent this run.
