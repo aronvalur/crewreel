@@ -279,6 +279,29 @@ def test_windows_squeegee_cleans_pane_by_pane_and_stops_at_the_bars():
     assert len([s for s in meta["sfx"] if s["kind"] == "squeegee"]) >= 4   # a pull per pane (+ the close-up)
 
 
+def test_windows_hook_teaser_pulls_once_across_the_focus_pane():
+    grid = {"xs": [0, .45, 1], "ys": [0, .52, 1], "xslope": 0, "yslope": 0}
+    focus = [{"fx": .7, "fy": .7, "score": 9}]                       # bottom-right pane
+    frames, meta = window_plan({"aligned": True, "panes": grid, "focus": focus}, [.5, 1.15, 1.3, 1.45, 2.5])
+    assert [L["src"] for L in frames[0]["layers"]] == ["before"] and not frames[0]["blades"]
+    xs = []
+    for fr in frames[1:]:
+        b, a = fr["layers"]
+        z = b["zoom"]
+        to = lambda c: .5 + (c - .5) * z
+        assert a["src"] == "after" and a["zoom"] == z and a["t"] == b["t"] and a["seams"] == "xy"
+        assert abs(a["mask"][0] + .002 - to(.45)) < 1e-6 and abs(a["vmask"][0] + .002 - to(.52)) < 1e-6   # that pane only
+        xs.append(a["mask"][1])
+    assert xs[0] < xs[1] < xs[2] and xs[3] == 2                       # pulled across, then the pane stays clear
+    assert len(frames[1]["blades"]) == 1 and frames[1]["blades"][0]["h"] < 1920 * .6 and not frames[-1]["blades"]
+    assert meta["sfx"][0]["kind"] == "squeegee" and meta["sfx"][0]["at"] == 1.0
+    # no grid (one blade would be the whole reveal) or no alignment: the hook stays a plain before
+    for params in ({"aligned": True, "focus": focus}, {"aligned": False, "panes": grid}):
+        frames, meta = window_plan(params, [1.3, 2.0])
+        assert all([L["src"] for L in fr["layers"]] == ["before"] and not fr["blades"] for fr in frames)
+        assert all(s["at"] > 2.6 for s in meta["sfx"])
+
+
 def test_windows_without_a_grid_keeps_one_full_frame_blade():
     frames, meta = window_plan({"aligned": True}, [8.2, 8.6, 9.0])
     for fr in frames:
