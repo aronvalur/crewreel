@@ -178,6 +178,27 @@ def test_deck_reveal_wipes_board_by_board_on_the_measured_seams():
     assert seen == set(range(len(cuts) - 1))          # every board gets its own wipe
 
 
+def test_deck_hook_teaser_washes_one_real_board():
+    cuts = [0, .11, .2, .29, .38, .47, .56, .65, .74, .83, 1]
+    params = {"aligned": True, "boards": {"slope": .05, "cuts": cuts}, "focus": [{"fx": .5, "fy": .6, "score": 9}]}
+    fr = deck_bands(params, [.5, 1.2, 1.4, 2.5])
+    assert [L["src"] for L in fr[0]["layers"]] == ["before"]           # hook lands on the plain grey deck
+    xs = []
+    for f in fr[1:]:
+        b, a = f["layers"]
+        assert a["src"] == "after" and a["zoom"] == b["zoom"] and a["t"] == b["t"] and a["seams"] is True
+        band = [(a["vmask"][0] + .002 - .5) / a["zoom"] + .5, (a["vmask"][1] - .002 - .5) / a["zoom"] + .5]
+        assert abs(band[0] - .56) < 1e-6 and abs(band[1] - .65) < 1e-6     # the board under the focus, on its seams
+        xs.append(a["mask"][1])
+    assert xs[0] < xs[1] < xs[2] and xs[2] > 1                         # wipes along the board, then stays clean
+
+
+def test_deck_hook_has_no_teaser_without_seams_or_alignment():
+    for params in ({"aligned": True}, {"aligned": False, "boards": {"cuts": [0, .2, .4, .6, .8, 1]}}):
+        fr = deck_bands(params, [1.3, 2.4])
+        assert all([L["src"] for L in f["layers"]] == ["before"] for f in fr)
+
+
 def test_deck_without_seams_keeps_even_soft_bands():
     for fr in deck_bands({"aligned": True}, [8.3, 8.6]):
         bands = [L for L in fr["layers"] if "vmask" in L]
