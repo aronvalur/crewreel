@@ -46,6 +46,7 @@ window.EndCard = (() => {
   };
   // card entrance (0..1) and where the before|after divider sits (0..1 across the card)
   const cardK = e => M.outExpo(e / .7);
+  const cardZoom = e => 1.15 + .07 * M.inOutSine(M.prog(e, 1.2, 3.2));
   const divX = e => .5 + .38 * (1 - M.inOutCubic(M.prog(e, .35, 1.35)));
   const seek = (t, start) => {
     const e = t - start, on = e >= 0, root = document.getElementById('end');
@@ -78,7 +79,9 @@ window.EndCard = (() => {
     // footage, even grey siding, ends up as the same dark, slightly coloured backdrop for white text
     const L = [{ src: 'after', t: at, zoom: 1.12, blur: 64, tone: { luma: 34, sat: 1.35, fall: .4, lift: P.accent } },
                { color: '#000000', alpha: .45 * k, box: [box[0], box[1] + 24, box[2], box[3]], radius: R, boxFeather: 60 }];
-    const inCard = { t: at, box, radius: R, zoom: 1.15, fx: f.fx, fy: f.fy, alpha: k, feather: 1.5 };
+    // once the divider has settled, the proof keeps a slow push toward the clean-up (the card never sits still
+    // for its last ~1.5 s; slow and small so the eye stays on the CTA)
+    const inCard = { t: at, box, radius: R, zoom: cardZoom(e), fx: f.fx, fy: f.fy, alpha: k, feather: 1.5 };
     if (P.aligned !== false) {
       const cx = (box[0] + divX(e) * box[2]) / 1080;
       L.push({ src: 'before', ...inCard });
@@ -86,5 +89,5 @@ window.EndCard = (() => {
     } else L.push({ src: 'after', ...inCard });
     return L;
   };
-  return { mount, seek, layers, BOX };
+  return { mount, seek, layers, BOX, cardZoom };
 })();

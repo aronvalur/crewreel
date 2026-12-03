@@ -112,3 +112,21 @@ def test_end_card_backdrop_has_the_same_depth_whatever_the_footage():
     bg = float(lum(out[:H // 2].reshape(-1, 3).max(0)))
     fg = float(lum([.72 * 255 + .28 * out[:H // 2].max()] * 3))
     assert (fg + .05) / (bg + .05) > 4.5
+
+
+def test_end_card_proof_keeps_a_slow_push_after_the_divider_settles():
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(() => { window.PARAMS = { aligned: true }; });
+      await p.goto('file://' + process.argv.at(-1));
+      console.log(JSON.stringify(await p.evaluate(() => [0, .5, 1.2, 1.6, 2.2, 2.9].map(e => {
+        const L = EndCard.layers(13.4 + e, 13.4); return L.filter(l => l.src === 'before')[0].zoom; }))));
+      await b.close();
+    })();"""
+    zs = json.loads(subprocess.run(["node", "-e", js, f"{ROOT}/templates/windows/index.html"], capture_output=True,
+                                   text=True, check=True, cwd=ROOT).stdout)
+    assert zs[0] == zs[1] == zs[2] == 1.15                    # still while the card lands and the divider moves
+    assert zs[2] < zs[3] < zs[4] < zs[5] <= 1.22 + 1e-9       # then a slow push to the end (<= ~6 %)
+    assert zs[5] - zs[4] < .05
