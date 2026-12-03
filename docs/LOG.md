@@ -283,3 +283,20 @@
   shipping house wash — the jagged edge was worse than I'd graded it in run 13, fixed it rather than moving on.
 - Grade: A- (up from B+): no template has a fake-looking reveal left on placeholder footage; every reveal and
   close-up now copies the real tool (squeegee, rinse, surface cleaner, board by board). Still no real footage, still not online.
+
+## 2026-12-03 — run 15 (nightly)
+- **Push denied** again (aronvalur/crewreel not in this run's authorized repos; clone worked, main already had run 14).
+  Commits saved as `claude/crewreel-patches/run15-2026-12-03.patch` in the claude.ai project.
+- Self-review (driveway + deck on placeholder footage, frames read; web built, full suite incl. 16 web tests).
+  Weakest: (1) every hook is 2.6–2.8 s of a still, dirty surface under text — the one moment that decides whether
+  anyone keeps watching shows nothing happening; (2) driveway main reveal is still a generic slider (fine, but the
+  only reveal that doesn't copy the tool — NEXT #10, waits for real footage); (3) end card sits still for its last
+  ~1.6 s (low priority: reels loop, CTA pulse already there). Still no real footage; Commons still 429 (one try).
+- Shipped **hook teasers**: driveway — one surface-cleaner pass cuts a single clean stripe (r 130 px at ~1.05x =
+  the close-up's disc scaled to the wide shot) up through the focus at 1.05–1.8 s, holds to the cut, with the
+  cleaner sound; deck — the one real board nearest the focus washes clean end to end on its measured seams at
+  1.0–1.65 s, with a rinse. Both only when before/after are aligned (deck: only on measured seams). Checked on
+  frames: stripe has the round front + straight sides; deck band fits the board, crisp in the gaps.
+- Tests: 165 → 169, all 169 pass (web built this run, so 0 skipped).
+- Grade: A- (holds; hooks B → B+ on two of five templates). Hook now shows the payoff in the first 1.5 s.
+  Still no real footage, still not online, still no push.

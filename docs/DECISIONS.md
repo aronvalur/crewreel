@@ -159,3 +159,10 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - Don't `npm install` at the repo root on the build machine: the pinned playwright doesn't match the preinstalled
   browser; the global playwright works.
 - No ElevenLabs credits spent this run.
+
+## Run 15 (2026-12-03)
+- **Hooks tease the result, they don't spend it**: during the hook one unit of the real clean-up happens (driveway:
+  one surface-cleaner stripe; deck: one board), at ~1.0 s, through the focus point, then holds to the cut. The full
+  reveal still comes later. Only when before/after are aligned; deck only on measured seams (a band cut mid-board
+  would give it away). Next: windows (one pane pull), house/roof (a single rinse run), same rule.
+- No ElevenLabs credits spent this run.

@@ -1,4 +1,7 @@
 # Needs Aron
+0. **Give the nightly task push access to aronvalur/crewreel** (runs 14 and 15 could clone but not push). In a
+   new claude.ai chat, ask Claude to add the aronvalur/crewreel repository and recreate the nightly task there.
+   Until then each run saves its commits as a patch in the project (`claude/crewreel-patches/`).
 Only things that physically need you (accounts, money, publishing, messaging). Everything else is decided in DECISIONS.md.
 
 1. Real before/after clips from any job you or a contractor friend does (driveway, house, roof or windows). Phone
