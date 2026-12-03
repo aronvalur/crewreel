@@ -99,7 +99,14 @@ function panePass(t, w0, bd, stag, src, ct, zoom, fx, fy, edgeOut, only) {
     const l = p.c === 0 ? -edgeOut : a + .002 + XHW[p.c] * vx.z, r = p.c === XS.length - 2 ? 1 + edgeOut : b - .002 - XHW[p.c + 1] * vx.z;
     const x = l + (r - l) * inOutCubic(k);
     const L = { src, t: ct, zoom, fx, fy, mask: [a, k < 1 ? (p.c === 0 ? x : Math.max(x, a)) : b], feather: 6 };
-    if (GRID) Object.assign(L, { mslope: XSL, vmask: [top, bot], vfeather: 4, slope: YSL, seams: "xy" });
+    if (GRID) {
+      // edges in a bar's middle cross-fade over the bar (~90 % of its width): the frame and the glass are wiped
+      // separately, so a hard line down the middle of a bar looks like a compositing seam, not a squeegee
+      const soft = hw => Math.max(6, 1.8 * hw * 1080 * vx.z), vsoft = hw => Math.max(4, 1.8 * hw * 1920 * vy.z);
+      Object.assign(L, { mslope: XSL, vmask: [top, bot], vfeather: 4, slope: YSL, seams: "xy",
+        feathers: [p.c === 0 ? 6 : soft(XHW[p.c]), k < 1 || p.c === XS.length - 2 ? 6 : soft(XHW[p.c + 1])],
+        vfeathers: [p.r === 0 ? 4 : vsoft(YHW[p.r]), p.r === YS.length - 2 ? 4 : vsoft(YHW[p.r + 1])] });
+    }
     layers.push(L);
     const bt = p.r === 0 ? -.03 : top + .002 + YHW[p.r] * vy.z, bb = p.r === YS.length - 2 ? 1.03 : bot - .002 - YHW[p.r + 1] * vy.z;
     // the squeegee is set down and lifted off: a short fade at each end of every pull (only between panes)

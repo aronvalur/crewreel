@@ -279,6 +279,26 @@ def test_windows_squeegee_cleans_pane_by_pane_and_stops_at_the_bars():
     assert len([s for s in meta["sfx"] if s["kind"] == "squeegee"]) >= 4   # a pull per pane (+ the close-up)
 
 
+def test_windows_pane_edges_in_a_bar_cross_fade_over_the_bar_but_the_blade_stays_crisp():
+    grid = {"xs": [0, .45, 1], "ys": [0, .52, 1], "xw": [.04], "yw": [.025], "xslope": 0, "yslope": 0}
+    frames, _ = window_plan({"aligned": True, "panes": grid}, [8.0, 9.0])
+    for fr in frames:
+        z = next(L["zoom"] for L in fr["layers"] if L["src"] == "before")
+        for L in fr["layers"]:
+            if L["src"] != "after" or "feathers" not in L:
+                continue
+            l, r = L["feathers"]
+            t, b = L["vfeathers"]
+            if L["mask"][0] > 0:                                        # left edge sits in the mullion
+                assert abs(l - .9 * .04 * 1080 * z) < 1e-6
+            else:
+                assert l == 6
+            if L["mask"][1] < 1.5 and L["mask"][1] != L["mask"][0]:   # mid-pull: the blade edge is crisp
+                assert r == 6 or abs(L["mask"][1] - .002 - (.5 + (.45 - .5) * z)) < 1e-6   # finished: soft in the bar
+            if L["vmask"][0] > 0:
+                assert abs(t - .9 * .025 * 1920 * z) < 1e-6
+
+
 def test_windows_hook_teaser_pulls_once_across_the_focus_pane():
     grid = {"xs": [0, .45, 1], "ys": [0, .52, 1], "xslope": 0, "yslope": 0}
     focus = [{"fx": .7, "fy": .7, "score": 9}]                       # bottom-right pane

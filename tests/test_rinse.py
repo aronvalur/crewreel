@@ -151,3 +151,13 @@ def test_water_runs_are_thin_with_round_tips_and_the_sheet_is_smooth():
     ahead = a > np.percentile(a, 50) + .4
     assert 4 * 6 <= ahead.sum() <= 7 * 32
     assert sheet.max() - sheet.min() < .7
+
+
+def test_mask_feathers_can_differ_per_edge():
+    _, al = R.render_layer({"src": "x", "mask": [.25, .75], "feathers": [80, 4], "vmask": [.3, .7], "vfeathers": [2, 60]},
+                           {"x": Flat()})
+    y, x0, x1 = R.H // 2, int(.25 * R.W), int(.75 * R.W)
+    assert .3 < al[y, x0 + 15, 0] < .8 and al[y, x0 + 45, 0] > .99          # left: a wide cross-fade
+    assert al[y, x1 - 3, 0] > .99 and al[y, x1 + 3, 0] < .01                # right: crisp
+    yb = int(.7 * R.H)
+    assert al[int(.3 * R.H) + 2, R.W // 2, 0] > .99 and .2 < al[yb - 10, R.W // 2, 0] < .8

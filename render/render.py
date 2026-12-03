@@ -262,27 +262,29 @@ def render_layer(L, clips):
     if "mask" in L:  # horizontal band [x0, x1] in 0..1; feather = soft edge width in px (default 1.5)
         x0, x1 = L["mask"][0] * W, L["mask"][1] * W
         f = float(L.get("feather", 1.5))
+        f0, f1 = (max(float(v), .5) for v in L.get("feathers", (f, f)))   # per edge: [left, right]
         s = float(L.get("mslope", 0))  # band edges along x = x0 + mslope * (y - H/2) (boards running away, filmed at an angle)
         if s:
             xs = XS[None, :] - s * (YS[:, None] - H / 2)
-            a = a * (np.clip((xs - x0) / f + .5, 0, 1) * np.clip((x1 - xs) / f + .5, 0, 1))[..., None]
+            a = a * (np.clip((xs - x0) / f0 + .5, 0, 1) * np.clip((x1 - xs) / f1 + .5, 0, 1))[..., None]
         else:
-            a = a * (np.clip((XS - x0) / f + .5, 0, 1) * np.clip((x1 - XS) / f + .5, 0, 1))[None, :, None]
+            a = a * (np.clip((XS - x0) / f0 + .5, 0, 1) * np.clip((x1 - XS) / f1 + .5, 0, 1))[None, :, None]
     if "vmask" in L:  # vertical band [y0, y1] in 0..1 (top->bottom wipes, e.g. a roof rinsed ridge to gutter)
         y0, y1 = L["vmask"][0] * H, L["vmask"][1] * H
         f = float(L.get("vfeather", L.get("feather", 1.5)))
+        g0, g1 = (max(float(v), .5) for v in L.get("vfeathers", (f, f)))   # per edge: [top, bottom]
         s = float(L.get("slope", 0))   # band edges along y = y0 + slope * (x - W/2) (a deck filmed at an angle)
         rag = L.get("ragged")          # water front: the bottom edge runs ahead in uneven fingers
         if s or rag:
             ys = YS[:, None] - s * (XS[None, :] - W / 2)
             y1 = y1 + (water_front(int(rag.get("seed", 0)))[None, :] * float(rag.get("amp", 0)) if rag else 0)
-            a = a * (np.clip((ys - y0) / f + .5, 0, 1) * np.clip((y1 - ys) / f + .5, 0, 1))[..., None]
+            a = a * (np.clip((ys - y0) / g0 + .5, 0, 1) * np.clip((y1 - ys) / g1 + .5, 0, 1))[..., None]
             if L.get("wet"):           # just-rinsed surface catches the light right behind the front
                 d = np.clip(y1 - ys, 0, None)
                 w = (np.exp(-d / float(L["wet"])) * np.clip(d / 12, 0, 1))[..., None].astype(np.float32)
                 img = img + (255 - img) * (.16 * w)
         else:
-            a = a * (np.clip((YS - y0) / f + .5, 0, 1) * np.clip((y1 - YS) / f + .5, 0, 1))[:, None, None]
+            a = a * (np.clip((YS - y0) / g0 + .5, 0, 1) * np.clip((y1 - YS) / g1 + .5, 0, 1))[:, None, None]
     if "passes" in L:  # surface-cleaner swaths: union of capsules (a disc of radius r dragged along each stroke)
         a = a * passes_alpha(L["passes"])
     return img, a
