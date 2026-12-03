@@ -70,4 +70,24 @@ def test_driveway_close_up_is_serpentine_passes():
     assert (xs[1] - xs[0]) * 1080 < 2 * r["plans"][0][-1]["passes"]["r"]
     # finished: the after stands alone, and the cleaner is heard while it works
     assert [L["src"] for L in r["plans"][-1]] == ["before", "after"] and "passes" not in r["plans"][-1][-1]
-    assert [s["kind"] for s in r["meta"]["sfx"]] == ["surface"]
+    assert [s["kind"] for s in r["meta"]["sfx"]] == ["surface", "surface"]   # hook teaser + close-up
+
+
+def test_driveway_hook_teaser_cuts_one_stripe():
+    ts = [.5, 1.2, 1.5, 2.0, 2.7]
+    r = plans({"aligned": True, "focus": [{"fx": .9, "fy": .5, "score": 9}]}, ts)
+    assert [L["src"] for L in r["plans"][0]] == ["before"]                  # hook lands on the plain before
+    fronts = []
+    for layers in r["plans"][1:]:
+        b, a = layers
+        assert a["src"] == "after" and {k: a[k] for k in ("t", "zoom", "fy")} == {k: b[k] for k in ("t", "zoom", "fy")}
+        (st,) = a["passes"]["strokes"]
+        assert st[0] == .7                                                   # at the focus, kept off the edge
+        assert st[1] > 1 and st[2] < st[1]                                   # pushed up from below the frame
+        fronts.append(st[2])
+    assert fronts == sorted(fronts, reverse=True) and fronts[-1] < 0           # runs the full height, then holds
+    assert fronts[-2] == fronts[-1]
+    teaser = r["meta"]["sfx"][0]
+    assert teaser["kind"] == "surface" and .9 < teaser["at"] < 1.1         # heard while it moves, not at the cut
+    un = plans({"aligned": False}, [1.5])                                    # no alignment: no stripe, no sound
+    assert [L["src"] for L in un["plans"][0]] == ["before"] and un["meta"]["sfx"] == []

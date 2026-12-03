@@ -21,7 +21,7 @@
 <div id="divider" class="divider"><div class="handle"><svg viewBox="0 0 44 44" fill="none" stroke="#0b0e10" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 13l-8 9 8 9M27 13l8 9-8 9"/></svg></div></div>
 <script>
 // Template 1 — "Driveway Before/After" (9:16, 15 s)
-// 0–2.8 s hook over before (push-in) · 2.8–6.8 s action clip + method plate · 6.8–10.4 s split reveal ·
+// 0–2.8 s hook over before (push-in; one surface-cleaner stripe cuts through at ~1 s) · 2.8–6.8 s action clip + method plate · 6.8–10.4 s split reveal ·
 // 10.4–12 s up-close wipe where the clean-up shows most · 12–15 s end card
 const P = Object.assign({
   accent: "#7FD1FF", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
@@ -42,9 +42,23 @@ const T = { hook: 2.8, action: 6.8, reveal: 10.4, close: 12.0, total: 15.0 };
 const SW = { r: 200, feather: 8 };                       // swath radius in px (~1/3 of the frame wide per pass)
 const PASS = [[1 / 6, 1], [1 / 2, -1], [5 / 6, 1]];      // centre x, direction (1 = away from camera = up)
 const P0 = T.reveal + .1, PD = .38;                      // first pass starts, seconds per pass
+// Hook teaser: while the hook reads, one pass cuts a single clean stripe through the grime. The half-done
+// driveway is the most thumb-stopping picture this trade has, and it promises the reveal without spending it.
+// Same disc size as up close, scaled to the wide shot (200 px at 1.65x ~ 130 px at ~1.05x).
+const TZ = { r: 130, feather: 6, at: 1.05, dur: .75 };
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1"],
   cuts: [T.hook, T.action, T.reveal, T.close], impacts: [T.action + 0.05], vo: P.vo,
-  sfx: P.aligned ? [{ at: P0 - .05, dur: PASS.length * PD + .15, kind: "surface" }] : [] };
+  sfx: P.aligned ? [{ at: TZ.at - .05, dur: TZ.dur + .15, kind: "surface" },
+                    { at: P0 - .05, dur: PASS.length * PD + .15, kind: "surface" }] : [] };
+// the teaser stripe at time t: pushed up (away from the camera) through the spot where the clean-up shows most,
+// kept off the frame edges so it reads as a stripe, not a border
+function teaser(t, fx) {
+  const k = clamp((t - TZ.at) / TZ.dur, 0, 1);
+  if (k <= 0) return null;
+  const e = TZ.r / 1920, kk = .12 * k + .88 * inOutSine(k);
+  const cx = clamp(fx, .3, .7);
+  return [[cx, 1 + e, 1 + e - (1 + 2 * e) * kk]];
+}
 // strokes so far at time t: finished passes run edge to edge, the current one ends at the disc
 function strokes(t) {
   const e = SW.r / 1920, out = [];
@@ -90,7 +104,10 @@ window.seek = function (t) {
   const layers = [];
   // ---- footage plan ----
   if (t < T.hook) {
-    layers.push({ src: "before", t, zoom: 1 + 0.08 * inOutSine(t / T.hook), fy: .6 });
+    const wide = { t, zoom: 1 + 0.08 * inOutSine(t / T.hook), fy: .6 };
+    layers.push({ src: "before", ...wide });
+    const st = P.aligned ? teaser(t, M.focusAt(P, 0, { fx: .5 }).fx) : null;
+    if (st) layers.push({ src: "after", ...wide, passes: { r: TZ.r, feather: TZ.feather, strokes: st } });
   } else if (t < T.action) {
     layers.push({ src: "action1", t: t - T.hook + 0.2, zoom: 1.04 });
   } else if (t < T.reveal) {
