@@ -188,3 +188,18 @@ Every run reads this file and follows it. Reverse a decision only with a written
   decoder sees one time per frame (before/after are tripod-locked, the jump doesn't show). Scrim fades with the
   "Up close" label over the last .3 s so nothing pops at the join.
 - Push denied again in run 17 (repo not in the run's authorized set); commits saved as a patch in the claude.ai project.
+
+## Run 18 (2026-12-04)
+- **The text scrim stays on across the end-card join** and fades with the card's landing (`EndCard.entrance`),
+  replacing run 17's "scrim fades with the label over the last .3 s": lifting it before the cut brightened the last
+  shot ~50 % (house wash luma 122 → 185) right before the backdrop darkened it again (→ 81), a visible pump. Now the
+  join is monotonic (120 → 123 → … → 89).
+- **The end-card proof has its own framing** (`focus.proof_point` → `P.proof`): the card is a wide, short view
+  (1080/z × 681/z px at z 1.22) split down the middle, so a view scores by the *weaker* half's change (both halves
+  must show the clean-up), with a harder slice penalty than close-ups (.85: it's the longest-held frame) and the
+  divider kept ≥ 4 % of the width off vertical bars (a divider beside a mullion reads as a double line). Falls back
+  to the close-up point when nothing scores.
+- **Hook teaser continuity**: when the reveal returns to the hook's shot, the unit the hook cleaned is still clean —
+  deck board (cascade + sheen skip it), window pane (the squeegee skips it, no blade, no sound), house/roof lane
+  (held under the rinse sheet). Driveway's labelled before|after split stays pure before on its left: it's a
+  comparison, not the process.
