@@ -58,11 +58,15 @@ const TZ = { at: 1.0, dur: .9 };
 const TEASE = P.aligned ? M.clamp(M.focusAt(P, 0, { fx: .5 }).fx, .3, .7) : null;
 const LANE = Object.assign({}, FRONT, { ragged: { amp: 70, seed: 2 } });
 const CLOSE = !!(P.aligned && (P.focus || []).length);
+const TC = W1 - .1;                    // the reveal's impact; unaligned footage cuts here
+const TAGS_OUT = P.aligned ? W1 : W1 + .7;   // after a cut the AFTER tag needs a moment to be read
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2", "action3"],
   cuts: [T.hook, T.a1, T.a2, T.action, T.sweep, T.d1, T.details], impacts: [W1 - .1], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
   poster: P.aligned ? (W0 + W1) / 2 + .1 : T.sweep - .6,
   sfx: (TEASE !== null ? [{ at: TZ.at - .05, dur: TZ.dur + .25, kind: "rinse" }] : []).concat([{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }]).concat(CLOSE ? [{ at: T.sweep + .2, dur: 1.0, kind: "rinse" }] : []) };
+// unaligned: no tool sound over a still before; one whoosh into the zoom-through cut
+if (!P.aligned) META.sfx = [{ at: TC - .32, dur: .55, kind: "whoosh" }];
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;
@@ -121,7 +125,8 @@ window.seek = function (t) {
       if (k < 1) Object.assign(a, FRONT, { vmask: [-1, wipeY] });
       L.push(a);
     } else {
-      L.push({ src: "after", t: ct, zoom: push, alpha: k });   // no reliable alignment: soft crossfade
+      L.pop();                                         // no reliable alignment: zoom-through cut on the beat
+      L.push(M.zoomThrough(t, TC, { t: ct, zoom: push }));
     }
   } else if (t < T.details) {
     const i = t < T.d1 ? 0 : 1, s = i ? T.d1 : T.sweep, d = M.focusAt(P, i, P.details[i]);
@@ -159,9 +164,9 @@ window.seek = function (t) {
   const tagK = inSweep ? outExpo((t - T.action - .15) / .45) : 0;
   const bTop = 1920 - S.b - 60, aBottom = S.t + 60;
   const y = wipeY === null ? (P.aligned ? 2 : -1) : wipeY * 1920;
-  const fade = P.aligned ? 1 : inOutSine(prog(t, W0, W1));
-  $("tagB").style.opacity = tagK * (P.aligned ? clamp((bTop - y) / 60) : 1 - fade) * (1 - prog(t, W1, W1 + .3));
-  $("tagA").style.opacity = tagK * (P.aligned ? clamp((y - aBottom) / 60) : fade) * (1 - prog(t, W1, W1 + .3));
+  const fade = P.aligned ? 1 : t >= TC ? 1 : 0;           // unaligned: tags switch on the cut
+  $("tagB").style.opacity = tagK * (P.aligned ? clamp((bTop - y) / 60) : 1 - fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
+  $("tagA").style.opacity = tagK * (P.aligned ? clamp((y - aBottom) / 60) : fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
   $("tagA").style.display = $("tagB").style.display = inSweep ? "block" : "none";
   M.riseWords(bigWords, t, W1 + .2, { out: T.sweep, outDur: .3 });
   $("big").style.display = inSweep ? "block" : "none";

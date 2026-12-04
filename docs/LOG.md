@@ -367,6 +367,11 @@
   unaligned — the old fixed second could land mid-crossfade = double exposure). `scripts/cutaudit.py` (cut / move /
   glitch / pump per frame; for real-footage renders). Copy: the picker + landing still said "light sweep" for
   house wash (gone since run 14).
+- Shipped **unaligned reveal = zoom-through cut** (`M.zoomThrough`): when before/after can't be lined up (handheld,
+  hours apart — likely the most common real case) every template used to crossfade two framings = a double
+  exposure mid-reveal (seen on a deliberately mis-shot driveway). Now the before rushes in (zoom + blur, .22 s), hard
+  cut on the reveal's beat, the after lands out of the rush; tags switch on the cut and the AFTER tag stays .7 s;
+  the tool foley (rinse/squeegee over a still before) is replaced by one whoosh into the cut.
 - Checked: end-to-end job through the web API → worker → job page on a 390 px phone (caption, GBP post, poster),
   web built, all 16 web tests pass; 4:5 feed end card; loudness −14.2 LUFS / −1.9 dBFS peak (driveway).
 - Tests: 175 → 185 (all pass, web built). Commons: 429, one try.

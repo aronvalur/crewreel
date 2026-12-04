@@ -209,3 +209,7 @@ Every run reads this file and follows it. Reverse a decision only with a written
   written by render.py to `<reel>.meta.json`; worker falls back to the fixed `POSTER_AT`.
 - **`scripts/cutaudit.py`** is the join check for every real-footage render (cuts vs moves vs glitches, pumps).
 - Push access worked this run; run 17's patch applied first. No ElevenLabs credits spent.
+- **Unaligned reveal = zoom-through cut, never a crossfade** (`M.zoomThrough(t, TC, base)`): before zooms +30 % with
+  blur up to 36 px over .22 s, cut at `TC` (the reveal's impact; driveway T.action + 1.2), after settles over .35 s.
+  Tags switch on the cut; AFTER held .7 s past the wipe end. Unaligned META.sfx = one whoosh ending on the cut
+  (`audio.SFX["whoosh"]`), no tool sounds over a still before.

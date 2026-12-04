@@ -128,7 +128,7 @@ def test_roof_rinse_wipes_ridge_to_gutter():
     assert a[-1]["vmask"][1] < b[-1]["vmask"][1]            # wipe edge moves down the roof (over the hook's held lane)
     assert "vmask" not in c[1] and c[1]["src"] == "after"   # settled on the clean roof
     (cf,) = roof_plans({"aligned": False}, [9.6])
-    assert "vmask" not in cf[1] and 0 < cf[1]["alpha"] < 1  # no alignment: crossfade, never a broken wipe
+    assert len(cf) == 1 and "vmask" not in cf[0] and "alpha" not in cf[0]   # no alignment: one shot at a time, never a broken wipe
 
 
 def test_roof_close_up_follows_focus():

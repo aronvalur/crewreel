@@ -84,6 +84,14 @@ window.M = (() => {
     if (k < 1) Object.assign(L, front, { vmask: [-1, -run - .08 + (1.16 + 2 * run) * kk] });
     return L;
   };
+  // Before -> after when the two can't be lined up (handheld, hours apart): a zoom-through on the beat at `tc`.
+  // The before rushes in (zoom + blur) for .22 s, hard cut, the after lands out of the same rush. A crossfade
+  // between two framings is a double exposure (the amateur tell); a split or wipe would show the misalignment.
+  // `base` = the shot's layer props ({ t, zoom, fx, fy }); returns the layer for time t.
+  const zoomThrough = (t, tc, base, d = .22) => {
+    const pre = t < tc, u = pre ? prog(t, tc - d, tc) : 1 - prog(t, tc, tc + d * 1.6), e = u * u * u;
+    return { src: pre ? 'before' : 'after', ...base, zoom: (base.zoom || 1) * (1 + .3 * e), blur: 36 * e };
+  };
   // Seconds a viewer needs to read a line: 0.9 s + 0.28 s per word, at least 2.2 s.
   const readTime = text => Math.max(2.2, .9 + .28 * String(text).trim().split(/\s+/).length);
   // Text safe zones per output frame. 'reel' (9:16): clear of the IG/TikTok UI. 'feed' (4:5): the renderer
@@ -96,5 +104,5 @@ window.M = (() => {
     return s;
   };
   const activity = (P, names) => names.map(n => (P.activity || {})[n] && P.activity[n].profile);
-  return { safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, rinseLane, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

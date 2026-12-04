@@ -397,3 +397,46 @@ def test_poster_is_mid_reveal_and_never_a_crossfade():
         u = template_meta(tpl, {"aligned": False})
         assert all(l.get("alpha", 1) >= .999 for l in u["layers"] if l.get("src") == "after"), (tpl, u["layers"])
         assert u["meta"]["poster"] < min(c for c in u["meta"]["cuts"] if c > u["meta"]["poster"]) - .3
+
+
+def plan_at(tpl, params, ts):
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, params, ts] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, params);
+      await p.goto('file://' + tpl);
+      console.log(JSON.stringify(await p.evaluate(ts => ({ meta: window.META, frames: ts.map(t => { seek(t);
+        const op = id => parseFloat(document.getElementById(id).style.opacity || 0);
+        return { t, layers: window.__plan.layers.filter(l => l.src), tagA: op('tagA'), tagB: op('tagB') }; }) }), ts)));
+      await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", params, ts])
+    return json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+
+
+def test_unaligned_reveal_is_a_zoom_through_cut_never_a_crossfade():
+    """Footage that can't be lined up (handheld, hours apart): a crossfade between two framings is a double
+    exposure. Every template cuts before -> after on the beat, out of a short zoom + blur rush, tags switching on it."""
+    for tpl in ("driveway", "house-wash", "roof", "windows", "deck"):
+        meta = plan_at(tpl, {"aligned": False}, [0])["meta"]
+        cuts = meta["cuts"]
+        tc = {"driveway": cuts[1] + 1.2}.get(tpl, meta["impacts"][0])
+        start = max(c for c in cuts if c < tc)
+        ts = [start + .1, tc - .3, tc - .1, tc - .01, tc + .01, tc + .2, tc + .6]
+        fr = plan_at(tpl, {"aligned": False}, ts)["frames"]
+        for f in fr:
+            assert len(f["layers"]) == 1 and "alpha" not in f["layers"][0], (tpl, f)   # one shot at a time
+        srcs = [f["layers"][0]["src"] for f in fr]
+        assert srcs == ["before"] * 4 + ["after"] * 3, (tpl, srcs)
+        bl = [f["layers"][0].get("blur", 0) for f in fr]
+        assert bl[0] == 0 and bl[1] == 0 and 0 < bl[2] < bl[3] and bl[4] > 0 and bl[6] == 0, (tpl, bl)  # rush peaks at the cut
+        assert fr[1]["tagB"] > .9 and fr[1]["tagA"] == 0 and fr[5]["tagA"] > .9 and fr[5]["tagB"] == 0, (tpl, fr[1], fr[5])
+
+
+def test_unaligned_reels_whoosh_into_the_cut_instead_of_tool_sounds():
+    for tpl in ("driveway", "house-wash", "roof", "windows", "deck"):
+        meta = plan_at(tpl, {"aligned": False}, [0])["meta"]
+        assert [s["kind"] for s in meta["sfx"]] == ["whoosh"], (tpl, meta["sfx"])
+        assert any(abs(s["at"] + .32 - c) < .01 for s in meta["sfx"] for c in [meta["cuts"][1] + 1.2, meta["impacts"][0]])

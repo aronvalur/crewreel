@@ -84,7 +84,8 @@ def surface(dur=1.2):
     return .45 * y / (np.abs(y).max() + 1e-9)
 
 
-SFX = {"squeegee": squeegee, "rinse": rinse, "surface": surface}
+SFX = {"squeegee": squeegee, "rinse": rinse, "surface": surface,
+       "whoosh": lambda dur: 1.6 * whoosh(dur)}   # the zoom-through cut on unaligned footage (before -> after)
 
 
 def _centre(x):

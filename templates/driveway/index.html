@@ -46,6 +46,7 @@ const P0 = T.reveal + .1, PD = .38;                      // first pass starts, s
 // driveway is the most thumb-stopping picture this trade has, and it promises the reveal without spending it.
 // Same disc size as up close, scaled to the wide shot (200 px at 1.65x ~ 130 px at ~1.05x).
 const TZ = { r: 130, feather: 6, at: 1.05, dur: .75 };
+const TC = T.action + 1.2;                    // unaligned footage: the before -> after cut
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1"],
   cuts: [T.hook, T.action, T.reveal, T.close], impacts: [T.action + 0.05], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
@@ -73,6 +74,8 @@ function strokes(t) {
   });
   return out;
 }
+// unaligned: no tool sound over a still before; one whoosh into the zoom-through cut
+if (!P.aligned) META.sfx = [{ at: TC - .32, dur: .55, kind: "whoosh" }];
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;
@@ -126,10 +129,8 @@ window.seek = function (t) {
       layers.push({ src: "before", t: 1.5 + (t - T.action) * .5, zoom: 1.02 });
       layers.push({ src: "after", t: 1.5 + (t - T.action) * .5, zoom: 1.02, mask: [x, 1] });
     } else {
-      // no reliable alignment: soft crossfade instead of a split that would look wrong
-      const k = inOutSine(prog(t, T.action + .6, T.action + 1.8));
-      layers.push({ src: "before", t: 1.5, zoom: 1.02 + .03 * r });
-      layers.push({ src: "after", t: 1.5, zoom: 1.02 + .03 * r, alpha: k });
+      // no reliable alignment: zoom-through cut (a split would show the misalignment, a crossfade would ghost)
+      layers.push(M.zoomThrough(t, TC, { t: 1.5, zoom: 1.02 + .03 * r }));
       window.__x = null;
     }
   } else if (t < T.close) {
@@ -168,7 +169,7 @@ window.seek = function (t) {
     $("tagB").style.opacity = tagK * clamp((px - 64 - bw - 16) / 40);
     $("tagA").style.opacity = tagK * clamp((1080 - 64 - aw - 16 - px) / 40);
   } else {
-    const k = inReveal ? inOutSine(prog(t, T.action + .6, T.action + 1.8)) : 0;
+    const k = inReveal && t >= TC ? 1 : 0;              // tags switch on the cut
     $("tagB").style.opacity = tagK * (1 - k); $("tagA").style.opacity = tagK * k;
   }
   const inClose = t >= T.reveal && t < T.close;

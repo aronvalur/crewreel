@@ -90,4 +90,4 @@ def test_driveway_hook_teaser_cuts_one_stripe():
     teaser = r["meta"]["sfx"][0]
     assert teaser["kind"] == "surface" and .9 < teaser["at"] < 1.1         # heard while it moves, not at the cut
     un = plans({"aligned": False}, [1.5])                                    # no alignment: no stripe, no sound
-    assert [L["src"] for L in un["plans"][0]] == ["before"] and un["meta"]["sfx"] == []
+    assert [L["src"] for L in un["plans"][0]] == ["before"] and [s["kind"] for s in un["meta"]["sfx"]] == ["whoosh"]   # only the cut
