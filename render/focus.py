@@ -137,15 +137,17 @@ def proof_point(before, after, zoom=PROOF_ZOOM):
     obj = np.minimum(objectness(before), objectness(after))
     frame = 1 - .85 * np.clip(edge_cut(obj, vw, vh) / .35, 0, 1)
     # the divider runs down the middle of the view: next to a mullion, post or door edge it reads as a double line
-    # (or hides in the bar). Penalise views whose centre column runs along an object, within ~4 % of the width.
+    # (or hides in the bar). Penalise views whose centre column runs along an object, within ~8 % of the width.
     col = cv2.blur(obj, (1, vh), borderType=cv2.BORDER_CONSTANT)
-    div = cv2.dilate(col, np.ones((1, 2 * max(1, int(SW * .04)) + 1), np.uint8))
-    frame = frame * (1 - .8 * np.clip(div / .35, 0, 1))
+    div = cv2.dilate(col, np.ones((1, 2 * max(1, int(SW * .08)) + 1), np.uint8))
+    frame = frame * (1 - .95 * np.clip(div / .35, 0, 1))
     centre = 1 - .15 * np.hypot(xs / SW - .5, ys / SH - .55)      # tie-break toward the middle of the shot
     score = np.where(valid, win * frame * centre, -1)
     y, x = np.unravel_index(int(np.argmax(score)), score.shape)
     s = float(score[y, x])
-    if s <= .5:
+    # a low bar on purpose: faint change (glass spots) still deserves a clean framing; the close-up point it would
+    # fall back to was chosen for a tall view and knows nothing about the divider
+    if s <= .1:
         return None
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(s, 2))
 
