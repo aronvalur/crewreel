@@ -180,3 +180,11 @@ Every run reads this file and follows it. Reverse a decision only with a written
   its end; small and slow so the eye stays on the CTA.
 - Push access works again (run 15's patch applied first). Commons still 429 (one try).
 - No ElevenLabs credits spent this run.
+- **The end card grows out of the last shot** (run 17). The full-frame close-up shrinks into the proof card — box,
+  corner radius and framing (zoom eased in log space, focus) move together, cubic-bezier(.35, 0, .05, 1) over
+  .65 s — while the blurred backdrop opens around it; the before then wipes in from the left to the middle. The
+  old hard cut to an empty dark frame (card fading in over 0.3 s) read as the reel ending early. Templates pass the
+  close-up's last framing (`EndCard.layers(t, start, from)`); clip time stays the card's own so each sequential
+  decoder sees one time per frame (before/after are tripod-locked, the jump doesn't show). Scrim fades with the
+  "Up close" label over the last .3 s so nothing pops at the join.
+- Push denied again in run 17 (repo not in the run's authorized set); commits saved as a patch in the claude.ai project.

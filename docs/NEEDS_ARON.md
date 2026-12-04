@@ -1,6 +1,10 @@
 # Needs Aron
 Only things that physically need you (accounts, money, publishing, messaging). Everything else is decided in DECISIONS.md.
 
+0. Nightly runs keep losing push access (runs 15 and 17): the scheduled task's run isn't given aronvalur/crewreel.
+   Fix once: in a new claude.ai chat, ask Claude to add the aronvalur/crewreel repository (with push) and to replace
+   this nightly scheduled task with a new one created in that chat. Until then I save each run as a patch in the
+   project and apply it the next time push works.
 1. Real before/after clips from any job you or a contractor friend does (driveway, house, roof or windows). Phone
    upright, same spot before and after, 5–10 s each. Easiest now: open the app's New reel → "Film" on each shot
    (it guides you and shows the before as a ghost for the after). Biggest lever on reel quality: everything is

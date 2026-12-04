@@ -321,3 +321,30 @@
   suspected misalignment; measured bar positions (1–2 px) — it was the dirty-vs-clean bar seam, fixed that instead;
   (b) roof lane is low-contrast on placeholder streaks; left the width at .2 — real footage decides (NEXT #1).
 - Grade: A- (holds; hooks B+ → A- across all five templates, windows seam fixed). Still no real footage, still not online.
+
+## 2026-12-04 — run 17 (nightly)
+- **Push denied** (aronvalur/crewreel not in this run's authorized repos; clone worked, main = run 16). Commits saved
+  as `claude/crewreel-patches/run17-2026-12-04.patch` in the claude.ai project — apply it first next run.
+- Self-review (driveway + roof on placeholder footage, frames read frame-by-frame around every cut; loudness checked:
+  -14.1 LUFS, -1.7 dBTP). Weakest: (1) every reel cut from its bright close-up to an **empty dark frame**, the card
+  fading in over it ~0.3 s later (frame 360 mean luma 34 vs 127 the frame before) — read as the reel ending early,
+  in all five templates and the 4:5 feed; (2) the hook teaser's clean stripe/board/lane is dirty again in the main
+  reveal (NEXT #3, needs real footage to judge); (3) still placeholder action clips, so the middle of every reel is
+  untested on real pixels.
+- Shipped **end card grows out of the last shot**: the close-up shrinks into the proof card (box, radius, framing
+  move together, eased off the close-up so frame 1 isn't a jump), the blurred backdrop opens around it, then the
+  before wipes in from the left to 50 %; chips follow the divider. Scrim fades with the "Up close" label over the
+  last .3 s. All five templates pass their close-up's last framing.
+- Found and fixed while checking frames: `box_alpha` was **only 50 % opaque inside a square-cornered box** (signed
+  distance missed its inside term) — the first card frame came out as a dark, blotchy half-mix of before and
+  backdrop. Also: `into_box` takes sub-pixel boxes (smooth growth, edge matches the alpha) and k x detail frames
+  (area-averaged when shrinking); box layers use the detail reader while they still magnify like a close-up.
+- Checked on frames: driveway 9:16 (per-frame change at the join 5 → 7 → 17 → 25 → 32, no jump; centre of the first
+  card frame within 3/255 of the close-up), windows 4:5 feed (card lands in the crop band, chips, CTA).
+- Tests: 173 → 175, 159 pass + 16 web skipped (+ box_alpha square corners, into_box detail/sub-pixel, end card grows out of the last shot in
+  all five templates). Web not rebuilt this run (untouched), so its 16 tests skipped.
+- Self-check notes that changed direction: (a) first render looked right in thumbnails; a full-res pair of the join
+  showed the first card frame darker and blotchier — traced to box_alpha, not the framing; (b) outQuart start moved
+  the box 18 % in one frame — looked like a jump at 30 fps; switched to an eased bezier.
+- Grade: A- (holds; end-of-reel B → A-: the last 3 s now continue the story instead of restarting it). Still no real
+  footage, still not online, no push this run.
