@@ -113,6 +113,9 @@ window.seek = function (t) {
     if (P.aligned) {
       const a = { src: "after", t: ct, zoom: push };
       wipeY = -RUN - .08 + (1.16 + 2 * RUN) * k;
+      // the lane the hook rinsed is still clean (continuity: the same wall, the same visit); the sheet comes down
+      // over the rest
+      if (k < 1 && TEASE !== null) L.push({ src: "after", t: ct, zoom: push, ...M.rinseLane(1e3, TZ.at, TZ.dur, TEASE, LANE, push) });
       if (k < 1) Object.assign(a, FRONT, { vmask: [-1, wipeY] });
       L.push(a);
     } else {

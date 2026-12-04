@@ -108,9 +108,8 @@ const TEASE = P.aligned && SEAMS ? (() => {
   for (let i = 1; i < N; i++) if (Math.abs((CUTS[i] + CUTS[i + 1]) / 2 - c) < Math.abs((CUTS[best] + CUTS[best + 1]) / 2 - c)) best = i;
   return best;
 })() : null;
-function teaser(t, ct, zoom) {
+function teaser(t, ct, zoom, x = -.08 + 1.16 * inOutCubic(prog(t, TZ.at, TZ.at + TZ.dur))) {
   if (TEASE === null) return [];
-  const x = -.08 + 1.16 * inOutCubic(prog(t, TZ.at, TZ.at + TZ.dur));
   if (x <= -.08) return [];
   const y0 = bandY(CUTS[TEASE], zoom), y1 = bandY(CUTS[TEASE + 1], zoom), base = { src: "after", t: ct, zoom, fy: .5 };
   return [VERT
@@ -182,10 +181,12 @@ window.seek = function (t) {
     if (P.aligned) {
       wipeX = k;
       if (t < W1) {
+        // the board the hook washed is still clean (same deck, same visit); the cascade skips it
+        L.push(...teaser(t, ct, push, 1.08));
         // one 'after' band per board, each wiping left to right a beat after the one above
         for (let i = 0; i < N; i++) {
           const x = boardX(t, i);
-          if (x <= -.08) continue;
+          if (x <= -.08 || i === TEASE) continue;
           const y0 = bandY(CUTS[i], push), y1 = bandY(CUTS[i + 1], push);
           // on seams: crisp board edges hidden in the gap; even bands (mid-board): soft ends
           L.push(VERT
@@ -229,7 +230,7 @@ window.seek = function (t) {
   // a soft wet sheen leads each board's wipe
   const ed = $("edges");
   for (let i = 0; i < N; i++) {
-    const e = ed.children[i], x = boardX(t, i), on = wipeX !== null && P.aligned && x > -.05 && x < 1.05 && t < W1;
+    const e = ed.children[i], x = boardX(t, i), on = wipeX !== null && P.aligned && x > -.05 && x < 1.05 && t < W1 && i !== TEASE;
     e.style.display = on ? "block" : "none";
     if (on) {
       const z = pushAt(t);

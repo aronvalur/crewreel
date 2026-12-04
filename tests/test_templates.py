@@ -221,7 +221,10 @@ def test_deck_boards_running_away_wipe_down_each_board_left_first():
             assert abs(cuts[i + 1] - band[1]) < 1e-6
             first.setdefault(i, fr["t"])
     assert sorted(first) == list(range(len(cuts) - 1))
-    assert [first[i] for i in sorted(first)] == sorted(first.values())     # left board starts first
+    held = [i for i in first if first[i] == 7.9]                          # the hook's board: clean from the cut
+    assert len(held) == 2 and 0 in held                                  # (board 0 has just started too)
+    order = [first[i] for i in sorted(first) if i != 2]
+    assert order == sorted(order)                                        # left board starts first
 
 
 def window_plan(params, ts):
@@ -273,8 +276,9 @@ def test_windows_squeegee_cleans_pane_by_pane_and_stops_at_the_bars():
             seen_blades += 1
             assert b["h"] < 1920 * .6
     assert sorted(started) == [(0, 0), (0, 1), (1, 0), (1, 1)]
-    order = sorted(started, key=lambda k: started[k])
-    assert order == [(0, 0), (0, 1), (1, 0), (1, 1)]           # reading order
+    assert started[(0, 1)] == frames[0]["t"]                   # the hook's pane (under the centre): clean from the cut
+    order = sorted([k for k in started if k != (0, 1)], key=lambda k: started[k])
+    assert order == [(0, 0), (1, 0), (1, 1)]                   # the rest in reading order (the squeegee skips it)
     assert seen_blades > 0
     assert len([s for s in meta["sfx"] if s["kind"] == "squeegee"]) >= 4   # a pull per pane (+ the close-up)
 
@@ -340,3 +344,20 @@ def test_windows_close_up_centres_on_a_pane_and_eases_off_on_faint_change():
     frames, _ = window_plan({"aligned": True, "focus": [{"fx": .3, "fy": .6, "score": 1.5}]}, [12.5])
     L = [L for L in frames[0]["layers"] if L["src"] == "before"][0]
     assert L["fx"] == pytest.approx(.3) and L["zoom"] < 1.45
+
+
+def test_deck_reveal_keeps_the_hook_board_clean():
+    """Continuity: the board the hook washed is still clean when the reveal comes back to the same shot; the
+    cascade (and its sheen) skips it instead of washing it a second time."""
+    cuts = [0, .11, .2, .29, .38, .47, .56, .65, .74, .83, 1]
+    params = {"aligned": True, "boards": {"slope": .05, "cuts": cuts}, "focus": [{"fx": .5, "fy": .6, "score": 9}]}
+    for fr in deck_bands(params, [7.45, 8.4, 9.0]):
+        held = [L for L in fr["layers"] if L.get("vmask") and L["mask"][1] > 1.07]
+        bands = [[(L["vmask"][0] + .002 - .5) / L["zoom"] + .5, (L["vmask"][1] - .002 - .5) / L["zoom"] + .5] for L in held]
+        assert any(abs(a - .56) < 1e-6 and abs(b - .65) < 1e-6 for a, b in bands), (fr["t"], bands)
+        moving = [L for L in fr["layers"] if L.get("vmask") and L["mask"][1] <= 1.07]
+        for L in moving:
+            a = (L["vmask"][0] + .002 - .5) / L["zoom"] + .5
+            assert abs(a - .56) > 1e-6                                   # never wiped again
+        y56 = (.56 - .5) * fr["layers"][0]["zoom"] + .5
+        assert all(abs(e["top"] - y56 * 1920) > 30 for e in fr["edges"])  # and no sheen runs along it

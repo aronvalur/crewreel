@@ -79,7 +79,8 @@ def test_house_wash_rinse_runs_down_the_wall_with_the_siding():
     ts = [9.0 + .2 * i for i in range(14)]
     fronts = []
     for layers in roof_plan(params, ts, "house-wash"):
-        assert all("mask" not in L for L in layers)               # no sideways wipe left anywhere
+        # no sideways wipe left anywhere (the only side mask is the hook's lane, held clean: no front, no motion)
+        assert all("mask" not in L or ("vmask" not in L and L["feather"] == 36) for L in layers)
         for L in layers:
             if L["src"] == "after" and "vmask" in L:
                 assert L["ragged"]["amp"] > 0 and L["wet"] > 0 and L["slope"] == .03
@@ -161,3 +162,19 @@ def test_mask_feathers_can_differ_per_edge():
     assert al[y, x1 - 3, 0] > .99 and al[y, x1 + 3, 0] < .01                # right: crisp
     yb = int(.7 * R.H)
     assert al[int(.3 * R.H) + 2, R.W // 2, 0] > .99 and .2 < al[yb - 10, R.W // 2, 0] < .8
+
+
+def test_main_rinse_keeps_the_hook_lane_clean():
+    """Continuity: the lane the hook rinsed is still clean when the reveal returns to the same wall/roof; the
+    sheet comes down over the rest. Once the sheet has passed, the after stands alone."""
+    for tpl, (t0, t1, done) in (("house-wash", (9.05, 10.4, 13.9)), ("roof", (8.05, 9.4, 13.3))):
+        params = {"aligned": True, "focus": [{"fx": .6, "fy": .4, "score": 9}]}
+        for layers in roof_plan(params, [t0, t1], tpl):
+            b = layers[0]
+            lane = [L for L in layers if L["src"] == "after" and "mask" in L]
+            assert len(lane) == 1 and "vmask" not in lane[0], (tpl, layers)
+            z = b["zoom"]
+            assert abs((lane[0]["mask"][0] + lane[0]["mask"][1]) / 2 - (.5 + (.6 - .5) * z)) < 1e-6
+            assert abs(lane[0]["mask"][1] - lane[0]["mask"][0] - .2 * z) < 1e-6
+        assert all("mask" not in L for L in roof_plan(params, [done], tpl)[0])
+        assert all("mask" not in L for L in roof_plan({"aligned": False}, [t1], tpl)[0])

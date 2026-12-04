@@ -79,18 +79,18 @@ const TEASE = GRID ? (() => {
 })() : null;
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2"],
   cuts: [T.hook, T.a1, T.action, T.reveal, T.close], impacts: [W1 - .05], vo: P.vo,
-  sfx: (TEASE !== null ? [{ at: TZ.at, dur: TZ.dur, kind: "squeegee" }] : []).concat(NP > 1 ? PANES.map((_, i) => ({ at: W0 + i * STAG, dur: BD, kind: "squeegee" })) : [{ at: W0, dur: W1 - W0, kind: "squeegee" }])
+  sfx: (TEASE !== null ? [{ at: TZ.at, dur: TZ.dur, kind: "squeegee" }] : []).concat(NP > 1 ? PANES.map((_, i) => ({ at: W0 + i * STAG, dur: BD, kind: "squeegee" })).filter((_, i) => i !== TEASE) : [{ at: W0, dur: W1 - W0, kind: "squeegee" }])
     .concat(P.aligned && (P.focus || []).length ? [{ at: CW0, dur: CSPAN, kind: "squeegee" }] : []) };
 // footage cut -> screen fraction under a layer's zoom toward (fx, fy) (same crop as the compositor)
 const view = (z, f) => ({ z, o: clamp(f - .5 / z, 0, 1 - 1 / z) });
 const sx = (c, vx, vy) => (c - vx.o) * vx.z + XSL * (1920 / 1080) * (.5 - (.5 - vy.o) * vy.z);
 const sy = (c, vx, vy) => (c - vy.o) * vy.z + YSL * (1080 / 1920) * (.5 - (.5 - vx.o) * vx.z);
 // each pane's layer of 'after' and its blade position at time t, for a pass starting at w0
-function panePass(t, w0, bd, stag, src, ct, zoom, fx, fy, edgeOut, only) {
+function panePass(t, w0, bd, stag, src, ct, zoom, fx, fy, edgeOut, only, done) {
   const vx = view(zoom, fx), vy = view(zoom, fy), layers = [], blades = [];
   PANES.forEach((p, i) => {
     if (only !== undefined && i !== only) return;      // a single pull (the hook teaser)
-    const k = only !== undefined ? prog(t, w0, w0 + bd) : prog(t, w0 + i * stag, w0 + i * stag + bd);
+    const k = i === done ? 1 : only !== undefined ? prog(t, w0, w0 + bd) : prog(t, w0 + i * stag, w0 + i * stag + bd);
     if (k <= 0) return;
     const a = p.c === 0 ? -1 : sx(XS[p.c], vx, vy) - .002, b = p.c === XS.length - 2 ? 2 : sx(XS[p.c + 1], vx, vy) + .002;
     const top = p.r === 0 ? -1 : sy(YS[p.r], vx, vy) - .002, bot = p.r === YS.length - 2 ? 2 : sy(YS[p.r + 1], vx, vy) + .002;
@@ -204,7 +204,8 @@ window.seek = function (t) {
     if (P.aligned) {
       wipeX = k;
       if (t < W1) {                                    // a squeegee leaves a crisp edge; pane edges sit in the bars
-        const pass = panePass(t, W0, BD, STAG, "after", ct, push, .5, .5, .06);
+        // the pane the hook teaser pulled is still clean: the squeegee skips it
+        const pass = panePass(t, W0, BD, STAG, "after", ct, push, .5, .5, .06, undefined, TEASE === null ? undefined : TEASE);
         L.push(...pass.layers); blades = pass.blades;
       } else L.push({ src: "after", t: ct, zoom: push });
     } else {
