@@ -47,7 +47,7 @@ const OUTPUTS = [
 
 const JOBS = [
   ["Driveways & patios", "A clean stripe pulls across the pavers"],
-  ["House washing", "A soft light sweep turns the siding clean"],
+  ["House washing", "The rinse runs down the wall and the green comes off"],
   ["Roofs", "The rinse runs down the tiles"],
   ["Windows", "A squeegee pull clears the glass"],
   ["Decks", "Board by board, the grey lifts"],
