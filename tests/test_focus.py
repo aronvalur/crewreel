@@ -125,7 +125,7 @@ def roof_plans(params, ts):
 
 def test_roof_rinse_wipes_ridge_to_gutter():
     a, b, c = roof_plans({"aligned": True}, [8.9, 9.6, 12.0])
-    assert a[1]["vmask"][1] < b[1]["vmask"][1]              # wipe edge moves down the roof
+    assert a[-1]["vmask"][1] < b[-1]["vmask"][1]            # wipe edge moves down the roof (over the hook's held lane)
     assert "vmask" not in c[1] and c[1]["src"] == "after"   # settled on the clean roof
     (cf,) = roof_plans({"aligned": False}, [9.6])
     assert "vmask" not in cf[1] and 0 < cf[1]["alpha"] < 1  # no alignment: crossfade, never a broken wipe
@@ -201,3 +201,15 @@ def test_proof_point_does_not_slice_a_window():
 def test_proof_point_none_when_nothing_changed():
     b = wall()
     assert focus.proof_point(b, b.copy()) is None
+
+
+def test_proof_divider_does_not_run_along_a_bar():
+    """The before|after divider must not sit on (or right next to) a vertical mullion: it reads as a double line."""
+    b = wall(2)
+    a = b.copy()
+    sl = (slice(400, 1600), slice(0, W))
+    a[sl] = np.clip(a[sl].astype(int) + 60, 0, 255)
+    for img in (a, b):
+        img[:, 520:560] = 245                         # a white vertical bar down the middle, in both visits
+    p = focus.proof_point(b, a)
+    assert p and abs(p["fx"] * W - 540) > 60, p
