@@ -164,7 +164,7 @@ window.seek = function (t) {
   $("label").style.display = inClose ? "block" : "none";
   if (inClose) show($("label"), outExpo((t - T.reveal - .15) / .45) * (1 - prog(t, T.close - .2, T.close)), 16);
 
-  $("scrim").style.opacity = 1 - prog(t, T.close - .3, T.close);   // fades with the label: the shot runs on into the end card
+  $("scrim").style.opacity = 1 - EndCard.entrance(t, T.close);   // on across the join, leaves as the card lands
   Captions.seek(t, P.voTiming, P.vo);
   EndCard.seek(t, T.close);
 };

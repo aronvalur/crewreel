@@ -97,7 +97,8 @@ window.EndCard = (() => {
   // are tripod-locked, so the jump in clip time doesn't show).
   const layers = (t, start, from) => {
     const e = Math.max(0, t - start), k = cardK(e), g = geo(k), box = g.box;
-    const f = M.focusAt(P, 0, { fx: .5, fy: .55 });
+    // P.proof: framed for this wide card (both halves hold the clean-up, no window sliced); else the close-up point
+    const f = P.proof || M.focusAt(P, 0, { fx: .5, fy: .55 });
     const at = 1.2 + e * .3;          // tiny drift keeps the proof alive; stays early so short clips needn't slow down
     const fr = Object.assign({ zoom: 1, fx: f.fx, fy: f.fy }, from || {});
     // framing moves with the box: from the last shot's zoom/focus to the card's (zoom eased in log space)
@@ -117,5 +118,9 @@ window.EndCard = (() => {
     } else L.push({ src: 'after', ...inCard });
     return L;
   };
-  return { mount, seek, layers, BOX, cardZoom };
+  // how far the card has landed (0 before the end card, 1 once it sits on BOX). Templates fade their text scrim
+  // with it: the scrim stays on across the join (a scrim lifting off the last shot brightened it ~50 % in 0.3 s,
+  // right before the backdrop went dark: a visible pump), then leaves while the backdrop darkens anyway.
+  const entrance = (t, start) => cardK(t - start);
+  return { mount, seek, layers, entrance, BOX, cardZoom };
 })();

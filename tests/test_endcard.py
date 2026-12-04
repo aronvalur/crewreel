@@ -200,3 +200,25 @@ def test_end_card_grows_out_of_the_last_shot_in_every_template():
         sb, sa = [l for l in settled if "box" in l]
         assert [round(v) for v in sb["box"]] == [96, 316, 888, 560] and abs(sb["zoom"] - 1.22) < .03, (tpl, sb)
         assert abs(sa["mask"][0] - .5) < .01                         # divider settled mid-card (96 + 444 px)
+
+
+def test_scrim_stays_on_across_the_end_card_join():
+    """The text scrim must not lift off the last shot before the cut (that brightened the frame ~50 % in 0.3 s, right
+    before the end-card backdrop darkened it again: a pump). It stays on through the join and leaves as the card lands."""
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(() => { window.PARAMS = { aligned: true, focus: [{ fx: .4, fy: .6, score: 9 }] }; });
+      await p.goto('file://' + process.argv.at(-1));
+      console.log(JSON.stringify(await p.evaluate(() => {
+        const s = META.cuts.at(-1), o = t => { seek(t); return +getComputedStyle(document.getElementById('scrim')).opacity; };
+        return [o(s - .25), o(s - 1 / 30), o(s), o(s + .2), o(s + .7)];
+      })));
+      await b.close();
+    })();"""
+    for tpl in ("driveway", "house-wash", "roof", "windows", "deck"):
+        o = json.loads(subprocess.run(["node", "-e", js, f"{ROOT}/templates/{tpl}/index.html"], capture_output=True,
+                                      text=True, check=True, cwd=ROOT).stdout)
+        assert o[0] == o[1] == o[2] == 1, (tpl, o)
+        assert 0 < o[3] < 1 and o[4] == 0, (tpl, o)

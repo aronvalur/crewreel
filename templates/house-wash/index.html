@@ -168,7 +168,7 @@ window.seek = function (t) {
     $("label").textContent = P.details[i].label;
     show($("label"), outExpo((t - s - .15) / .45) * (1 - prog(t, e - .2, e)), 16);
   }
-  $("scrim").style.opacity = 1 - prog(t, T.details - .3, T.details);   // fades with the label: the shot runs on into the end card
+  $("scrim").style.opacity = 1 - EndCard.entrance(t, T.details);   // on across the join, leaves as the card lands
   Captions.seek(t, P.voTiming, P.vo);
   EndCard.seek(t, T.details);
 };
