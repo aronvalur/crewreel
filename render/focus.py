@@ -111,6 +111,40 @@ def change_points(before, after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
     return pts
 
 
+# The end card's proof crop (templates/_lib/endcard.js: BOX 888x560, cover-fitted, zoom 1.15 -> 1.22): a wide,
+# short view, 1080/z x 681/z full-frame px. The close-up points above are for tall views and often slice
+# a window in half when reused for it.
+PROOF_ZOOM, PROOF_H = 1.22, 681 / 1920
+
+
+def proof_point(before, after, zoom=PROOF_ZOOM):
+    """Framing (fx, fy, score) for the end card's before|after proof, or None if nothing changed.
+
+    The card splits one view down the middle: before on the left, after on the right. It only proves anything
+    when BOTH halves hold the clean-up (a left half of plain wall shows no 'before'), so a view scores by the
+    weaker half's change. Views that slice through a window/door/roofline are penalised harder than for a
+    close-up: the proof is the last, longest-held frame of the reel."""
+    d = change_map(before, after)
+    vw, vh = int(SW / zoom), int(SH * PROOF_H / zoom)
+    half = cv2.boxFilter(d, -1, (vw // 2, vh), normalize=True, borderType=cv2.BORDER_CONSTANT)
+    q = vw // 4
+    left, right = np.zeros_like(half), np.zeros_like(half)
+    left[:, q:] = half[:, :-q]                  # left[y, x] = mean change in the half-view centred at x - q
+    right[:, :-q] = half[:, q:]
+    win = np.minimum(left, right)
+    ys, xs = np.mgrid[0:SH, 0:SW]
+    valid = (xs >= vw / 2) & (xs <= SW - vw / 2) & (ys >= vh / 2) & (ys <= SH - vh / 2)
+    obj = np.minimum(objectness(before), objectness(after))
+    frame = 1 - .85 * np.clip(edge_cut(obj, vw, vh) / .35, 0, 1)
+    centre = 1 - .15 * np.hypot(xs / SW - .5, ys / SH - .55)      # tie-break toward the middle of the shot
+    score = np.where(valid, win * frame * centre, -1)
+    y, x = np.unravel_index(int(np.argmax(score)), score.shape)
+    s = float(score[y, x])
+    if s <= .5:
+        return None
+    return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(s, 2))
+
+
 def busy_profile(img):
     """Visual detail per horizontal band (BINS floats, top->bottom, sum 1).
     Edges on contrast-equalised luminance + local texture contrast. Flat frames -> flat profile."""

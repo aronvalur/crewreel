@@ -166,3 +166,38 @@ def test_close_up_framing_does_not_slice_through_a_window():
     overlaps = x0 < 780 and x1 > 300 and y0 < 1060 and y1 > 620
     assert inside or not overlaps or not (cuts_h or cuts_v), (p, (x0, y0, x1, y1))
     assert 1000 - 80 < p["fy"] * H < 1500 + 80                                              # still on the clean-up
+
+
+def proof_view(p, zoom=focus.PROOF_ZOOM):
+    vw, vh = W / zoom, H * focus.PROOF_H / zoom
+    return p["fx"] * W - vw / 2, p["fy"] * H - vh / 2, vw, vh
+
+
+def test_proof_point_straddles_the_clean_up():
+    """The end card's proof is split down the middle (before | after): both halves must hold the clean-up."""
+    b = wall()
+    a = b.copy()
+    a[900:1400, 0:700] = np.clip(a[900:1400, 0:700].astype(int) + 70, 0, 255)    # cleaned: the left part of the wall
+    p = focus.proof_point(b, a)
+    x, y, vw, vh = proof_view(p)
+    assert p and x + vw / 2 < 700 - 40               # the divider sits inside the cleaned area, not on its edge
+    assert y >= 900 - 60 and y + vh <= 1400 + 60
+
+
+def test_proof_point_does_not_slice_a_window():
+    b = wall(1)
+    b[700:1000, 300:780] = 40                         # a window, dark in both visits
+    a = b.copy()
+    sl = (slice(500, 1500), slice(0, W))
+    a[sl] = np.clip(a[sl].astype(int) + 60, 0, 255)
+    a[700:1000, 300:780] = 40
+    p = focus.proof_point(b, a)
+    x, y, vw, vh = proof_view(p)
+    inside = y <= 700 and y + vh >= 1000
+    clear = y + vh <= 700 + 10 or y >= 1000 - 10
+    assert inside or clear, (p, y, y + vh)
+
+
+def test_proof_point_none_when_nothing_changed():
+    b = wall()
+    assert focus.proof_point(b, b.copy()) is None

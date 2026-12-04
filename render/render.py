@@ -477,6 +477,7 @@ def main():
             fb, fr = match.apply(fb, cm["before_lut"]), match.apply(fr, cm["after_lut"])
             params["busy"] = {"before": focus.busy_profile(fb), "after": focus.busy_profile(fr)}
         params["focus"] = focus.change_points(fb, fr)
+        params["proof"] = focus.proof_point(fb, fr)
         params["boards"] = boards.seams(fr, fb)
         if params["boards"]:
             bd = params["boards"]
@@ -486,6 +487,8 @@ def main():
             pg = params["panes"]
             print(f"panes: {len(pg['xs']) - 1} x {len(pg['ys']) - 1} grid, slopes {pg['xslope']:+.3f}/{pg['yslope']:+.3f}")
         print("focus:", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
+        pp = params["proof"]
+        print("proof:", f"({pp['fx']:.2f},{pp['fy']:.2f}) {pp['score']:.0f}" if pp else "none (close-up point)")
     params["activity"] = {k: v.get("activity") for k, v in report.items() if v.get("activity")}
     pfile = os.path.join(work, "params.json")
     json.dump(params, open(pfile, "w"))
