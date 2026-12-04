@@ -6,6 +6,8 @@
    framing penalty, the hook teasers + their held units in the reveal, and `proof_point` (slice penalty .85, divider
    margin 8 %, faint-change bar .1) on real pixels; check 4K, 709 HDR + SDR, the rail over bright siding/sky, the
    guided camera on a real phone, the end-card join on a handheld after shot (detail→base reader switch mid-shrink).
+   Count how many real pairs fail the alignment gate (≤ 10 % scale, ≤ 8°, ≤ 12 % shift: a step closer = ~15 % scale
+   fails today) and fall back to the zoom-through cut; if many do, try ≤ 18 % scale with the detail reader.
    Then list the best reel (with permission) in `web/public/showcase/showcase.json`. Retry Commons once per run (429).
 2. Go online once a bucket exists (NEEDS_ARON): storage adapter (local | R2 via S3 API), resumable chunks → S3
    multipart, job + lead + sign-up records, web on Render free with CREWREEL_PASSWORD + `worker --remote github`.
