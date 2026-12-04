@@ -14,6 +14,11 @@ def test_box_alpha_is_a_rounded_rect():
     assert a[580, 540] == 1 and a[100, 540] == 0 and a[580, 50] == 0     # inside / above / left
     assert a[302, 102] == 0                                               # corner cut by the radius
     assert a[300 + 44, 100 + 1] == 1                                      # straight edge below the corner
+    # square corners (the end card's first frame is the whole screen): fully opaque inside, soft only at the edge
+    sq = render.box_alpha([0, 0, W, H], radius=0)[..., 0]
+    assert sq.min() >= .5 and sq[1:-1, 1:-1].min() == 1 and sq[H // 2, W // 2] == 1
+    sq = render.box_alpha([96.5, 316, 888, 560], radius=2)[..., 0]
+    assert sq[320:870, 100:980].min() == 1 and sq[600, 90] == 0
 
 
 def test_into_box_frames_the_focus_point():
@@ -121,12 +126,77 @@ def test_end_card_proof_keeps_a_slow_push_after_the_divider_settles():
       const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
       await p.addInitScript(() => { window.PARAMS = { aligned: true }; });
       await p.goto('file://' + process.argv.at(-1));
-      console.log(JSON.stringify(await p.evaluate(() => [0, .5, 1.2, 1.6, 2.2, 2.9].map(e => {
+      console.log(JSON.stringify(await p.evaluate(() => [.8, 1.0, 1.2, 1.6, 2.2, 2.9].map(e => {
         const L = EndCard.layers(13.4 + e, 13.4); return L.filter(l => l.src === 'before')[0].zoom; }))));
       await b.close();
     })();"""
     zs = json.loads(subprocess.run(["node", "-e", js, f"{ROOT}/templates/windows/index.html"], capture_output=True,
                                    text=True, check=True, cwd=ROOT).stdout)
-    assert zs[0] == zs[1] == zs[2] == 1.15                    # still while the card lands and the divider moves
+    assert all(abs(z - 1.15) < 1e-3 for z in zs[:3])          # still once the card has landed, while the divider moves
     assert zs[2] < zs[3] < zs[4] < zs[5] <= 1.22 + 1e-9       # then a slow push to the end (<= ~6 %)
     assert zs[5] - zs[4] < .05
+
+
+def test_into_box_full_frame_is_the_ken_burns_frame_and_detail_matches():
+    """The end card starts as the last close-up: a full-frame box at the close-up's zoom/focus draws exactly
+    what transform() drew, and a 2x detail frame lands on the same picture."""
+    rng = np.random.default_rng(3)
+    small = cv2_resize(rng.uniform(0, 255, (96, 54, 3)).astype(np.float32), (W, H))
+    a = render.transform(small, 1.77, .4, .62)
+    b = render.into_box(small, [0, 0, W, H], 1.77, .4, .62)
+    assert np.abs(a - b)[4:-4, 4:-4].mean() < 1.0
+    big = cv2_resize(small, (2 * W, 2 * H))
+    c = render.into_box(big, [96, 316, 888, 560], 1.15, .4, .62)
+    d = render.into_box(small, [96, 316, 888, 560], 1.15, .4, .62)
+    assert np.abs(c - d)[330:860, 110:970].mean() < 2.0
+    # sub-pixel boxes: a box half a pixel wider moves the content by at most a pixel, no black edge inside
+    e = render.into_box(small, [96.4, 316.4, 888.6, 560.6], 1.15, .4, .62)
+    assert e[318:874, 98:982].min() > 0 or small.min() == 0
+
+
+def cv2_resize(img, size):
+    import cv2
+    return cv2.resize(img, size, interpolation=cv2.INTER_LINEAR)
+
+
+def test_end_card_grows_out_of_the_last_shot_in_every_template():
+    """No cut to an empty dark frame: on the end card's first frame the proof card is the whole screen, square
+    cornered, framed like the close-up's last frame, all 'after' (the divider hasn't entered); it then lands on
+    BOX with the card's own framing, the before wiping in from the left."""
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const tpl = process.argv.at(-1);
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(() => { window.PARAMS = { aligned: true, focus: [{ fx: .35, fy: .6, score: 9 }] }; });
+      await p.goto('file://' + tpl);
+      console.log(JSON.stringify(await p.evaluate(() => {
+        const start = META.cuts.at(-1), out = {};
+        const top = t => { seek(t); const L = window.__plan.layers; return L[L.length - 1]; };
+        out.last = top(start - 1 / 30);
+        seek(start);
+        out.first = window.__plan.layers.filter(l => l.src);
+        out.cardFirst = getComputedStyle(document.querySelector('#end .proof')).opacity;
+        seek(start + 2.5);
+        out.settled = window.__plan.layers.filter(l => l.src);
+        return out;
+      })));
+      await b.close();
+    })();"""
+    for tpl in ("driveway", "house-wash", "roof", "windows", "deck"):
+        r = json.loads(subprocess.run(["node", "-e", js, f"{ROOT}/templates/{tpl}/index.html"], capture_output=True,
+                                      text=True, check=True, cwd=ROOT).stdout)
+        last, first, settled = r["last"], r["first"], r["settled"]
+        assert last["src"] == "after" and "box" not in last, (tpl, last)
+        card = [l for l in first if "box" in l]
+        assert [l["src"] for l in card] == ["before", "after"], (tpl, card)
+        bef, aft = card
+        assert bef["box"] == [0, 0, 1080, 1920] and bef["radius"] == 0, (tpl, bef)
+        assert aft["mask"][0] < 0, (tpl, aft)                       # all after: the divider hasn't entered
+        # same picture as the frame before: zoom grows by at most one frame of the close-up push
+        assert abs(aft["zoom"] - last["zoom"]) < .02, (tpl, aft["zoom"], last["zoom"])
+        assert abs(aft["fx"] - last.get("fx", .5)) < .005 and abs(aft["fy"] - last.get("fy", .5)) < .005, (tpl, aft, last)
+        assert float(r["cardFirst"]) < .05                          # no frame line round the whole screen
+        sb, sa = [l for l in settled if "box" in l]
+        assert [round(v) for v in sb["box"]] == [96, 316, 888, 560] and abs(sb["zoom"] - 1.22) < .03, (tpl, sb)
+        assert abs(sa["mask"][0] - .5) < .01                         # divider settled mid-card (96 + 444 px)

@@ -44,48 +44,76 @@ window.EndCard = (() => {
     for (let fs = 58; fs > 40 && cta.scrollWidth > cta.clientWidth - 40; fs -= 2) cta.style.fontSize = fs + 'px';
     fitted = true;
   };
-  // card entrance (0..1) and where the before|after divider sits (0..1 across the card)
-  const cardK = e => M.outExpo(e / .7);
+  // Entrance: the last shot doesn't cut away. The full-frame close-up shrinks into the proof card (box, corner
+  // radius and framing all move together) while the blurred backdrop opens up around it, so the clean result the
+  // viewer was just looking at *becomes* the proof. Then the before wipes in from the left to the middle.
+  // A cut to an empty dark frame, with the card fading in over it, read as the reel ending early.
+  // cubic-bezier(.35, 0, .05, 1) over .65 s: eases off the close-up (an instant fast start read as a jump at
+  // 30 fps), then a long settle; ~90 % landed by .4 s, before the name fades in under it
+  const bezier = (x1, y1, x2, y2) => x => {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 32; i++) {
+      const u = (lo + hi) / 2, bx = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u;
+      if (bx < x) lo = u; else hi = u;
+    }
+    const u = (lo + hi) / 2;
+    return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+  };
+  const land = bezier(.35, 0, .05, 1);
+  const cardK = e => e <= 0 ? 0 : e >= .65 ? 1 : land(e / .65);
   const cardZoom = e => 1.15 + .07 * M.inOutSine(M.prog(e, 1.2, 3.2));
-  const divX = e => .5 + .38 * (1 - M.inOutCubic(M.prog(e, .35, 1.35)));
+  const divX = e => .5 * M.inOutCubic(M.prog(e, .55, 1.35));
+  // card rectangle in screen px at entrance k (0 = the whole frame, 1 = BOX) and its corner radius
+  const geo = k => {
+    const [x, y0, w, h] = BOX, y = y0 + DY;
+    return { box: [x * k, y * k, 1080 + (w - 1080) * k, 1920 + (h - 1920) * k], r: R * k };
+  };
   const seek = (t, start) => {
     const e = t - start, on = e >= 0, root = document.getElementById('end');
     root.style.display = on ? 'flex' : 'none';
     if (!on) return;
     if (!fitted) fit();
-    const k = cardK(e);
+    const k = cardK(e), g = geo(k);
+    // the frame line fades in as the card lands (a white inset around the whole screen would read as a border)
     card.style.opacity = k;
-    card.style.transform = `translateY(${(1 - k) * 40}px) scale(${.96 + .04 * k})`;
+    Object.assign(card.style, { left: g.box[0] + 'px', top: (g.box[1] - DY) + 'px', width: g.box[2] + 'px',
+                                height: g.box[3] + 'px', borderRadius: g.r + 'px', transform: 'none' });
     if (divider) {
       const x = divX(e);
-      divider.style.left = (x * BOX[2]) + 'px';
-      chipB.style.opacity = M.outExpo((e - .5) / .5);
+      divider.style.left = (x * g.box[2]) + 'px';
+      divider.style.opacity = M.clamp(x / .03);
+      chipB.style.opacity = M.outExpo((e - .95) / .45);   // once the divider has passed it
     }
-    chipA.style.opacity = M.outExpo((e - .95) / .45);   // after the divider has cleared it
-    [.35, .6, .8].forEach((dl, i) => M.show(els[i], M.outExpo((e - dl) / .6), 34));
+    chipA.style.opacity = M.outExpo((e - .5) / .45);
+    [.42, .6, .8].forEach((dl, i) => M.show(els[i], M.outExpo((e - dl) / .6), 34));
     // a single soft pulse on the CTA once everything has landed, to pull the eye there
     const p = Math.max(0, Math.sin(Math.PI * M.prog(e, 1.6, 2.2)));
     els[1].style.transform += ` scale(${1 + .035 * p})`;
   };
   // Footage under the card. Only runs once the end card is on; P.focus[0] frames the proof
-  // on the spot where the clean-up shows most.
-  const layers = (t, start) => {
-    const e = Math.max(0, t - start), k = cardK(e);
+  // on the spot where the clean-up shows most. `from` = the last frame before the end card
+  // ({ zoom, fx, fy } of the full-frame 'after' shot): the card starts as exactly that framing. Clip time stays
+  // the card's own (one time per source per frame keeps the sequential decoders from re-opening; before/after
+  // are tripod-locked, so the jump in clip time doesn't show).
+  const layers = (t, start, from) => {
+    const e = Math.max(0, t - start), k = cardK(e), g = geo(k), box = g.box;
     const f = M.focusAt(P, 0, { fx: .5, fy: .55 });
     const at = 1.2 + e * .3;          // tiny drift keeps the proof alive; stays early so short clips needn't slow down
-    const [x, y0, w, h] = BOX, y = y0 + DY, dy = (1 - k) * 40, s = .96 + .04 * k;
-    const box = [x + w * (1 - s) / 2, y + dy + h * (1 - s) / 2, w * s, h * s];
+    const fr = Object.assign({ zoom: 1, fx: f.fx, fy: f.fy }, from || {});
+    // framing moves with the box: from the last shot's zoom/focus to the card's (zoom eased in log space)
+    const zc = cardZoom(e), z = Math.exp(Math.log(Math.max(fr.zoom, 1)) * (1 - k) + Math.log(zc) * k);
+    const fx = fr.fx + (f.fx - fr.fx) * k, fy = fr.fy + (f.fy - fr.fy) * k;
     // soft enough that windows/doors don't ghost behind the text; graded to a fixed deep luma (render.tone) so any
     // footage, even grey siding, ends up as the same dark, slightly coloured backdrop for white text
     const L = [{ src: 'after', t: at, zoom: 1.12, blur: 64, tone: { luma: 34, sat: 1.35, fall: .4, lift: P.accent } },
-               { color: '#000000', alpha: .45 * k, box: [box[0], box[1] + 24, box[2], box[3]], radius: R, boxFeather: 60 }];
+               { color: '#000000', alpha: .45 * k, box: [box[0], box[1] + 24, box[2], box[3]], radius: g.r, boxFeather: 60 }];
     // once the divider has settled, the proof keeps a slow push toward the clean-up (the card never sits still
     // for its last ~1.5 s; slow and small so the eye stays on the CTA)
-    const inCard = { t: at, box, radius: R, zoom: cardZoom(e), fx: f.fx, fy: f.fy, alpha: k, feather: 1.5 };
+    const inCard = { t: at, box, radius: g.r, zoom: z, fx, fy, feather: 1.5 };
+    const x = divX(e);
     if (P.aligned !== false) {
-      const cx = (box[0] + divX(e) * box[2]) / 1080;
       L.push({ src: 'before', ...inCard });
-      L.push({ src: 'after', ...inCard, mask: [cx, 1] });
+      L.push({ src: 'after', ...inCard, mask: [x > 0 ? (box[0] + x * box[2]) / 1080 : -1, 2] });
     } else L.push({ src: 'after', ...inCard });
     return L;
   };

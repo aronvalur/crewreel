@@ -131,7 +131,10 @@ window.seek = function (t) {
       L.push({ src: "after", t: 1 + (t - s), ...base });
     }
   } else {
-    L.push(...EndCard.layers(t, T.details));
+    // the end card starts from the second detail's last frame
+    const d = M.focusAt(P, 1, P.details[1]);
+    L.push(...EndCard.layers(t, T.details, { src: "after", t: 1 + (T.details - T.d1), fx: d.fx, fy: d.fy,
+      zoom: 1.6 + .15 * inOutSine(prog(T.details, T.d1, T.d1 + 1.5)) }));
   }
   L.forEach(l => { if (l.mask === undefined) delete l.mask; });
   window.__plan = { layers: L };
@@ -165,7 +168,7 @@ window.seek = function (t) {
     $("label").textContent = P.details[i].label;
     show($("label"), outExpo((t - s - .15) / .45) * (1 - prog(t, e - .2, e)), 16);
   }
-  $("scrim").style.opacity = t < T.details ? 1 : 0;
+  $("scrim").style.opacity = 1 - prog(t, T.details - .3, T.details);   // fades with the label: the shot runs on into the end card
   Captions.seek(t, P.voTiming, P.vo);
   EndCard.seek(t, T.details);
 };

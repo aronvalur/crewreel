@@ -224,7 +224,8 @@ window.seek = function (t) {
       L.push({ src: "after", t: 2.5 + (t - T.reveal) * .5, ...base });
     }
   } else {
-    L.push(...EndCard.layers(t, T.close));
+    const f = closeView();
+    L.push(...EndCard.layers(t, T.close, { src: "after", t: 2.5 + (T.close - T.reveal) * .5, zoom: f.z0 + f.dz, fx: f.fx, fy: f.fy }));
   }
   window.__plan = { layers: L };
 
@@ -269,7 +270,7 @@ window.seek = function (t) {
   $("label").style.display = inClose ? "block" : "none";
   if (inClose) show($("label"), outExpo((t - T.reveal - .15) / .45) * (1 - prog(t, T.close - .2, T.close)), 16);
 
-  $("scrim").style.opacity = t < T.close ? 1 : 0;
+  $("scrim").style.opacity = 1 - prog(t, T.close - .3, T.close);   // fades with the label: the shot runs on into the end card
   Captions.seek(t, P.voTiming, P.vo);
   EndCard.seek(t, T.close);
 };

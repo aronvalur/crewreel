@@ -208,24 +208,39 @@ XS = np.arange(W, dtype=np.float32)
 YS = np.arange(H, dtype=np.float32)
 
 
+def box_mag(box, zoom=1.0):
+    """Canvas px per 1080-frame px when a full frame is cover-fitted into box at zoom (> 1 = magnified)."""
+    return max(zoom, 1.0) / min(W / box[2], H / box[3])
+
+
 def into_box(img, box, zoom=1.0, fx=.5, fy=.5):
-    """Cover-crop a full frame to the box's aspect around (fx, fy), scale it into box = [x, y, w, h] px."""
-    x, y, bw, bh = (int(round(v)) for v in box)
-    s = min(W / bw, H / bh) / max(zoom, 1.0)          # source px per box px
+    """Cover-crop a full frame to the box's aspect around (fx, fy), scale it into box = [x, y, w, h] px.
+    img may be a k x detail frame (same framing, more pixels). The box stays sub-pixel (an end card that
+    grows or shrinks moves smoothly and matches box_alpha's edge exactly)."""
+    x, y, bw, bh = (float(v) for v in box)
+    s = min(W / bw, H / bh) / max(zoom, 1.0) * img.shape[1] / W   # source px per box px
+    if s > 1.15:                                      # shrinking: area-average first (no aliasing on fine texture)
+        nw = max(2, int(round(img.shape[1] / s)))
+        f = img.shape[1] / nw
+        img = cv2.resize(img, (nw, max(2, int(round(img.shape[0] / f)))), interpolation=cv2.INTER_AREA)
+        s /= f
+    iw, ih = img.shape[1], img.shape[0]
     cw, ch = bw * s, bh * s
-    x0 = float(np.clip(fx * W - cw / 2, 0, W - cw))
-    y0 = float(np.clip(fy * H - ch / 2, 0, H - ch))
+    x0 = float(np.clip(fx * iw - cw / 2, 0, max(iw - cw, 0)))
+    y0 = float(np.clip(fy * ih - ch / 2, 0, max(ih - ch, 0)))
     M = np.float32([[1 / s, 0, x - x0 / s], [0, 1 / s, y - y0 / s]])
-    return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_AREA if s > 1 else cv2.INTER_LINEAR)
+    return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
 
 def box_alpha(box, radius=0.0, feather=1.5):
     """Rounded-rectangle coverage (H, W, 1): 1 inside, soft edge of `feather` px."""
     x, y, bw, bh = box
     r = min(float(radius), bw / 2, bh / 2)
-    dx = np.maximum(np.abs(XS + .5 - (x + bw / 2)) - (bw / 2 - r), 0)[None, :]
-    dy = np.maximum(np.abs(YS + .5 - (y + bh / 2)) - (bh / 2 - r), 0)[:, None]
-    d = np.sqrt(dx * dx + dy * dy) - r               # signed distance outside the rounded box
+    qx = (np.abs(XS + .5 - (x + bw / 2)) - (bw / 2 - r))[None, :]
+    qy = (np.abs(YS + .5 - (y + bh / 2)) - (bh / 2 - r))[:, None]
+    # signed distance to the rounded box (negative inside). The inside term matters once the radius is small:
+    # without it a square-cornered box (the end card's first frame, radius 0) was only 50 % opaque.
+    d = np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qy, 0) ** 2) + np.minimum(np.maximum(qx, qy), 0) - r
     return np.clip(.5 - d / max(feather, .5), 0, 1)[..., None].astype(np.float32)
 
 
@@ -240,17 +255,23 @@ def rescale_cut(s, extra, zoom=1.0, f=.5):
     return (.5 + (c - .5) * extra - o) * z
 
 
+def clip_key(L, clips):
+    """Which reader draws footage layer L: the full-resolution detail reader when the layer magnifies the
+    frame enough to show it (close-ups; the end card's first frames, still the size of the close-up)."""
+    mag = box_mag(L["box"], L.get("zoom", 1)) if "box" in L else L.get("zoom", 1)
+    d = L["src"] + "@detail"
+    return d if mag >= DETAIL_ZOOM and d in clips else L["src"]
+
+
 def render_layer(L, clips):
     if "color" in L:
         img = np.broadcast_to(hexrgb(L["color"]), (H, W, 3)).astype(np.float32)
     elif "box" in L:  # footage in a rounded card (end-card proof shot); zoom/fx/fy frame it inside the box
-        img = clips[L["src"]].frame(L.get("t", 0)).astype(np.float32)
+        img = clips[clip_key(L, clips)].frame(L.get("t", 0)).astype(np.float32)
         img = into_box(img, L["box"], L.get("zoom", 1), L.get("fx", .5), L.get("fy", .5))
     else:
-        z = L.get("zoom", 1)
-        c = clips.get(L["src"] + "@detail") if z >= DETAIL_ZOOM else None
-        img = (c or clips[L["src"]]).frame(L.get("t", 0)).astype(np.float32)
-        img = transform(img, z, L.get("fx", .5), L.get("fy", .5))
+        img = clips[clip_key(L, clips)].frame(L.get("t", 0)).astype(np.float32)
+        img = transform(img, L.get("zoom", 1), L.get("fx", .5), L.get("fy", .5))
         img = blur(img, L.get("blur", 0))
     if L.get("tone"):
         img = tone(img, **L["tone"])
@@ -343,8 +364,7 @@ def composite(frames_dir, plan, clips, out_path, fps, frame="reel"):
     for i, fp in enumerate(plan["frames"]):
         for L in fp["layers"]:
             if "src" in L:
-                key = L["src"] + "@detail" if L.get("zoom", 1) >= DETAIL_ZOOM and "box" not in L and L["src"] + "@detail" in clips else L["src"]
-                last[key] = i
+                last[clip_key(L, clips)] = i
     for i, fp in enumerate(plan["frames"]):
         acc = np.zeros((H, W, 3), np.float32)
         for L in fp["layers"]:

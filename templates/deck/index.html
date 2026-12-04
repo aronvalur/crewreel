@@ -159,6 +159,11 @@ window.relayout = () => {                // re-run after web fonts load (overlay
 };
 window.relayout();
 
+// the up-close framing at time t (the end card starts from its last frame)
+function closeView(t) {
+  const f = M.focusAt(P, 0, { fx: .5, fy: .5 });
+  return { zoom: 1.6 + .15 * inOutSine(prog(t, T.reveal, T.close)), fx: f.fx, fy: f.fy };
+}
 window.seek = function (t) {
   const L = [];
   let wipeX = null;
@@ -194,8 +199,7 @@ window.seek = function (t) {
       L.push({ src: "after", t: ct, zoom: push, alpha: k });          // no reliable alignment: soft crossfade
     }
   } else if (t < T.close) {
-    const f = M.focusAt(P, 0, { fx: .5, fy: .5 });
-    const base = { zoom: 1.6 + .15 * inOutSine(prog(t, T.reveal, T.close)), fx: f.fx, fy: f.fy };
+    const base = closeView(t);
     if (P.aligned && (P.focus || []).length) {
       const ct = 2.5 + (t - T.reveal) * .5;
       L.push({ src: "before", t: ct, ...base });
@@ -208,7 +212,7 @@ window.seek = function (t) {
       L.push({ src: "after", t: 2.5 + (t - T.reveal) * .5, ...base });
     }
   } else {
-    L.push(...EndCard.layers(t, T.close));
+    L.push(...EndCard.layers(t, T.close, { src: "after", t: 2.5 + (T.close - T.reveal) * .5, ...closeView(T.close) }));
   }
   window.__plan = { layers: L };
 
@@ -264,7 +268,7 @@ window.seek = function (t) {
   $("label").style.display = inClose ? "block" : "none";
   if (inClose) show($("label"), outExpo((t - T.reveal - .15) / .45) * (1 - prog(t, T.close - .2, T.close)), 16);
 
-  $("scrim").style.opacity = t < T.close ? 1 : 0;
+  $("scrim").style.opacity = 1 - prog(t, T.close - .3, T.close);   // fades with the label: the shot runs on into the end card
   Captions.seek(t, P.voTiming, P.vo);
   EndCard.seek(t, T.close);
 };

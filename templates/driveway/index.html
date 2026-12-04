@@ -100,6 +100,11 @@ window.relayout = () => {                // re-run after web fonts load (overlay
 };
 window.relayout();
 
+// the up-close framing at time t (the end card starts from its last frame)
+function closeView(t) {
+  const f = M.focusAt(P, 0, { fx: .5, fy: .62 });
+  return { zoom: 1.65 + .12 * inOutSine(prog(t, T.reveal, T.close)), fx: f.fx, fy: f.fy };
+}
 window.seek = function (t) {
   const layers = [];
   // ---- footage plan ----
@@ -127,8 +132,7 @@ window.seek = function (t) {
     }
   } else if (t < T.close) {
     // up close where the change is biggest: surface-cleaner passes strip the grime in stripes
-    const f = M.focusAt(P, 0, { fx: .5, fy: .62 }), s = T.reveal;
-    const base = { zoom: 1.65 + .12 * inOutSine(prog(t, s, T.close)), fx: f.fx, fy: f.fy };
+    const base = closeView(t), s = T.reveal;
     if (P.aligned) {
       layers.push({ src: "before", t: 2.2 + (t - s) * .5, ...base });
       const st = strokes(t), done = t >= P0 + PASS.length * PD;
@@ -136,7 +140,7 @@ window.seek = function (t) {
       else if (st.length) layers.push({ src: "after", t: 2.2 + (t - s) * .5, ...base, passes: { ...SW, strokes: st } });
     } else layers.push({ src: "after", t: 2.2 + (t - s) * .5, ...base });
   } else {
-    layers.push(...EndCard.layers(t, T.close));
+    layers.push(...EndCard.layers(t, T.close, { src: "after", t: 2.2 + (T.close - T.reveal) * .5, ...closeView(T.close) }));
   }
   window.__plan = { layers };
 
@@ -171,7 +175,7 @@ window.seek = function (t) {
     $("label").textContent = P.closeLabel || "Up close";
     show($("label"), outExpo((t - T.reveal - .15) / .45) * (1 - prog(t, T.close - .2, T.close)), 16);
   }
-  $("scrim").style.opacity = t < T.close ? 1 : 0;
+  $("scrim").style.opacity = 1 - prog(t, T.close - .3, T.close);   // fades with the label: the shot runs on into the end card
   Captions.seek(t, P.voTiming, P.vo);
   EndCard.seek(t, T.close);
 };
