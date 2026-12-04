@@ -195,6 +195,7 @@ def test_end_card_grows_out_of_the_last_shot_in_every_template():
         assert aft["mask"][0] < 0, (tpl, aft)                       # all after: the divider hasn't entered
         # same picture as the frame before: zoom grows by at most one frame of the close-up push
         assert abs(aft["zoom"] - last["zoom"]) < .02, (tpl, aft["zoom"], last["zoom"])
+        assert 0 < aft["t"] - last["t"] < .06 and bef["t"] == aft["t"], (tpl, aft["t"], last["t"])   # clip time runs on
         assert abs(aft["fx"] - last.get("fx", .5)) < .005 and abs(aft["fy"] - last.get("fy", .5)) < .005, (tpl, aft, last)
         assert float(r["cardFirst"]) < .05                          # no frame line round the whole screen
         sb, sa = [l for l in settled if "box" in l]

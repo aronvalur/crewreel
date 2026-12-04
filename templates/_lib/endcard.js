@@ -92,14 +92,15 @@ window.EndCard = (() => {
   };
   // Footage under the card. Only runs once the end card is on; P.focus[0] frames the proof
   // on the spot where the clean-up shows most. `from` = the last frame before the end card
-  // ({ zoom, fx, fy } of the full-frame 'after' shot): the card starts as exactly that framing. Clip time stays
-  // the card's own (one time per source per frame keeps the sequential decoders from re-opening; before/after
-  // are tripod-locked, so the jump in clip time doesn't show).
+  // ({ t, zoom, fx, fy } of the full-frame 'after' shot): the card starts as exactly that framing, and its clip time
+  // carries on from that frame's (tripod-locked footage still has drips, leaves and shadows moving: a jump back in
+  // clip time at the join would show as a glitch). One time per source per frame (backdrop, before, after) keeps
+  // the sequential decoders from re-opening.
   const layers = (t, start, from) => {
     const e = Math.max(0, t - start), k = cardK(e), g = geo(k), box = g.box;
     // P.proof: framed for this wide card (both halves hold the clean-up, no window sliced); else the close-up point
     const f = P.proof || M.focusAt(P, 0, { fx: .5, fy: .55 });
-    const at = 1.2 + e * .3;          // tiny drift keeps the proof alive; stays early so short clips needn't slow down
+    const at = (from && from.t !== undefined ? from.t : 1.2) + e * .3;   // slow drift keeps the proof alive
     const fr = Object.assign({ zoom: 1, fx: f.fx, fy: f.fy }, from || {});
     // framing moves with the box: from the last shot's zoom/focus to the card's (zoom eased in log space)
     const zc = cardZoom(e), z = Math.exp(Math.log(Math.max(fr.zoom, 1)) * (1 - k) + Math.log(zc) * k);
