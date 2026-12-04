@@ -371,10 +371,11 @@
   hours apart — likely the most common real case) every template used to crossfade two framings = a double
   exposure mid-reveal (seen on a deliberately mis-shot driveway). Now the before rushes in (zoom + blur, .22 s), hard
   cut on the reveal's beat, the after lands out of the rush; tags switch on the cut and the AFTER tag stays .7 s;
-  the tool foley (rinse/squeegee over a still before) is replaced by one whoosh into the cut.
+  the tool foley (rinse/squeegee over a still before) is replaced by one whoosh into the cut. The after-only end
+  card gets a slice-aware framing too (`focus.card_framing`).
 - Checked: end-to-end job through the web API → worker → job page on a 390 px phone (caption, GBP post, poster),
   web built, all 16 web tests pass; 4:5 feed end card; loudness −14.2 LUFS / −1.9 dBFS peak (driveway).
-- Tests: 175 → 185 (all pass, web built). Commons: 429, one try.
+- Tests: 175 → 189 (all pass, web built). Commons: 429, one try.
 - Self-check notes that changed direction: (a) planned to start on NEXT #4 (audit every cut); the audit itself found
   the pump at the one join run 17 had just fixed — fixed that first; (b) proof framing first fell back to the
   close-up point on windows (faint change under the .5 bar) — saw the mullion beside the divider in the job's

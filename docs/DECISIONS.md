@@ -213,3 +213,5 @@ Every run reads this file and follows it. Reverse a decision only with a written
   blur up to 36 px over .22 s, cut at `TC` (the reveal's impact; driveway T.action + 1.2), after settles over .35 s.
   Tags switch on the cut; AFTER held .7 s past the wipe end. Unaligned META.sfx = one whoosh ending on the cut
   (`audio.SFX["whoosh"]`), no tool sounds over a still before.
+- **Unaligned end card** frames its after-only proof with `focus.card_framing` (cleanest wide view: nothing sliced by
+  the card's edges, near the middle) instead of the default centre.

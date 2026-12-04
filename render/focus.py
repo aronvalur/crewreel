@@ -152,6 +152,22 @@ def proof_point(before, after, zoom=PROOF_ZOOM):
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(s, 2))
 
 
+def card_framing(img, zoom=PROOF_ZOOM):
+    """Framing (fx, fy, score) for an end card that shows only the after (footage that couldn't be aligned):
+    no clean-up to aim at, so the cleanest wide view — no window/door/roofline sliced by its edges, near the middle."""
+    obj = objectness(img)
+    vw, vh = int(SW / zoom), int(SH * PROOF_H / zoom)
+    ys, xs = np.mgrid[0:SH, 0:SW]
+    valid = (xs >= vw / 2) & (xs <= SW - vw / 2) & (ys >= vh / 2) & (ys <= SH - vh / 2)
+    frame = 1 - .85 * np.clip(edge_cut(obj, vw, vh) / .35, 0, 1)
+    centre = 1 - .3 * np.hypot(xs / SW - .5, ys / SH - .55)
+    # a whole window or door inside the card says 'a house' better than plain siding: mild reward for content
+    inner = cv2.boxFilter(obj, -1, (vw, vh), normalize=True, borderType=cv2.BORDER_CONSTANT)
+    score = np.where(valid, frame * centre * (.8 + .2 * np.clip(inner / .15, 0, 1)), -1)
+    y, x = np.unravel_index(int(np.argmax(score)), score.shape)
+    return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(float(score[y, x]), 2))
+
+
 def busy_profile(img):
     """Visual detail per horizontal band (BINS floats, top->bottom, sum 1).
     Edges on contrast-equalised luminance + local texture contrast. Flat frames -> flat profile."""

@@ -213,3 +213,19 @@ def test_proof_divider_does_not_run_along_a_bar():
         img[:, 520:560] = 245                         # a white vertical bar down the middle, in both visits
     p = focus.proof_point(b, a)
     assert p and abs(p["fx"] * W - 540) > 60, p
+
+
+def test_card_framing_keeps_a_window_whole_or_out():
+    a = wall(4)
+    a[620:900, 250:800] = 40                          # a window
+    p = focus.card_framing(a)
+    x, y, vw, vh = proof_view(p)
+    assert (y <= 620 and y + vh >= 900) or y + vh <= 630 or y >= 890, (p, y, y + vh)
+
+
+def test_card_framing_prefers_a_whole_window_to_blank_wall():
+    a = wall(5)
+    a[900:1150, 300:780] = 40                         # a window that fits inside the card's view
+    p = focus.card_framing(a)
+    x, y, vw, vh = proof_view(p)
+    assert y <= 900 and y + vh >= 1150, (p, y, y + vh)

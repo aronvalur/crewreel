@@ -42,7 +42,7 @@ def audit(path, cuts=None, fps=30):
         t = (i + 1) / fps
         on_cut = cuts is not None and any(abs(t - c) < 1.5 / fps for c in cuts)
         # a spike is short (a cut, or a glitch such as a one-frame flash: on and off); a run of big changes is a move
-        spike = int((d[max(0, i - 2):i + 3] > thr).sum()) <= 2
+        spike = int((d[max(0, i - 2):i + 3] > thr * .5).sum()) <= 2
         out.append(dict(t=round(t, 3), diff=round(float(v), 1), luma=(round(float(luma[i])), round(float(luma[i + 1]))),
                         cut=on_cut, spike=spike))
     # pumps: luma moves > 25 % one way and back within 1 s around a cut
