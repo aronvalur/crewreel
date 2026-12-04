@@ -48,6 +48,8 @@ const P0 = T.reveal + .1, PD = .38;                      // first pass starts, s
 const TZ = { r: 130, feather: 6, at: 1.05, dur: .75 };
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1"],
   cuts: [T.hook, T.action, T.reveal, T.close], impacts: [T.action + 0.05], vo: P.vo,
+  // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
+  poster: P.aligned ? T.action + .86 * (T.reveal - T.action) : T.reveal - .6,
   sfx: P.aligned ? [{ at: TZ.at - .05, dur: TZ.dur + .15, kind: "surface" },
                     { at: P0 - .05, dur: PASS.length * PD + .15, kind: "surface" }] : [] };
 // the teaser stripe at time t: pushed up (away from the camera) through the spot where the clean-up shows most,

@@ -348,3 +348,32 @@
   the box 18 % in one frame — looked like a jump at 30 fps; switched to an eased bezier.
 - Grade: A- (holds; end-of-reel B → A-: the last 3 s now continue the story instead of restarting it). Still no real
   footage, still not online, no push this run.
+
+## 2026-12-04 — run 18 (nightly)
+- Push works: applied run 17's patch from the project first (end card grows out of the last shot), pushed, built on it.
+- Self-review (all five templates rendered on placeholder footage, every join audited frame by frame, frames read
+  at full res; 159 pass + 16 web skipped at start). Weakest: (1) a **brightness pump before the end card** — the
+  text scrim lifted off the last shot 0.3 s before the join (house wash luma 122 → 185) and the backdrop then took
+  it down to 81: a flash right where run 17 made the join seamless; (2) the **end-card proof reused the close-up
+  point**, framed for a tall view: on house wash the wide card showed a strip of sliced window bottoms, on windows
+  the divider sat beside a mullion (double line); (3) **teaser continuity**: the board / pane / lane the hook cleaned
+  was dirty again when the reveal came back to the same shot.
+- Shipped: scrim stays on across the join and leaves as the card lands (`EndCard.entrance`) — join now monotonic
+  120 → 123 → … → 89. `focus.proof_point`: wide-view framing scored by the weaker half's change (both sides of the
+  split must show the clean-up), harder slice penalty, divider ≥ 8 % of the width off vertical bars; scores faint
+  change too (glass). Teaser continuity in deck/windows/house/roof (cascade + sheen, squeegee + its sound skip the
+  unit; the lane holds under the sheet). Proof clip time carries on from the close-up's last frame (no jump back in
+  time at the join). Poster = template's own `META.poster` (half clean mid-reveal; after the crossfade when
+  unaligned — the old fixed second could land mid-crossfade = double exposure). `scripts/cutaudit.py` (cut / move /
+  glitch / pump per frame; for real-footage renders). Copy: the picker + landing still said "light sweep" for
+  house wash (gone since run 14).
+- Checked: end-to-end job through the web API → worker → job page on a 390 px phone (caption, GBP post, poster),
+  web built, all 16 web tests pass; 4:5 feed end card; loudness −14.2 LUFS / −1.9 dBFS peak (driveway).
+- Tests: 175 → 185 (all pass, web built). Commons: 429, one try.
+- Self-check notes that changed direction: (a) planned to start on NEXT #4 (audit every cut); the audit itself found
+  the pump at the one join run 17 had just fixed — fixed that first; (b) proof framing first fell back to the
+  close-up point on windows (faint change under the .5 bar) — saw the mullion beside the divider in the job's
+  rendered reel, not in the unit test, and lowered the bar; (c) the windows mullion still sits ~9 % off the divider:
+  with a centred mullion that's the geometry's best, accepted.
+- Grade: A- (holds; end of reel A- → A on placeholder: no pump, framed proof, continuous time). Still no real
+  footage, still not online.

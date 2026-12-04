@@ -579,6 +579,8 @@ def main():
                     "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", args.out], check=True)
     json.dump({k: {kk: vv for kk, vv in v.items() if kk not in ("activity", "src", "vf_pre", "detail")} for k, v in report.items()},
               open(os.path.splitext(args.out)[0] + ".footage.json", "w"), indent=1)
+    # the template knows its own timeline: the poster frame (half clean, never mid-crossfade) goes next to the reel
+    json.dump({"posterAt": plan["meta"].get("poster")}, open(os.path.splitext(args.out)[0] + ".meta.json", "w"))
     print(f"reel -> {args.out} in {time.time() - t0:.0f}s")
     if not args.keep:
         shutil.rmtree(work, ignore_errors=True)

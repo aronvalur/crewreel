@@ -139,10 +139,15 @@ def render(job):
 
 
 def make_poster(out, template, dest):
-    """Poster for the reels grid, at the moment that sells the job (mid-reveal)."""
+    """Poster for the reels grid, the job page and the Google Business post, at the moment that sells the job
+    (mid-reveal). The template's own META.poster (written next to the reel by render.py) wins: it knows the pane /
+    board count and whether the reveal is a split or a crossfade; POSTER_AT is the fallback for older renders."""
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out],
                                capture_output=True, text=True).stdout or 0)
-    at = min(POSTER_AT.get(template, 1.0), max(0.0, dur - 0.1))
+    at = (read(os.path.splitext(out)[0] + ".meta.json", {}) or {}).get("posterAt")
+    if not isinstance(at, (int, float)):
+        at = POSTER_AT.get(template, 1.0)
+    at = min(max(0.0, at), max(0.0, dur - 0.1))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.2f}", "-i", out, "-frames:v", "1",
                     "-vf", "scale=540:-2", "-q:v", "3", dest])
 

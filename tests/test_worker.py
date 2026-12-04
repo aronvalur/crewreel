@@ -65,3 +65,24 @@ def test_worker_never_double_claims(tmp_path):
     (d / "job.json").write_text(json.dumps(dict(id="20261126-cccc0003", createdAt="x", status="queued", template="driveway")))
     assert worker.claim_next()["id"] == "20261126-cccc0003"
     assert worker.claim_next() is None
+
+
+def test_poster_uses_the_templates_own_moment(tmp_path):
+    """render.py writes the template's META.poster next to the reel; the poster is grabbed there, not at a fixed
+    per-template second (which misses with more panes/boards, or lands mid-crossfade on unaligned footage)."""
+    sys.path.insert(0, os.path.join(ROOT, "worker"))
+    import worker
+    out = tmp_path / "reel.mp4"
+    # luma ramps with time: 0 s black -> 4 s white
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:s=108x192:d=4:r=30",
+                    "-vf", "geq=lum='255*T/4':cb=128:cr=128", "-pix_fmt", "yuv420p", str(out)], check=True)
+    def luma(at):
+        (tmp_path / "reel.meta.json").write_text(json.dumps({"posterAt": at}))
+        worker.make_poster(str(out), "windows", str(tmp_path / "p.jpg"))
+        raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(tmp_path / "p.jpg"), "-f", "rawvideo",
+                              "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+        return sum(raw) / len(raw)
+    assert abs(luma(1.0) - 64) < 20 and abs(luma(3.0) - 191) < 20   # (video range shifts it a little)
+    (tmp_path / "reel.meta.json").unlink()
+    worker.make_poster(str(out), "windows", str(tmp_path / "p.jpg"))      # no sidecar: fixed fallback, clamped
+    assert (tmp_path / "p.jpg").stat().st_size > 100

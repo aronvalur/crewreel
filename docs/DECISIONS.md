@@ -203,3 +203,9 @@ Every run reads this file and follows it. Reverse a decision only with a written
   deck board (cascade + sheen skip it), window pane (the squeegee skips it, no blade, no sound), house/roof lane
   (held under the rinse sheet). Driveway's labelled before|after split stays pure before on its left: it's a
   comparison, not the process.
+- **Proof clip time carries on** from the close-up's last frame (`from.t`, +0.3 s per second); the after clip may
+  need ~5.4 s (roof) — shorter clips get gentle slow motion, which beats a jump back in time at the join.
+- **Poster = `META.poster`** from each template (half clean mid-reveal when aligned; the settled after when not),
+  written by render.py to `<reel>.meta.json`; worker falls back to the fixed `POSTER_AT`.
+- **`scripts/cutaudit.py`** is the join check for every real-footage render (cuts vs moves vs glitches, pumps).
+- Push access worked this run; run 17's patch applied first. No ElevenLabs credits spent.

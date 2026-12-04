@@ -60,6 +60,8 @@ const LANE = Object.assign({}, FRONT, { ragged: { amp: 70, seed: 2 } });
 const CLOSE = !!(P.aligned && (P.focus || []).length);
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2", "action3"],
   cuts: [T.hook, T.a1, T.a2, T.action, T.sweep, T.d1, T.details], impacts: [W1 - .1], vo: P.vo,
+  // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
+  poster: P.aligned ? (W0 + W1) / 2 + .1 : T.sweep - .6,
   sfx: (TEASE !== null ? [{ at: TZ.at - .05, dur: TZ.dur + .25, kind: "rinse" }] : []).concat([{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }]).concat(CLOSE ? [{ at: T.sweep + .2, dur: 1.0, kind: "rinse" }] : []) };
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop

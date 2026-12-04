@@ -361,3 +361,39 @@ def test_deck_reveal_keeps_the_hook_board_clean():
             assert abs(a - .56) > 1e-6                                   # never wiped again
         y56 = (.56 - .5) * fr["layers"][0]["zoom"] + .5
         assert all(abs(e["top"] - y56 * 1920) > 30 for e in fr["edges"])  # and no sheen runs along it
+
+
+def template_meta(tpl, params):
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, params] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, params);
+      await p.goto('file://' + tpl);
+      console.log(JSON.stringify(await p.evaluate(() => {
+        const m = window.META; seek(m.poster); return { meta: m, layers: window.__plan.layers }; })));
+      await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", params])
+    return json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+
+
+def test_poster_is_mid_reveal_and_never_a_crossfade():
+    """The poster (reels grid, job page, Google Business post) is the reveal half done when the footage is
+    aligned, and the settled 'after' when it isn't: a frame from the middle of a crossfade is a double exposure."""
+    grid = {"xs": [0, .5, 1], "ys": [0, .33, .66, 1], "xslope": 0, "yslope": 0}
+    boards = {"slope": 0, "cuts": [0, .14, .28, .42, .56, .7, .84, 1]}
+    for tpl in ("driveway", "house-wash", "roof", "windows", "deck"):
+        r = template_meta(tpl, {"aligned": True, "panes": grid, "boards": boards})
+        m, L = r["meta"], r["layers"]
+        cuts = m["cuts"]
+        start = max(c for c in cuts if c <= m["impacts"][0])
+        end = min(c for c in cuts if c > start)
+        assert start < m["poster"] < end, (tpl, m["poster"], start, end)            # in the reveal shot
+        srcs = [l["src"] for l in L]
+        assert "before" in srcs and "after" in srcs, (tpl, L)                       # half clean: both on screen
+        assert all("alpha" not in l or l["alpha"] in (None, 1) for l in L if l.get("src")), (tpl, L)
+        u = template_meta(tpl, {"aligned": False})
+        assert all(l.get("alpha", 1) >= .999 for l in u["layers"] if l.get("src") == "after"), (tpl, u["layers"])
+        assert u["meta"]["poster"] < min(c for c in u["meta"]["cuts"] if c > u["meta"]["poster"]) - .3
