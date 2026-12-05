@@ -59,3 +59,24 @@ def test_alignment_needs_shared_structure_not_just_a_better_score_than_identity(
     assert not p["ok"] and p["score"] < align.MIN_SCORE
     p = align.plan_alignment(rgb(b), rgb(np.roll(b, 12, 1)))
     assert p["ok"] and p["score"] > align.MIN_SCORE
+
+
+def test_a_viewpoint_change_no_similarity_can_fix_is_not_aligned():
+    """Real pairs shot from another spot (a walkway from its other side) scored .38 overall — the low-pass half of the
+    score matches any similar layout — and got a split that broke the path at the divider. Edges must agree tile by
+    tile (align.tile_agreement)."""
+    import align, cv2
+    rng = np.random.default_rng(11)
+    g = cv2.resize(rng.random((60, 34)).astype(np.float32), (540, 960)) * 120 + 60
+    for _ in range(40):                                                     # objects with edges
+        x, y = rng.integers(0, 500), rng.integers(0, 920)
+        cv2.rectangle(g, (int(x), int(y)), (int(x + rng.integers(20, 90)), int(y + rng.integers(20, 90))),
+                      float(rng.integers(0, 255)), -1)
+    src = np.float32([[0, 0], [540, 0], [540, 960], [0, 960]])
+    dst = np.float32([[-160, 120], [620, -60], [560, 1010], [-40, 880]])       # walked round to the side
+    other = cv2.warpPerspective(g, cv2.getPerspectiveTransform(src, dst), (540, 960), borderMode=cv2.BORDER_REFLECT)
+    rgb = lambda a: np.repeat(np.clip(a, 0, 255).astype(np.uint8)[..., None], 3, 2)
+    I = np.eye(2, 3, dtype=np.float32)
+    assert align.tile_agreement(g, other, I) < align.MIN_TILES < .3 < align.tile_agreement(g, g * .8 + 30, I)
+    assert not align.plan_alignment(rgb(g), rgb(other))["ok"]
+    assert align.plan_alignment(rgb(g), rgb(np.roll(g, 9, 0) * .8 + 30))["ok"]  # same spot, brighter: still fine

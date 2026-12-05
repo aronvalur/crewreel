@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 
 WORK = 540  # working width for estimation
+MIN_TILES = .15  # align.tile_agreement: edges must agree across the frame, not just on average
 LINED_UP = .3    # identity scoring this already shows the same structure in the same place
 MIN_SCORE = .12  # below this the two visits don't show the same structure: no split reveal (zoom-through cut)
 
@@ -63,6 +64,35 @@ def _grid_search(b, a):
                     best, bestM = c, M
     bestM[:, 2] *= q
     return _pyramid_ecc(b, a, bestM, levels=(4, 2, 1))
+
+
+def tile_agreement(gb, ga, M, nx=3, ny=5):
+    """Median over a 3x5 grid of how well edge orientations agree once `ga` is warped by M (WORK-size grey, M in
+    the same coordinates). The global score is half low-pass luminance, which any two shots of 'bushes left, path
+    in the middle, lawn right' share; a viewpoint change that no similarity can fix (real contractor pairs: a
+    walkway from the other side, a deck from three steps back) still scored .38-.56 and got a split that broke the
+    path at the divider. True pairs agree tile by tile (placeholder pairs: median .31-.80; those two: .02-.07)."""
+    def orient(g):
+        g = cv2.GaussianBlur(g.astype(np.float32), (0, 0), 1.5)
+        gx, gy = cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)
+        m, th = np.hypot(gx, gy), np.arctan2(gy, gx)
+        w = np.clip(m / (np.percentile(m, 70) + 1e-6), 0, 1)
+        return np.cos(2 * th) * w, np.sin(2 * th) * w, w
+    h, w = gb.shape
+    aw = cv2.warpAffine(ga, M, (w, h))
+    valid = cv2.warpAffine(np.ones_like(ga), M, (w, h)) > 0
+    B, A = orient(gb), orient(aw)
+    out = []
+    for i in range(ny):
+        for j in range(nx):
+            sl = (slice(i * h // ny, (i + 1) * h // ny), slice(j * w // nx, (j + 1) * w // nx))
+            v = valid[sl]
+            if v.mean() < .6:
+                continue
+            num = ((B[0][sl] * A[0][sl] + B[1][sl] * A[1][sl]) * v).sum()
+            den = np.sqrt(((B[2][sl] * v) ** 2).sum() * ((A[2][sl] * v) ** 2).sum()) + 1e-6
+            out.append(num / den)
+    return float(np.median(out)) if out else 0.0
 
 
 def estimate(before_rgb, after_rgb):
@@ -124,6 +154,8 @@ def estimate(before_rgb, after_rgb):
     # "must beat identity by .03" only guards the low end, where any transform can edge out noise
     lined_up = base >= LINED_UP and score >= MIN_SCORE
     if (score < max(base + 0.03, MIN_SCORE) and not lined_up) or abs(ang) > 8 or abs(sc - 1) > .1 or shift > .12:
+        return None, score
+    if tile_agreement(gb, ga, M) < MIN_TILES:
         return None, score
     Mf = M.copy()
     Mf[:, 2] /= s

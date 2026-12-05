@@ -1,12 +1,13 @@
 # Next (ranked)
 1. Real footage from Aron or a contractor (NEEDS_ARON #1) — now with the guided camera's line-up check on a real
    phone: does "Aim a little right / Step back" settle within ~5 s (a hint shows after it repeats once), battery
-   OK at ~3 checks/s (~25 ms each on the build machine)? Then render all five templates + `scripts/cutaudit.py`; count aligned vs not (bank: 2 of 6).
+   OK at ~3 checks/s (~25 ms each on the build machine)? Then render all five templates + `scripts/cutaudit.py`; count aligned vs not (bank: 0 of 6).
 2. Real-footage bank every run (`python scripts/realbank.py fetch && python scripts/realbank.py render`): look at
    each reel's contact sheet before and after any change to ingest / align / focus / endcard. Add sets when
    Openverse turns up more (windows before/after, a house wash pair, a portrait phone video). Test only, never ads.
-3. Alignment for viewpoint changes: try a homography (RANSAC on ORB + ECC refine, gate on the same score) for pairs
-   like the roof chimney (similarity fails at 6.8° / 27 % shift); only if it lines up on frames, else zoom-through.
+3. Alignment for viewpoint changes: try a homography (RANSAC on ORB + ECC refine, then the same tile gate) for
+   pairs like the roof chimney / walkway; needs warpPerspective through Clip, stabilize.compose, focus.to_render_space
+   and crop_zoom_for. Only ship if the split reads clean at full res on the bank, else zoom-through stays.
 4. Deck seams vs railing balusters: on the Maplewood deck the seam finder took 9 balusters as boards when the crop
    framed the railing (gap/spacing .35 vs .28 on placeholder boards — not separable alone); needs more real decks.
 5. Action crop on real video: still drifts toward a lift's boom root at times; try a "spray" cue (fine, bright,

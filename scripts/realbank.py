@@ -6,7 +6,8 @@ footage_cc/ (gitignored); credits below and in docs/LOG.md. Contractor composite
 usage:
   python scripts/realbank.py fetch            # download + cut into footage_cc/bank/<set>/{before,after,action*}
   python scripts/realbank.py render [set ...] # render each set with its template to footage_cc/out/<set>.mp4
-                                              # and print the pair window / alignment / focus lines
+                                              # (+ <set>.sheet.jpg contact sheet) and print the pair window /
+                                              # alignment / focus lines
 """
 import os, subprocess, sys, time
 import cv2
@@ -104,6 +105,9 @@ def render(names):
         keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
                                                                     "panes", "colour", "close-ups"))]
         print(f"== {name} ({tpl}) rc={r.returncode}", *keep, sep="\n  ")
+        if not r.returncode:   # one contact sheet per reel (1 frame/s, two rows): what to look at first
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(out, name + ".mp4"), "-vf",
+                            "fps=1,scale=216:-1,tile=10x2", "-frames:v", "1", os.path.join(out, name + ".sheet.jpg")])
         if r.returncode:
             print(r.stderr[-800:])
 

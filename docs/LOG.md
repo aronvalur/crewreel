@@ -413,8 +413,8 @@
 - Then found the Openverse API thumbnail proxy works from the build machine (Flickr direct is 429): openly licensed
   (CC BY / BY-SA) contractor before/after composites + action photos. Built `scripts/realbank.py` (fetch + cut +
   render 6 real sets: drive, pool, roof, stucco, deck, highrise; `footage_cc/`, gitignored, test only).
-- **Key finding: 4 of 6 real before/after pairs are not shot from the same spot** (pool, roof chimney, stucco wall,
-  high-rise): they fail the alignment gate. The unaligned path is the main path for real customers.
+- **Key finding: none of the 6 real before/after pairs is shot from the same spot** (pool, roof chimney, stucco wall,
+  high-rise fail the gate outright; walkway and deck passed it falsely until the tile gate below). The unaligned path is the main path for real customers.
 - Shipped:
   - **Landscape before/after share one still window** on the same surface (orientation-agreement offset, avoid what
     moves, not lawn/sky), photos too; per-clip calm window when nothing pairs. Action crop: camera move removed,
@@ -431,6 +431,10 @@
   - Copy: low-res hint no longer says "hold the phone upright" twice.
 - Checked: frames of every real-set reel (contact sheets + full-res joins); cutaudit on the high-rise reel (cuts only
   on template beats); web typecheck + build + 16 web tests; fake-camera screenshots at 390 px.
+- Late: looked at the two real pairs that "aligned" (walkway, deck) at full res — the split broke the path at the
+  divider: a viewpoint change no similarity transform fixes, passed by the global score. Added a tile-by-tile edge
+  agreement gate (true pairs .31–.80, those two .02/.07). Now 0 of 6 real pairs align → all take the zoom-through
+  + side-by-side path, which reads right on every set.
 - Late: line-up hint hysteresis (changes after it repeats; fake camera still reads "Aim a little left" on a left-
   shifted view); held-wide close-ups labelled "The result" / "Finished" instead of "Up close".
 - Tests: 175 → 192 + 16 web = 208, all pass (web built). No ElevenLabs credits. Commons still 429 (one try).

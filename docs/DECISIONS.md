@@ -225,8 +225,8 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Real-footage bank, test only** (`scripts/realbank.py fetch|render` → `footage_cc/`, gitignored): openly licensed
   contractor photos via the Openverse API thumbnail proxy (CC BY / BY-SA, Flickr) + one public-domain-marked
   archive.org high-rise wash clip. Never in customer reels, ads, the landing page or the showcase. Commons still 429.
-- **Finding: most real before/after pairs are NOT shot from the same spot.** Of 6 real pairs, 4 fail the alignment
-  gate (different viewpoint/storey/zoom). The unaligned path (zoom-through cut) is the main path, not a fallback,
+- **Finding: real before/after pairs are NOT shot from the same spot.** Of 6 real pairs, none truly lines up
+  (different viewpoint/storey/zoom; see the tile gate below). The unaligned path (zoom-through cut) is the main path, not a fallback,
   and gets first-class design: side-by-side end card, detail-aware close-ups.
 - **Landscape before/after share one still window** (`ingest.pair_window`): camera offset by orientation agreement on
   a quarter-size grid (saturating edge weights; phase correlation locked onto the lift's boom), window = structure
@@ -239,6 +239,11 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Alignment gate**: absolute floor `MIN_SCORE = .12` (a different-storey pair scored .06 and got a split that sliced
   the boom; placeholder pairs score .20–.75). Identity that already scores ≥ `LINED_UP = .3` counts as aligned
   (a shared window or a tripod; "must beat identity by .03" only guards the low end).
+- **Tile agreement gate** (`align.tile_agreement`, `MIN_TILES = .15`): after the global gates, edge orientations
+  must agree tile by tile (median of a 3x5 grid). The global score is half low-pass luminance and passed two real
+  pairs shot from another spot (walkway .38, deck .56) whose split broke the path at the divider; their tiles agree
+  at .02/.07 vs .31–.80 for true pairs. With it, **0 of 6 real pairs align** — the line-up check in the camera is
+  how aligned reveals will happen.
 - **Scenery** (`ingest.scenery`: green or bright-blue) is never the subject: windows, unaligned close-ups and card
   framing all discount it.
 - **Unaligned close-ups** (`focus.detail_points`): well-exposed detail (local contrast capped at 14: concrete grain
