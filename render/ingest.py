@@ -129,10 +129,20 @@ def saliency_track(frames, crop_w, fps=FPS, smooth_s=1.2, max_speed=.12):
     raw = []
     prev = small[0]
     for g in small:
-        motion = cv2.GaussianBlur(np.abs(g - prev), (0, 0), 3)
+        # take the camera's own move out first: a handheld pan makes every edge "move", and the highest-contrast
+        # thing in frame (a lift's boom, a gutter) then wins over the spray actually doing the work
+        (dx, dy), resp = cv2.phaseCorrelate(prev, g)
+        if resp > .1 and abs(dx) < g.shape[1] * .15 and abs(dy) < g.shape[0] * .15:
+            prev = cv2.warpAffine(prev, np.float32([[1, 0, dx], [0, 1, dy]]), (g.shape[1], g.shape[0]),
+                                  borderMode=cv2.BORDER_REPLICATE)
+        d = np.abs(g - prev)
+        motion = cv2.GaussianBlur(np.clip(d - np.median(d) - 2, 0, None), (0, 0), 3)   # above the noise floor
         edges = cv2.GaussianBlur(np.abs(cv2.Laplacian(g, cv2.CV_32F)), (0, 0), 3)
         prev = g
-        col = motion.sum(0) * 1.0 + edges.sum(0) * .15
+        # normalised per frame so texture only breaks ties: on real footage the raw edge sum was 3-4x the motion
+        # sum and the crop parked on whatever was most detailed (a boom, a logo), not on the work
+        mc, ec = motion.sum(0), edges.sum(0)
+        col = mc / (mc.max() + 1e-6) + .25 * ec / (ec.max() + 1e-6)
         # best window = max of the box-filtered column energy
         k = max(1, int(cw))
         box = np.convolve(col, np.ones(k), "valid")
@@ -198,7 +208,9 @@ def ingest_image(src, out):
     return meta
 
 
-def ingest_video(src, out, max_seconds=None):
+def ingest_video(src, out, max_seconds=None, fixed_x=None):
+    """fixed_x: for a landscape clip, hold the 9:16 window still with its centre at this fraction of the (bar-
+    cropped) width instead of following the action (before/after: see `pair_window`)."""
     info = probe(src)
     vf = input_vf(info)
     # pass 1 (low res): bars + saliency
@@ -232,7 +244,11 @@ def ingest_video(src, out, max_seconds=None):
     # landscape: scale to full height, follow the action horizontally
     sw = int(round(H * aspect / 2)) * 2
     lo_c = [f[by0:by1, bx0:bx1] for f in lo]
-    track_lo = saliency_track(lo_c, W / sw * lo_c[0].shape[1], fps=10)
+    if fixed_x is None:
+        track_lo = saliency_track(lo_c, W / sw * lo_c[0].shape[1], fps=10)
+    else:
+        wl, half = lo_c[0].shape[1], W / sw * lo_c[0].shape[1] / 2
+        track_lo = np.full(len(lo_c), float(np.clip(fixed_x * wl, half, wl - half)))
     t_lo = np.arange(len(track_lo)) / 10
     scale = sw / lo_c[0].shape[1]
 
@@ -279,7 +295,7 @@ def quality_warnings(meta, sample):
     w = []
     if meta.get("src_px") is not None and meta["src_px"] < .55:
         w.append(dict(code="low_res", message="This clip is low resolution and will look soft. "
-                      "Film in 1080p or 4K and hold the phone upright."))
+                      "Film in 1080p or 4K."))
     luma = float(np.mean([cv2.cvtColor(f, cv2.COLOR_RGB2GRAY).mean() for f in sample]))
     if luma < 45:
         w.append(dict(code="too_dark", message="This clip is very dark. Film in daylight or turn on more light."))
@@ -291,12 +307,95 @@ def quality_warnings(meta, sample):
     return w
 
 
-def ingest(src, out, max_seconds=None):
+def _still(src, max_seconds=None, pw=360, n=7):
+    """(gray float32 (h, pw), aspect) of a landscape video's picture, bars cut off: the per-pixel median of n frames
+    spread over the clip, so passing things (spray, a swinging boom, a walking crew member) mostly drop out.
+    None for photos and portrait clips."""
+    if src.lower().endswith(IMAGE_EXT):
+        return None
+    info = probe(src)
+    if not info["width"] or info["width"] / max(1, info["height"]) <= W / H * 1.03:
+        return None
+    ph = max(2, int(round(pw * info["height"] / info["width"] / 2)) * 2)
+    lo = list(decode(src, input_vf(info), pw, ph, fps=4, limit=max_seconds))
+    if not lo:
+        return None
+    x0, y0, x1, y1 = detect_bars(lo[::max(1, len(lo) // 12)])
+    if (x1 - x0) / max(1, y1 - y0) <= W / H * 1.03:
+        return None
+    pick = lo[::max(1, len(lo) // n)][:n]
+    st = np.stack([cv2.cvtColor(f[y0:y1, x0:x1], cv2.COLOR_RGB2GRAY) for f in pick]).astype(np.float32)
+    _still.motion = np.abs(st - np.median(st, 0)).mean(0)     # how much each pixel moves over the clip
+    return np.median(st, 0).astype(np.float32), (x1 - x0) / (y1 - y0)
+
+
+def still_window(src, max_seconds=None):
+    """Window centre (fraction of the width) for a landscape before/after that couldn't be paired: hold still on
+    the surface (texture in the median frame) away from what moves (the machine, the crew), slightly centred.
+    None for photos and portrait clips."""
+    s = _still(src, max_seconds)
+    if s is None:
+        return None
+    g, asp = s
+    h, w = g.shape
+    mot = cv2.GaussianBlur(_still.motion, (0, 0), 3)
+    tex = cv2.GaussianBlur(np.abs(cv2.Laplacian(cv2.GaussianBlur(g, (0, 0), 1), cv2.CV_32F)), (0, 0), 3)
+    k = max(2, int(round(w * (W / H) / asp)))
+    box = lambda v: np.convolve(v.sum(0), np.ones(k), "valid")
+    T, Mo = box(tex), box(mot)
+    xs = (np.arange(len(T)) + k / 2) / w
+    score = (T / (T.max() + 1e-6)) * (1 - Mo / (Mo.max() + 1e-6)) ** 2 * (1 - .3 * np.abs(xs - .5) * 2)
+    return float(xs[int(np.argmax(score))])
+
+
+def pair_window(before_src, after_src, max_seconds=None):
+    """One 9:16 window for a landscape before/after pair: (xb, xa) window centres as fractions of each clip's width,
+    or None (not both landscape video, or nothing lines up).
+
+    Following the action is right for process clips but wrong here: the reveal needs the SAME piece of surface in
+    both, and the biggest mover in a cleaning job is the machine (a lift's boom, a truck, the crew), so two
+    independent action crops framed the boom twice in two places and the split sliced it. The window sits where
+    the two visits show the same structure (gradient directions agree once the camera offset is taken out: a
+    cleaned wall keeps its window lines, a boom that moved doesn't) and, among those, where the clean-up shows."""
+    sb, sa = _still(before_src, max_seconds), _still(after_src, max_seconds)
+    if sb is None or sa is None:
+        return None
+    (gb, ab), (ga, aa) = sb, sa
+    h, w = gb.shape
+    ga = cv2.resize(ga, (w, h), interpolation=cv2.INTER_AREA)
+    blur = lambda g, k: cv2.GaussianBlur(g, (0, 0), k)
+    win = cv2.createHanningWindow((w, h), cv2.CV_32F)
+    (dx, dy), _ = cv2.phaseCorrelate(blur(gb, 3), blur(ga, 3), win)
+    if abs(dx) > .35 * w or abs(dy) > .25 * h:
+        return None
+    M = np.float32([[1, 0, -dx], [0, 1, -dy]])                  # after content -> before coordinates
+    ga_w = cv2.warpAffine(ga, M, (w, h), borderMode=cv2.BORDER_REPLICATE)
+    valid = cv2.warpAffine(np.ones_like(ga), M, (w, h)) > .5
+    b1, a1 = blur(gb, 1.5), blur(ga_w, 1.5)
+    bx, by = cv2.Sobel(b1, cv2.CV_32F, 1, 0), cv2.Sobel(b1, cv2.CV_32F, 0, 1)
+    ax, ay = cv2.Sobel(a1, cv2.CV_32F, 1, 0), cv2.Sobel(a1, cv2.CV_32F, 0, 1)
+    num = (bx * ax + by * ay) * valid
+    den = np.hypot(bx, by) * np.hypot(ax, ay) * valid
+    chg = blur(np.abs(blur(gb, 4) - blur(ga_w, 4)), 2) * valid
+    k = max(2, int(round(w * (W / H) / ab)))                    # window width in these columns
+    box = lambda v: np.convolve(v.sum(0), np.ones(k), "valid")
+    N, D, C = box(num), box(den), box(chg)
+    agree = np.clip(N / (D + 1e-6), 0, 1)
+    xs = (np.arange(len(N)) + k / 2) / w
+    score = agree * (.5 + .5 * C / (C.max() + 1e-6)) * (1 - .3 * np.abs(xs - .5) * 2)
+    i = int(np.argmax(score))
+    if agree[i] < .15:
+        return None
+    xb = float(xs[i])
+    return xb, float(np.clip(xb + dx / w, 0, 1))
+
+
+def ingest(src, out, max_seconds=None, fixed_x=None):
     if src.lower().endswith(IMAGE_EXT):
         meta = ingest_image(src, out)
         sample = [cv2.cvtColor(cv2.imread(out), cv2.COLOR_BGR2RGB)]
     else:
-        meta = ingest_video(src, out, max_seconds)
+        meta = ingest_video(src, out, max_seconds, fixed_x)
         meta["activity"] = activity_profile(out)
         sample = list(decode(out, [], 135, 240, fps=2))[:8]
     meta["warnings"] = quality_warnings(meta, sample)

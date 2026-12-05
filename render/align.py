@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 
 WORK = 540  # working width for estimation
+MIN_SCORE = .12  # below this the two visits don't show the same structure: no split reveal (zoom-through cut)
 
 
 def _edges(img):
@@ -115,7 +116,10 @@ def estimate(before_rgb, after_rgb):
     sc = np.hypot(M[0, 0], M[1, 0])
     ang = np.degrees(np.arctan2(M[1, 0], M[0, 0]))
     shift = np.hypot(M[0, 2], M[1, 2]) / WORK
-    if score < base + 0.03 or abs(ang) > 8 or abs(sc - 1) > .1 or shift > .12:
+    # and an absolute floor: on real footage a pair filmed from a different spot (another storey of the wall, a
+    # boom swung through the frame) still "improved" on identity by a hair (0.06) and got a split reveal that
+    # sliced the machine in two; same-spot placeholder pairs score 0.2 (driveway: grime -> bright concrete) to 0.75
+    if score < max(base + 0.03, MIN_SCORE) or abs(ang) > 8 or abs(sc - 1) > .1 or shift > .12:
         return None, score
     Mf = M.copy()
     Mf[:, 2] /= s

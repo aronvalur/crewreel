@@ -142,3 +142,64 @@ def test_short_clip_plays_slow_instead_of_freezing(tmp_path):
     assert all(b >= a - 1 for a, b in zip(lum, lum[1:]))   # monotonic: plays forward smoothly
     assert lum[45] > lum[30] + 20                           # still moving in the second half
     assert abs(lum[1] - (lum[0] + lum[2]) / 2) < 3          # in-between frame is a blend
+
+
+def write_gray(path, frames, fps=30):
+    h, w = frames[0].shape
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{w}x{h}",
+                          "-r", str(fps), "-i", "-", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(path)],
+                         stdin=subprocess.PIPE)
+    for f in frames:
+        p.stdin.write(np.clip(f, 0, 255).astype(np.uint8).tobytes())
+    p.stdin.close(); p.wait()
+
+
+def wall(w=760, h=360, seed=3):
+    """A facade: window rows + soft texture; wider than the frame so the camera can shift across it."""
+    rng = np.random.default_rng(seed)
+    f = cv2.resize(rng.random((18, 38)).astype(np.float32), (w, h)) * 40 + 150
+    for y in range(30, h - 60, 110):
+        for x in range(20, w - 60, 95):
+            f[y:y + 55, x:x + 55] = 40
+    return f
+
+
+def boom_clip(base, x0, dx, cam, n=45, dirt=None):
+    """640-wide view at camera offset `cam` of `base`, with a bright diagonal boom whose root swings from x0 by dx."""
+    out = []
+    for i in range(n):
+        f = base.copy()
+        if dirt is not None:
+            f = f - dirt
+        x = int(x0 + dx * np.sin(i / n * 2 * np.pi))
+        cv2.line(f, (x, 360), (x + 120, 0), 245, 34)
+        out.append(f[:, cam:cam + 640])
+    return out
+
+
+def test_landscape_pair_shares_one_window_on_the_surface_not_the_machine(tmp_path):
+    """Real footage: the lift's boom is the biggest mover and sits in a different place on each visit; following
+    the action framed the boom twice and the split sliced it. The pair gets one still window on the wall, offset by
+    how far the camera moved between visits."""
+    base = wall()
+    dirt = np.zeros_like(base); dirt[:, 120:420] = 45                       # grime on the left half of the wall
+    write_gray(tmp_path / "before.mp4", boom_clip(base, 470, 40, 40, dirt=dirt))
+    write_gray(tmp_path / "after.mp4", boom_clip(base, 380, 60, 80))         # camera 40 px right, boom moved
+    xb, xa = ingest.pair_window(str(tmp_path / "before.mp4"), str(tmp_path / "after.mp4"))
+    cw = (1080 / 1920) / (640 / 360) / 2                                     # half the window, as a fraction
+    assert xb + cw < 470 / 640 and xb - cw < 300 / 640                      # left of the boom, over the clean-up
+    assert abs((xb - xa) * 640 - 40) < 8                                     # same wall in both: camera offset out
+    out = tmp_path / "b.mp4"
+    meta = ingest.ingest(str(tmp_path / "before.mp4"), str(out), fixed_x=xb)
+    assert len(set(meta["pan"])) == 1                                         # held still, no pan
+
+
+def test_unpairable_landscape_holds_still_away_from_what_moves(tmp_path):
+    base = wall()
+    write_gray(tmp_path / "c.mp4", boom_clip(base, 470, 80, 0))
+    x = ingest.still_window(str(tmp_path / "c.mp4"))
+    cw = (1080 / 1920) / (640 / 360) / 2
+    assert x + cw < 470 / 640
+    assert ingest.pair_window(str(tmp_path / "c.mp4"), str(tmp_path / "c.mp4")) is not None
+    write_gray(tmp_path / "p.mp4", [np.full((640, 360), 120.)] * 10)          # portrait: not this helper's job
+    assert ingest.still_window(str(tmp_path / "p.mp4")) is None

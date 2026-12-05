@@ -489,12 +489,27 @@ def main():
     mezz = os.path.join(work, "mezz")
     os.makedirs(mezz, exist_ok=True)
     report = {}
+    srcs = {os.path.splitext(f)[0]: os.path.join(args.footage, f) for f in sorted(os.listdir(args.footage))}
+    # landscape before + after: one still window on the same piece of surface in both (not two action crops)
+    fixed = {}
+    if "before" in srcs and "after" in srcs:
+        try:
+            pw = ingest.pair_window(srcs["before"], srcs["after"], max_seconds=30)
+            if pw is None:                            # can't be paired: hold each still, off whatever moves
+                pw = (ingest.still_window(srcs["before"], 30), ingest.still_window(srcs["after"], 30))
+                pw = pw if None not in pw else None
+        except Exception as e:                        # never let the framing helper sink a render
+            pw = None
+            print("pair window: skipped,", e)
+        if pw:
+            fixed = {"before": pw[0], "after": pw[1]}
+            print(f"pair window: before x={pw[0]:.2f} after x={pw[1]:.2f}")
     for f in sorted(os.listdir(args.footage)):
         name, ext = os.path.splitext(f)
         if ext.lower() not in (".mp4", ".mov", ".m4v", ".webm", ".mkv") + ingest.IMAGE_EXT or name in report:
             continue
         out = os.path.join(mezz, name + (".png" if ext.lower() in ingest.IMAGE_EXT else ".mp4"))
-        report[name] = ingest.ingest(os.path.join(args.footage, f), out, max_seconds=30)
+        report[name] = ingest.ingest(os.path.join(args.footage, f), out, max_seconds=30, fixed_x=fixed.get(name))
         report[name]["src"] = os.path.abspath(os.path.join(args.footage, f))
         r = report[name]
         print(f"ingest {f}: {r['kind']} hdr={r.get('hdr', False)} crop={r['crop']} pan={'yes' if r.get('pan') else 'no'}")

@@ -45,3 +45,17 @@ def test_compose_order():
     B = np.float32([[0, -1, 0], [1, 0, 0]])        # 90 deg
     p = np.array([1, 0, 1], np.float32)
     np.testing.assert_allclose(stabilize.compose(A, B) @ p, A @ np.r_[B @ p, 1])
+
+
+def test_alignment_needs_shared_structure_not_just_a_better_score_than_identity():
+    """Two visits that don't show the same structure (another storey of the wall, a boom swung through) must not
+    get a split reveal even if some transform beats identity by a hair: absolute floor align.MIN_SCORE."""
+    import align, cv2
+    rng = np.random.default_rng(5)
+    b = cv2.resize(rng.random((24, 14)).astype(np.float32), (540, 960)) * 200
+    a = cv2.resize(rng.random((24, 14)).astype(np.float32), (540, 960)) * 200
+    rgb = lambda g: np.repeat(g.astype(np.uint8)[..., None], 3, 2)
+    p = align.plan_alignment(rgb(b), rgb(a))
+    assert not p["ok"] and p["score"] < align.MIN_SCORE
+    p = align.plan_alignment(rgb(b), rgb(np.roll(b, 12, 1)))
+    assert p["ok"] and p["score"] > align.MIN_SCORE
