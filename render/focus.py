@@ -11,6 +11,7 @@ busy_profile(img)             -> how much visual detail (edges, texture contrast
                                  siding), not over windows, doors and rooflines.
 """
 import cv2
+import ingest
 import numpy as np
 
 SW, SH = 270, 480          # analysis size (1080x1920 / 4)
@@ -116,11 +117,15 @@ def detail_points(after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
     so the views with the most visible surface detail that is properly exposed (real phone footage of a white wall
     in sun clips to flat white; a push-in there is a blank frame), nothing sliced by the crop, toward the middle.
     The fixed fallback coordinates landed on exactly such a blown-out patch on real footage."""
-    g = cv2.cvtColor(_small(after), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    sm = _small(after)
+    g = cv2.cvtColor(sm, cv2.COLOR_RGB2GRAY).astype(np.float32)
     mu = cv2.GaussianBlur(g, (0, 0), 3)
     tex = np.sqrt(np.maximum(cv2.GaussianBlur(g * g, (0, 0), 3) - mu * mu, 0))     # local contrast
     expo = np.clip((246 - mu) / 20, 0, 1) * np.clip((mu - 12) / 20, 0, 1)        # 0 where clipped or crushed
-    d = np.minimum(tex, 40) * expo
+    # plants and sky are never what was cleaned, yet they are the most detailed things in most exterior shots
+    # (real driveway photos: both close-ups landed on the shrubs). Detail saturates early: concrete grain or a
+    # siding edge is enough, a hedge isn't worth more.
+    d = np.minimum(tex, 14) * expo * (1 - ingest.scenery(sm))
     vw, vh = int(SW / zoom), int(SH / zoom)
     win = cv2.boxFilter(d, -1, (vw, vh), normalize=True, borderType=cv2.BORDER_CONSTANT)
     ys, xs = np.mgrid[0:SH, 0:SW]
@@ -129,13 +134,13 @@ def detail_points(after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
     valid = (xs >= vw / 2) & (xs <= SW - vw / 2) & (ys >= min(lo_y, SH / 2)) & (ys <= max(hi_y, SH / 2))
     cut = edge_cut(objectness(after), int(SW / end_zoom), int(SH / end_zoom))
     frame = 1 - .7 * np.clip(cut / .35, 0, 1)
-    centre = 1 - .3 * np.hypot(xs / SW - .5, ys / SH - .5)
+    centre = 1 - .6 * np.hypot(xs / SW - .5, ys / SH - .55)     # the crew framed the job in the middle
     score = np.where(valid, win * frame * centre, -1)
     pts = []
     for _ in range(n):
         y, x = np.unravel_index(int(np.argmax(score)), score.shape)
         sc = float(score[y, x])
-        if sc <= .5 or (pts and sc < .35 * pts[0]["score"]):
+        if sc <= .3 or (pts and sc < .35 * pts[0]["score"]):
             break
         pts.append(dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(sc, 2)))
         score = np.where(np.hypot((xs - x) / SW, (ys - y) / SW) < min_dist, -1, score)
@@ -183,18 +188,21 @@ def proof_point(before, after, zoom=PROOF_ZOOM):
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(s, 2))
 
 
-def card_framing(img, zoom=PROOF_ZOOM):
-    """Framing (fx, fy, score) for an end card that shows only the after (footage that couldn't be aligned):
-    no clean-up to aim at, so the cleanest wide view — no window/door/roofline sliced by its edges, near the middle."""
+def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H):
+    """Framing (fx, fy, score) for an end card of footage that couldn't be aligned: no clean-up to aim at, so the
+    cleanest wide view — no window/door/roofline sliced by its edges, not lawn or sky, near the middle. The view
+    is view_w x view_h of the frame (fractions) at `zoom`: the whole card by default, or one tile of the
+    side-by-side card (endcard.js: before in the left tile, after's right half)."""
     obj = objectness(img)
-    vw, vh = int(SW / zoom), int(SH * PROOF_H / zoom)
+    vw, vh = max(2, int(SW * view_w / zoom)), max(2, int(SH * view_h / zoom))
     ys, xs = np.mgrid[0:SH, 0:SW]
     valid = (xs >= vw / 2) & (xs <= SW - vw / 2) & (ys >= vh / 2) & (ys <= SH - vh / 2)
     frame = 1 - .85 * np.clip(edge_cut(obj, vw, vh) / .35, 0, 1)
     centre = 1 - .3 * np.hypot(xs / SW - .5, ys / SH - .55)
     # a whole window or door inside the card says 'a house' better than plain siding: mild reward for content
     inner = cv2.boxFilter(obj, -1, (vw, vh), normalize=True, borderType=cv2.BORDER_CONSTANT)
-    score = np.where(valid, frame * centre * (.8 + .2 * np.clip(inner / .15, 0, 1)), -1)
+    scen = cv2.boxFilter(ingest.scenery(_small(img)), -1, (vw, vh), normalize=True, borderType=cv2.BORDER_REPLICATE)
+    score = np.where(valid, frame * centre * (.8 + .2 * np.clip(inner / .15, 0, 1)) * (1 - .7 * scen), -1)
     y, x = np.unravel_index(int(np.argmax(score)), score.shape)
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(float(score[y, x]), 2))
 

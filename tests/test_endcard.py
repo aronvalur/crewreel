@@ -223,3 +223,48 @@ def test_scrim_stays_on_across_the_end_card_join():
                                       text=True, check=True, cwd=ROOT).stdout)
         assert o[0] == o[1] == o[2] == 1, (tpl, o)
         assert 0 < o[3] < 1 and o[4] == 0, (tpl, o)
+
+
+def test_unaligned_end_card_is_side_by_side():
+    """Real before/after pairs are rarely shot from the same spot (4 of 4 openly licensed contractor pairs failed
+    the alignment gate). The end card still compares: the after fills the card, then the before wipes in on the
+    left in its own tile and framing, behind the same divider; chips for both."""
+    import focus
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(() => { window.PARAMS = { aligned: false, proof: { fx: .4, fy: .5 },
+                                                      proofBefore: { fx: .6, fy: .45 } }; });
+      await p.goto('file://' + process.argv.at(-1));
+      console.log(JSON.stringify(await p.evaluate(() => {
+        EndCard.seek(13.4 + 2.5, 13.4);
+        return { L: [.3, 2.5].map(e => EndCard.layers(13.4 + e, 13.4)),
+                 chips: [...document.querySelectorAll('#end .ec-chip')].map(c => [c.textContent, +c.style.opacity]),
+                 div: !!document.querySelector('#end .pdiv') };
+      })));
+      await b.close();
+    })();"""
+    out = json.loads(subprocess.run(["node", "-e", js, f"{ROOT}/templates/driveway/index.html"], capture_output=True,
+                                    text=True, check=True, cwd=ROOT).stdout)
+    early, late = out["L"]
+    assert not [l for l in early if l.get("src") == "before"]                 # card lands on the after first
+    bef = [l for l in late if l.get("src") == "before"]
+    aft = [l for l in late if l.get("src") == "after" and "box" in l]
+    assert len(bef) == 1 and len(aft) == 1
+    bx, by, bw, bh = bef[0]["box"]
+    ax, ay, aw, ah = aft[0]["box"]
+    assert abs(bx - ax) < 1 and bw < .6 * aw and abs(bh - ah) < 1           # its own tile on the left
+    assert abs(bef[0]["mask"][1] - (ax + .5 * aw) / 1080) < .01              # up to the divider in the middle
+    assert (bef[0]["fx"], bef[0]["fy"]) == (.6, .45)                          # framed on its own subject
+    assert out["div"] and all(o > .9 for _, o in out["chips"])
+
+
+def test_unaligned_card_framing_avoids_lawn():
+    import focus, cv2
+    rng = np.random.default_rng(8)
+    img = np.repeat((cv2.resize(rng.random((40, 24)).astype(np.float32), (1080, 1920)) * 40 + 140)
+                    .astype(np.uint8)[..., None], 3, 2)
+    img[:, :540] = (60, 150, 50)                                              # lawn on the left half
+    f = focus.card_framing(img, focus.PROOF_ZOOM, view_w=.5)
+    assert f["fx"] > .5

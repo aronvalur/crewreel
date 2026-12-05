@@ -495,16 +495,17 @@ def main():
     if "before" in srcs and "after" in srcs:
         try:
             pw = ingest.pair_window(srcs["before"], srcs["after"], max_seconds=30)
-            paired = pw is not None
             if pw is None:                            # can't be paired: hold each still, off whatever moves
                 pw = (ingest.still_window(srcs["before"], 30), ingest.still_window(srcs["after"], 30))
-                pw = pw if None not in pw else None
         except Exception as e:                        # never let the framing helper sink a render
             pw = None
             print("pair window: skipped,", e)
         if pw:
-            fixed = {"before": pw[0], "after": pw[1], "paired": paired}
-            print(f"pair window: before x={pw[0]:.2f} after x={pw[1]:.2f}")
+            # kept even when the pair then won't align: the zoom-through cut still compares the same subject.
+            # None = that clip is portrait (or a photo that fits): nothing to choose
+            fixed = {k: x for k, x in zip(("before", "after"), pw) if x is not None}
+            if fixed:
+                print("pair window:", " ".join(f"{k} x={x:.2f}" for k, x in fixed.items()))
     for f in sorted(os.listdir(args.footage)):
         name, ext = os.path.splitext(f)
         if ext.lower() not in (".mp4", ".mov", ".m4v", ".webm", ".mkv") + ingest.IMAGE_EXT or name in report:
@@ -521,17 +522,6 @@ def main():
     # 2. alignment first: the template needs to know whether a split reveal is possible
     b, a = find_clip(footage, "before"), find_clip(footage, "after")
     al = align.plan_alignment(first_frame(b), first_frame(a)) if b and a else dict(ok=False, zoom=1, score=0)
-    if not al["ok"] and fixed.get("paired"):
-        # the shared window is only worth it when the pair lines up; otherwise frame each visit on its own calm
-        # surface (re-ingest the two clips, a few seconds)
-        for name in ("before", "after"):
-            x = ingest.still_window(srcs[name], 30)
-            if x is not None:
-                src = report[name]["src"]
-                report[name] = ingest.ingest(src, find_clip(mezz, name), max_seconds=30, fixed_x=x)
-                report[name]["src"] = src
-                print(f"pair window: not aligned, {name} re-framed at x={x:.2f}")
-        b, a = find_clip(footage, "before"), find_clip(footage, "after")
     params["aligned"] = bool(al["ok"])
     # where the clean-up shows most (detail push-ins) and which bands are calm enough for text
     params["busy"] = {}
@@ -566,7 +556,13 @@ def main():
         pp = params["proof"]
         print("proof:", f"({pp['fx']:.2f},{pp['fy']:.2f}) {pp['score']:.0f}" if pp else "none (close-up point)")
     if not al["ok"] and a:
-        params["proof"] = focus.card_framing(fr)       # after-only end card: frame it without slicing a window
+        # side-by-side end card (two framings can't share a divider): the after's subject sits in the card's
+        # right half, the before gets its own tile on the left (endcard.js)
+        z = focus.PROOF_ZOOM
+        half = focus.card_framing(fr, z, view_w=.5)
+        params["proof"] = dict(half, fx=round(max(.5 / z, half["fx"] - .25 / z), 3))
+        if b:
+            params["proofBefore"] = focus.card_framing(fb, 1.12, view_w=1, view_h=.6455)
         params["focus"] = focus.detail_points(fr)       # close-ups on real detail, not a fixed (maybe blown-out) spot
         print("focus (after only):", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
     params["activity"] = {k: v.get("activity") for k, v in report.items() if v.get("activity")}

@@ -1,0 +1,112 @@
+"""Real-footage test bank: openly licensed photos/clips of real exterior-cleaning jobs, for tuning the pipeline only.
+
+NEVER in customer reels, ads, the landing page or the showcase (docs/DECISIONS.md, run 20). Downloaded into
+footage_cc/ (gitignored); credits below and in docs/LOG.md. Contractor composites have BEFORE/AFTER burned in.
+
+usage:
+  python scripts/realbank.py fetch            # download + cut into footage_cc/bank/<set>/{before,after,action*}
+  python scripts/realbank.py render [set ...] # render each set with its template to footage_cc/out/<set>.mp4
+                                              # and print the pair window / alignment / focus lines
+"""
+import os, subprocess, sys, time
+import cv2
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CC = os.path.join(ROOT, "footage_cc")
+OV = "https://api.openverse.org/v1/images/{}/thumb/?full_size=true&compressed=false"
+
+# id -> (credit, licence)
+SRC = {
+    "3a3f2ce1-5d6a-499b-b900-43d53a7161f7": ("Decorative Concrete Kingdom, Flickr", "CC BY 2.0"),
+    "6d9ba356-c932-4a06-a3fd-0982baf8a8b4": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
+    "6f6af1e2-5e36-404f-8f1b-004016e20665": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
+    "acc0b991-6109-41af-bd03-8902a00f84f4": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
+    "6f91d54c-ecb1-4e1c-b576-80d57ff19a17": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
+    "0eb192c3-5048-4262-8d8a-be5aef22d12e": ("Decorative Concrete Kingdom, Flickr", "CC BY 2.0"),
+    "e7d028de-5b43-407f-9020-6c7f1a34a340": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
+    "023d9070-04bc-4494-83d4-710f7a3ff39e": ("Maplewood NJ deck series, Flickr", "CC BY-SA 2.0"),
+    "f7676316-4208-4afd-b90b-1998816ef175": ("Maplewood NJ deck series, Flickr", "CC BY-SA 2.0"),
+    "324be9bb-1d57-40e8-9cf4-39558318b4af": ("Maplewood NJ deck series, Flickr", "CC BY-SA 2.0"),
+}
+HOUSTON = ("https://archive.org/download/CommercialPressureWashingInHoustonTX/"
+           "Commercial%20Pressure%20Washing%20in%20Houston%2C%20TX.mp4")   # Pressure Washing America LLC, PD mark
+
+# set -> (template, {slot: (source id | "houston@<start s>", split)}); split: None | "top" | "bottom" | "left" | "right"
+SETS = {
+    "drive": ("driveway", {"before": ("3a3f2ce1-5d6a-499b-b900-43d53a7161f7", "left"),
+                           "after": ("3a3f2ce1-5d6a-499b-b900-43d53a7161f7", "right"),
+                           "action1": ("0eb192c3-5048-4262-8d8a-be5aef22d12e", None)}),
+    "pool": ("driveway", {"before": ("acc0b991-6109-41af-bd03-8902a00f84f4", "left"),
+                          "after": ("acc0b991-6109-41af-bd03-8902a00f84f4", "right"),
+                          "action1": ("0eb192c3-5048-4262-8d8a-be5aef22d12e", None)}),
+    "roof": ("roof", {"before": ("6d9ba356-c932-4a06-a3fd-0982baf8a8b4", "top"),
+                      "after": ("6d9ba356-c932-4a06-a3fd-0982baf8a8b4", "bottom"),
+                      "action1": ("e7d028de-5b43-407f-9020-6c7f1a34a340", None),
+                      "action2": ("0eb192c3-5048-4262-8d8a-be5aef22d12e", None)}),
+    "stucco": ("house-wash", {"before": ("6f6af1e2-5e36-404f-8f1b-004016e20665", "top"),
+                              "after": ("6f6af1e2-5e36-404f-8f1b-004016e20665", "bottom"),
+                              "action1": ("e7d028de-5b43-407f-9020-6c7f1a34a340", None),
+                              "action2": ("6f91d54c-ecb1-4e1c-b576-80d57ff19a17", "bottom"),
+                              "action3": ("0eb192c3-5048-4262-8d8a-be5aef22d12e", None)}),
+    "deck": ("deck", {"before": ("023d9070-04bc-4494-83d4-710f7a3ff39e", None),
+                      "after": ("f7676316-4208-4afd-b90b-1998816ef175", None),
+                      "action1": ("324be9bb-1d57-40e8-9cf4-39558318b4af", None),
+                      "action2": ("324be9bb-1d57-40e8-9cf4-39558318b4af", None)}),
+    "highrise": ("house-wash", {"before": ("houston@21", None), "action1": ("houston@30", None),
+                                "action2": ("houston@44", None), "action3": ("houston@58", None),
+                                "after": ("houston@74.5", None)}),
+}
+
+
+def get(url, path):
+    # curl, not urllib: Openverse refuses urllib's default client (403)
+    subprocess.run(["curl", "-sfL", "-m", "120", "-o", path, url], check=True)
+
+
+def fetch():
+    raw = os.path.join(CC, "raw")
+    os.makedirs(raw, exist_ok=True)
+    for i in SRC:
+        p = os.path.join(raw, i + ".jpg")
+        if not os.path.exists(p):
+            get(OV.format(i), p)
+            time.sleep(1)
+    hp = os.path.join(raw, "houston.mp4")
+    if not os.path.exists(hp):
+        get(HOUSTON, hp)
+    for name, (_, slots) in SETS.items():
+        d = os.path.join(CC, "bank", name)
+        os.makedirs(d, exist_ok=True)
+        for slot, (src, split) in slots.items():
+            if src.startswith("houston@"):
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", src.split("@")[1], "-t", "6", "-i", hp,
+                                "-an", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+                                os.path.join(d, slot + ".mp4")], check=True)
+                continue
+            im = cv2.imread(os.path.join(raw, src + ".jpg"))
+            h, w = im.shape[:2]
+            m = 6                                            # skip the composite's divider line
+            im = {"top": im[:h // 2 - m], "bottom": im[h // 2 + m:], "left": im[:, :w // 2 - m],
+                  "right": im[:, w // 2 + m:], None: im}[split]
+            cv2.imwrite(os.path.join(d, slot + ".jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    print("bank ->", os.path.join(CC, "bank"))
+
+
+def render(names):
+    out = os.path.join(CC, "out")
+    os.makedirs(out, exist_ok=True)
+    for name in names or SETS:
+        tpl = SETS[name][0]
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "render", "render.py"), os.path.join(ROOT, "templates", tpl),
+                            os.path.join(CC, "bank", name), os.path.join(out, name + ".mp4"),
+                            "--vo-take", os.path.join(ROOT, "assets", "vo", tpl + "_blain.mp3")],
+                           capture_output=True, text=True)
+        keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
+                                                                    "panes", "colour"))]
+        print(f"== {name} ({tpl}) rc={r.returncode}", *keep, sep="\n  ")
+        if r.returncode:
+            print(r.stderr[-800:])
+
+
+if __name__ == "__main__":
+    {"fetch": lambda: fetch(), "render": lambda: render(sys.argv[2:])}[sys.argv[1]]()

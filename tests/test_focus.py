@@ -242,3 +242,15 @@ def test_unaligned_close_ups_avoid_blown_out_and_blank_areas():
     pts = focus.detail_points(img)
     assert pts and all(p["fx"] > .55 for p in pts)
     assert focus.detail_points(np.full((1920, 1080, 3), 255, np.uint8)) == []   # nothing worth a close-up
+
+
+def test_unaligned_close_ups_skip_plants():
+    """Real driveway photos: the shrubs are the most detailed thing in frame; the close-up belongs on the concrete."""
+    import cv2
+    rng = np.random.default_rng(6)
+    img = (cv2.resize(rng.random((96, 54)).astype(np.float32), (1080, 1920)) * 30 + 150).astype(np.uint8)
+    img = np.repeat(img[..., None], 3, 2)                                  # grey concrete with some grain
+    leaves = (rng.random((1920, 540)) * 140).astype(np.uint8)
+    img[:, :540] = np.stack([leaves // 3, 60 + leaves, leaves // 4], -1)     # busy green hedge on the left
+    pts = focus.detail_points(img)
+    assert pts and all(p["fx"] > .5 for p in pts)

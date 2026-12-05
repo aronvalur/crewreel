@@ -264,6 +264,7 @@ def ingest_video(src, out, max_seconds=None, fixed_x=None):
             yield f[:, x:x + W]
 
     meta["pan"] = [round(float(x * scale), 1) for x in track_lo[::5]]
+    meta["held"] = fixed_x is not None
     meta["frames"] = encode(gen(), out)
     return meta
 
@@ -307,9 +308,20 @@ def quality_warnings(meta, sample):
     elif luma > 225:
         w.append(dict(code="overexposed", message="This clip is washed out. Tap the surface on screen to set exposure."))
     if meta.get("pan") is not None:
-        w.append(dict(code="landscape", message="Filmed sideways: we cropped it to vertical and followed the action. "
+        how = "framed it on the surface" if meta.get("held") else "followed the action"
+        w.append(dict(code="landscape", message=f"Filmed sideways: we cropped it to vertical and {how}. "
                       "Hold the phone upright next time to keep the whole shot."))
     return w
+
+
+def scenery(rgb):
+    """0..1 per pixel: plants (green) or open sky (bright blue) — never what was cleaned, yet usually the most
+    detailed or brightest thing in an exterior shot (real photos: windows and close-ups landed on lawn and
+    shrubs). rgb uint8 (h, w, 3)."""
+    lab = cv2.GaussianBlur(cv2.cvtColor(np.ascontiguousarray(rgb), cv2.COLOR_RGB2LAB).astype(np.float32), (0, 0), 2)
+    veg = np.clip((128 - lab[..., 1] - 6) / 10, 0, 1)
+    sky = np.clip((128 - lab[..., 2] - 8) / 12, 0, 1) * np.clip((lab[..., 0] - 150) / 40, 0, 1)
+    return np.maximum(veg, sky)
 
 
 def _still(src, max_seconds=None, pw=360, n=7):
@@ -323,9 +335,10 @@ def _still(src, max_seconds=None, pw=360, n=7):
         a = a[y0:y1, x0:x1]
         if a.shape[1] / max(1, a.shape[0]) <= W / H * 1.03:
             return None
-        g = cv2.cvtColor(cv2.resize(a, (pw, max(2, round(pw * a.shape[0] / a.shape[1]))),
-                                    interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY).astype(np.float32)
+        sm = cv2.resize(a, (pw, max(2, round(pw * a.shape[0] / a.shape[1]))), interpolation=cv2.INTER_AREA)
+        g = cv2.cvtColor(sm, cv2.COLOR_RGB2GRAY).astype(np.float32)
         _still.motion = np.zeros_like(g)
+        _still.scenery = scenery(sm)
         return g, a.shape[1] / a.shape[0]
     info = probe(src)
     if not info["width"] or info["width"] / max(1, info["height"]) <= W / H * 1.03:
@@ -340,6 +353,7 @@ def _still(src, max_seconds=None, pw=360, n=7):
     pick = lo[::max(1, len(lo) // n)][:n]
     st = np.stack([cv2.cvtColor(f[y0:y1, x0:x1], cv2.COLOR_RGB2GRAY) for f in pick]).astype(np.float32)
     _still.motion = np.abs(st - np.median(st, 0)).mean(0)     # how much each pixel moves over the clip
+    _still.scenery = scenery(np.median(np.stack([f[y0:y1, x0:x1] for f in pick]), 0).astype(np.uint8))
     return np.median(st, 0).astype(np.float32), (x1 - x0) / (y1 - y0)
 
 
@@ -353,10 +367,11 @@ def still_window(src, max_seconds=None):
     g, asp = s
     h, w = g.shape
     mot = cv2.GaussianBlur(_still.motion, (0, 0), 3)
+    scen = _still.scenery
     tex = cv2.GaussianBlur(np.abs(cv2.Laplacian(cv2.GaussianBlur(g, (0, 0), 1), cv2.CV_32F)), (0, 0), 3)
     k = max(2, int(round(w * (W / H) / asp)))
     box = lambda v: np.convolve(v.sum(0), np.ones(k), "valid")
-    T, Mo = box(tex), box(mot)
+    T, Mo = box(tex * (1 - scen)), box(mot)
     xs = (np.arange(len(T)) + k / 2) / w
     score = (T / (T.max() + 1e-6)) * (1 - Mo / (Mo.max() + 1e-6)) ** 2 * (1 - .3 * np.abs(xs - .5) * 2)
     return float(xs[int(np.argmax(score))])
@@ -415,7 +430,7 @@ def pair_window(before_src, after_src, max_seconds=None):
     the two visits show the same structure (gradient directions agree once the camera offset is taken out: a
     cleaned wall keeps its window lines, a boom that moved doesn't) and, among those, where the clean-up shows."""
     sb = _still(before_src, max_seconds)
-    mb = _still.motion if sb is not None else None
+    mb, scb = (_still.motion, _still.scenery) if sb is not None else (None, None)
     sa = _still(after_src, max_seconds)
     if sb is None or sa is None:
         return None
@@ -445,7 +460,9 @@ def pair_window(before_src, after_src, max_seconds=None):
     ma = cv2.warpAffine(cv2.resize(_still.motion, (w, h)), M, (w, h))
     Mo = box(cv2.GaussianBlur(mb + ma, (0, 0), 3))
     calm = (1 - Mo / (Mo.max() + 1e-6)) ** 2 if Mo.max() > 1e-3 * h * k else 1
-    score = agree * (.5 + .5 * C / (C.max() + 1e-6)) * calm * (1 - .3 * np.abs(xs - .5) * 2)
+    # lawn and sky agree perfectly between visits and change a little with the light: not the job
+    S = box(cv2.resize(scb, (w, h))) / (h * k)
+    score = agree * (.5 + .5 * C / (C.max() + 1e-6)) * calm * (1 - .8 * S) * (1 - .3 * np.abs(xs - .5) * 2)
     i = int(np.argmax(score))
     if agree[i] < .15:
         return None

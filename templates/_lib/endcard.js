@@ -11,7 +11,9 @@ window.EndCard = (() => {
     const d = document.createElement('div');
     d.className = 'layer end'; d.id = 'end';
     const logo = P.logoUrl ? `<img src="${M.esc(P.logoUrl)}">` : M.esc(P.initials || (P.business || '?')[0]);
-    const split = P.aligned !== false;
+    // aligned: one shot split by a divider; unaligned: side by side, each visit in its own framing (the format
+    // contractors post themselves) — the after-only card dropped the comparison right where viewers decide
+    const split = P.aligned !== false || !!P.proofBefore;
     d.innerHTML = `
       <div class="proof" style="left:${BOX[0]}px;top:${BOX[1]}px;width:${BOX[2]}px;height:${BOX[3]}px;border-radius:${R}px">
         ${split ? `<div class="pdiv"></div><div class="ec-chip b">Before</div>` : ''}<div class="ec-chip a">After</div>
@@ -116,7 +118,17 @@ window.EndCard = (() => {
     if (P.aligned !== false) {
       L.push({ src: 'before', ...inCard });
       L.push({ src: 'after', ...inCard, mask: [x > 0 ? (box[0] + x * box[2]) / 1080 : -1, 2] });
-    } else L.push({ src: 'after', ...inCard });
+    } else {
+      L.push({ src: 'after', ...inCard });
+      if (P.proofBefore && x > 0) {
+        // the before's own tile: left half of the card (+ the corner radius, hidden past the divider), framed on
+        // its own subject, revealed by the same divider wipe; a slow push of its own
+        const pb = P.proofBefore, bw = box[2] * .5 + g.r;
+        L.push({ src: 'before', t: at, box: [box[0], box[1], bw, box[3]], radius: g.r, feather: 1.5,
+                 zoom: 1.12 + .05 * M.inOutSine(M.prog(e, 1.2, 3.2)), fx: pb.fx, fy: pb.fy,
+                 mask: [-1, (box[0] + x * box[2]) / 1080] });
+      }
+    }
     return L;
   };
   // how far the card has landed (0 before the end card, 1 once it sits on BOX). Templates fade their text scrim
