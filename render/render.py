@@ -298,17 +298,39 @@ def render_layer(L, clips):
         rag = L.get("ragged")          # water front: the bottom edge runs ahead in uneven fingers
         if s or rag:
             ys = YS[:, None] - s * (XS[None, :] - W / 2)
-            y1 = y1 + (water_front(int(rag.get("seed", 0)))[None, :] * float(rag.get("amp", 0)) if rag else 0)
-            a = a * (np.clip((ys - y0) / g0 + .5, 0, 1) * np.clip((y1 - ys) / g1 + .5, 0, 1))[..., None]
-            if L.get("wet"):           # just-rinsed surface catches the light right behind the front
-                d = np.clip(y1 - ys, 0, None)
-                w = (np.exp(-d / float(L["wet"])) * np.clip(d / 12, 0, 1))[..., None].astype(np.float32)
-                img = img + (255 - img) * (.16 * w)
+            seed, amp = (int(rag.get("seed", 0)), float(rag.get("amp", 0))) if rag else (0, 0.)
+            sheet = y1 + (water_sheet(seed)[None, :] * amp if rag else 0)
+            y1 = y1 + (water_front(seed)[None, :] * amp if rag else 0)
+            top = np.clip((ys - y0) / g0 + .5, 0, 1)
+            if rag:   # water cleans where the sheet has passed; a run ahead of it only wets the dirt (darker streak)
+                on = np.clip((sheet - ys) / g1 + .5, 0, 1)
+                soft = np.clip((y1 - sheet) / 24, 0, 1)    # a streak's sides fade (thin water at its edges)
+                run = np.clip(np.clip((y1 - ys) / g1 + .5, 0, 1) - on, 0, 1) * soft * RUN_WET
+                cover = on + (1 - on) * run
+                img = img * (on / np.maximum(cover, 1e-6))[..., None]
+                a = a * (top * cover)[..., None]
+            else:
+                a = a * (top * np.clip((y1 - ys) / g1 + .5, 0, 1))[..., None]
+            if L.get("wet"):           # just-rinsed surface: a wet film trailing the sheet (not the runs)
+                img = wet_film(img, ys, sheet, float(L["wet"]))
         else:
             a = a * (np.clip((YS - y0) / g0 + .5, 0, 1) * np.clip((y1 - YS) / g1 + .5, 0, 1))[:, None, None]
     if "passes" in L:  # surface-cleaner swaths: union of capsules (a disc of radius r dragged along each stroke)
         a = a * passes_alpha(L["passes"])
     return img, a
+
+
+def wet_film(img, ys, edge, scale):
+    """A just-rinsed surface behind a water front: wet reads darker and a touch richer (water fills the texture),
+    fading over `scale` px back from the sheet's edge, with a hairline of light on the edge itself (the water's
+    lip). Measured from the sheet, not the runs: thin runs whitened end to end read as icicles, and on glass a
+    brightened run is a white spike. ys: (H, W) row coordinate along the slope; edge: (1, W) sheet line."""
+    d = np.clip(edge - ys, 0, None)
+    w = (np.exp(-d / scale) * np.clip(d / 6, 0, 1))[..., None].astype(np.float32)
+    lip = (np.exp(-d / 3.0) * np.clip(d / 1.5, 0, 1) * (ys <= edge))[..., None].astype(np.float32)
+    m = img.mean(axis=2, keepdims=True)
+    img = (m + (img - m) * (1 + .18 * w)) * (1 - .10 * w)
+    return np.clip(img + (255 - img) * (.07 * lip), 0, 255)
 
 
 def passes_alpha(p):
@@ -327,25 +349,39 @@ def passes_alpha(p):
 
 
 _FRONTS = {}
+RUN_WET = .16   # how much a run of water darkens the dirty surface it runs over (it wets the grime, it doesn't clean it)
+
+
+def _front(seed):
+    """(full, sheet): per-column offsets (W,) of a water front; `full` = the sheet + its runs, normalised to -1..1;
+    `sheet` = the sheet alone on the same scale (where the water stands as a film, behind the runs' tips)."""
+    if seed not in _FRONTS:
+        r = np.random.default_rng(1000 + seed)
+        x = XS / W
+        sheet = np.zeros(W, np.float32)
+        for k, amp in ((1.5, .16), (3, .1), (7, .04)):          # the sheet: slow undulation only
+            sheet += amp * np.sin(2 * np.pi * (k * x + r.random()))
+        y = sheet.copy()
+        for _ in range(r.integers(4, 7)):               # runs: narrow fingers with a round tip (half-ellipse)
+            c, wd, h = r.random() * W, r.uniform(7, 15), r.uniform(.55, 1.0)
+            u = np.clip(1 - ((XS - c) / wd) ** 2, 0, None)
+            y += h * np.sqrt(u)
+        m = np.median(y)
+        k = np.abs(y - m).max() + 1e-6
+        _FRONTS[seed] = (((y - m) / k).astype(np.float32), ((sheet - m) / k).astype(np.float32))
+    return _FRONTS[seed]
 
 
 def water_front(seed=0):
     """Per-column offset (W,) in -1..1 of a water front running down a surface: a smooth, gently wavy sheet with a
     few thin runs ahead of it that end in rounded drips (not a jagged skyline). Fixed per seed, so the same front
     advances frame after frame."""
-    if seed not in _FRONTS:
-        r = np.random.default_rng(1000 + seed)
-        x = XS / W
-        y = np.zeros(W, np.float32)
-        for k, amp in ((1.5, .16), (3, .1), (7, .04)):          # the sheet: slow undulation only
-            y += amp * np.sin(2 * np.pi * (k * x + r.random()))
-        for _ in range(r.integers(4, 7)):               # runs: narrow fingers with a round tip (half-ellipse)
-            c, wd, h = r.random() * W, r.uniform(7, 15), r.uniform(.55, 1.0)
-            u = np.clip(1 - ((XS - c) / wd) ** 2, 0, None)
-            y += h * np.sqrt(u)
-        y -= np.median(y)
-        _FRONTS[seed] = (y / (np.abs(y).max() + 1e-6)).astype(np.float32)
-    return _FRONTS[seed]
+    return _front(seed)[0]
+
+
+def water_sheet(seed=0):
+    """The sheet of `water_front` without its runs (same scale): the line the wet film trails from."""
+    return _front(seed)[1]
 
 
 DETAIL_ZOOM = 1.25        # close-ups at or above this zoom read from the full-resolution upload when it has more pixels

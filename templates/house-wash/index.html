@@ -45,7 +45,7 @@ const P = Object.assign({
 }, window.PARAMS || {});
 const T = { hook: 2.5, a1: 4.6, a2: 6.8, action: 9.0, sweep: 14.0, d1: 15.5, details: 17.0, total: 20.0 };
 // A wall is rinsed top-down (the dirty water runs off below the clean part), so the reveal is the same water
-// front as the roof: a sheet with runs ahead of it and a wet sheen behind, tilted with the siding courses when
+// front as the roof: a sheet with runs ahead of it and a wet film behind, tilted with the siding courses when
 // the renderer measured them (a wall filmed from the side, slightly up).
 const W0 = T.action + .6, W1 = T.action + 2.3;
 const COURSE = P.boards && P.boards.axis === "h" && Math.abs(P.boards.slope || 0) <= .25 ? P.boards.slope : 0;

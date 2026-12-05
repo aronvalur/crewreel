@@ -42,7 +42,7 @@ const P = Object.assign({
 }, window.PARAMS || {});
 const T = { hook: 2.8, a1: 5.4, action: 8.0, reveal: 13.0, close: 15.0, total: 18.0 };
 const W0 = T.action + .5, W1 = T.action + 2.4;          // rinse wipe runs ridge -> gutter
-// the rinse front: a sheet of water with runs ahead of it (compositor 'ragged'), a wet sheen just behind it, and
+// the rinse front: a sheet of water with runs ahead of it (compositor 'ragged'), a wet film just behind it, and
 // tilted like the shingle courses when the renderer measured them (a roof is rarely filmed square-on)
 const COURSE = P.boards && P.boards.axis === "h" && Math.abs(P.boards.slope || 0) <= .25 ? P.boards.slope : 0;
 const FRONT = { vfeather: 22, slope: COURSE, ragged: { amp: 110, seed: 0 }, wet: 150 };

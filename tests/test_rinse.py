@@ -1,4 +1,4 @@
-"""Roof rinse: a water front with runs ahead of it and a wet sheen behind it, tilted with the shingle courses."""
+"""Roof rinse: a water front with runs ahead of it and a wet film behind it, tilted with the shingle courses."""
 import json, os, subprocess, sys
 import numpy as np
 
@@ -21,22 +21,45 @@ def test_water_front_is_fixed_bounded_and_has_runs():
     assert (a > np.percentile(a, 50) + .5).mean() < .25 and a.max() > .8
 
 
-def test_ragged_mask_follows_the_front_and_slope():
+def test_ragged_mask_follows_the_sheet_and_slope():
+    """The surface is clean (fully covered) where the sheet has passed; a run ahead of it only darkens the dirt."""
     amp, s = 100, .05
-    _, al = R.render_layer({"src": "x", "vmask": [-1, .5], "vfeather": 2, "slope": s, "ragged": {"amp": amp, "seed": 0}},
-                           {"x": Flat()})
-    f = R.water_front(0)
+    img, al = R.render_layer({"src": "x", "vmask": [-1, .5], "vfeather": 2, "slope": s, "ragged": {"amp": amp, "seed": 0}},
+                             {"x": Flat()})
+    f, sh = R.water_front(0), R.water_sheet(0)
     for x in (10, R.W // 3, R.W // 2, R.W - 10):
-        edge = .5 * R.H + s * (x - R.W / 2) + amp * f[x]
-        assert al[int(edge - 5), x, 0] > .99 and al[int(edge + 5), x, 0] < .01
+        sheet = .5 * R.H + s * (x - R.W / 2) + amp * sh[x]
+        front = .5 * R.H + s * (x - R.W / 2) + amp * f[x]
+        assert al[int(sheet - 5), x, 0] > .99 and al[int(max(front, sheet) + 5), x, 0] < .01
+    x = int(np.argmax(f - sh))                         # inside the longest run: a faint dark streak, not a reveal
+    y = int(.5 * R.H + s * (x - R.W / 2) + amp * (sh[x] + f[x]) / 2)
+    assert abs(al[y, x, 0] - R.RUN_WET) < .02 and img[y, x, 0] < 1
 
 
-def test_wet_sheen_only_just_behind_the_front():
+def test_wet_film_only_just_behind_the_front():
     img, al = R.render_layer({"src": "x", "vmask": [-1, .5], "vfeather": 2, "ragged": {"amp": 0}, "wet": 120},
                              {"x": Flat()})
     x, front = R.W // 2, R.H // 2
     near, far = img[front - 40, x, 0], img[front - 600, x, 0]
-    assert near > 110 and abs(far - 100) < 1          # brighter right behind the front, untouched further back
+    assert near < 96 and abs(far - 100) < 1           # wet reads darker right behind the front, untouched further back
+    lip = img[front - 3:front + 1, x, 0].max()
+    assert 100 < lip < 115                            # a hairline of light on the water's edge, not a white band
+
+
+def test_runs_ahead_of_the_sheet_are_not_lit():
+    """Thin runs whitened or revealed clean end to end read as icicles (and as white spikes on glass): a run only
+    wets the dirt it runs over (darker), and the wet film trails the sheet, not the runs."""
+    amp = 110
+    img, al = R.render_layer({"src": "x", "vmask": [-1, .5], "vfeather": 2, "ragged": {"amp": amp, "seed": 1},
+                              "wet": 150}, {"x": Flat()})
+    f, sh = R.water_front(1), R.water_sheet(1)
+    lead = f - sh
+    x = int(np.argmax(lead))
+    assert lead[x] * amp > 40                         # a real run, well ahead of the sheet
+    tip = int(.5 * R.H + amp * f[x]) - 8              # inside the run, near its tip
+    under = np.full(3, 100.)
+    out = under * (1 - al[tip, x]) + img[tip, x] * al[tip, x]
+    assert 80 < out[0] < 92                           # the dirt there, a little darker (wet), never brighter
 
 
 def roof_plan(params, ts, tpl="roof"):
