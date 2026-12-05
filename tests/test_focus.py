@@ -229,3 +229,16 @@ def test_card_framing_prefers_a_whole_window_to_blank_wall():
     p = focus.card_framing(a)
     x, y, vw, vh = proof_view(p)
     assert y <= 900 and y + vh >= 1150, (p, y, y + vh)
+
+
+def test_unaligned_close_ups_avoid_blown_out_and_blank_areas():
+    """Real footage of a white wall in sun: half the frame clips to flat white. Close-ups of unaligned footage aim
+    at well-exposed detail instead of fixed coordinates."""
+    import cv2
+    rng = np.random.default_rng(4)
+    img = np.full((1920, 1080, 3), 255, np.uint8)                       # left: blown out
+    tex = (cv2.resize(rng.random((96, 27)).astype(np.float32), (540, 1920)) * 120 + 60).astype(np.uint8)
+    img[:, 540:] = tex[..., None]                                        # right: textured, well exposed
+    pts = focus.detail_points(img)
+    assert pts and all(p["fx"] > .55 for p in pts)
+    assert focus.detail_points(np.full((1920, 1080, 3), 255, np.uint8)) == []   # nothing worth a close-up

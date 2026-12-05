@@ -111,6 +111,37 @@ def change_points(before, after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
     return pts
 
 
+def detail_points(after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
+    """Close-up points (same shape as `change_points`) for footage that couldn't be aligned: no clean-up to aim at,
+    so the views with the most visible surface detail that is properly exposed (real phone footage of a white wall
+    in sun clips to flat white; a push-in there is a blank frame), nothing sliced by the crop, toward the middle.
+    The fixed fallback coordinates landed on exactly such a blown-out patch on real footage."""
+    g = cv2.cvtColor(_small(after), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    mu = cv2.GaussianBlur(g, (0, 0), 3)
+    tex = np.sqrt(np.maximum(cv2.GaussianBlur(g * g, (0, 0), 3) - mu * mu, 0))     # local contrast
+    expo = np.clip((246 - mu) / 20, 0, 1) * np.clip((mu - 12) / 20, 0, 1)        # 0 where clipped or crushed
+    d = np.minimum(tex, 40) * expo
+    vw, vh = int(SW / zoom), int(SH / zoom)
+    win = cv2.boxFilter(d, -1, (vw, vh), normalize=True, borderType=cv2.BORDER_CONSTANT)
+    ys, xs = np.mgrid[0:SH, 0:SW]
+    lo_y = max(vh / 2, 300 / 1920 * SH + vh * .15)
+    hi_y = min(SH - vh / 2, SH - 520 / 1920 * SH - vh * .15)
+    valid = (xs >= vw / 2) & (xs <= SW - vw / 2) & (ys >= min(lo_y, SH / 2)) & (ys <= max(hi_y, SH / 2))
+    cut = edge_cut(objectness(after), int(SW / end_zoom), int(SH / end_zoom))
+    frame = 1 - .7 * np.clip(cut / .35, 0, 1)
+    centre = 1 - .3 * np.hypot(xs / SW - .5, ys / SH - .5)
+    score = np.where(valid, win * frame * centre, -1)
+    pts = []
+    for _ in range(n):
+        y, x = np.unravel_index(int(np.argmax(score)), score.shape)
+        sc = float(score[y, x])
+        if sc <= .5 or (pts and sc < .35 * pts[0]["score"]):
+            break
+        pts.append(dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(sc, 2)))
+        score = np.where(np.hypot((xs - x) / SW, (ys - y) / SW) < min_dist, -1, score)
+    return pts
+
+
 # The end card's proof crop (templates/_lib/endcard.js: BOX 888x560, cover-fitted, zoom 1.15 -> 1.22): a wide,
 # short view, 1080/z x 681/z full-frame px. The close-up points above are for tall views and often slice
 # a window in half when reused for it.
