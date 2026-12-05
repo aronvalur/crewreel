@@ -59,6 +59,21 @@ def test_says_which_way_to_aim_and_when_it_is_lined_up():
     assert out["ok"]["hint"]["ok"] and out["ok"]["score"] > .5
 
 
+def test_says_step_closer_or_back():
+    import cv2
+    f = wall()
+    before = view(f, 0, 0)
+    big = cv2.resize(f, None, fx=1.15, fy=1.15)            # stepped closer: everything 15 % bigger
+    cx, cy = int((50 + LW / 2) * 1.15), int((70 + LH / 2) * 1.15)
+    closer = big[cy - LH // 2:cy - LH // 2 + LH, cx - LW // 2:cx - LW // 2 + LW]
+    small = cv2.resize(f, None, fx=1 / 1.15, fy=1 / 1.15)  # stepped back
+    cx, cy = int((50 + LW / 2) / 1.15), int((70 + LH / 2) / 1.15)
+    back = small[cy - LH // 2:cy - LH // 2 + LH, cx - LW // 2:cx - LW // 2 + LW]
+    out = run([(closer, before), (back, before)])
+    assert out[0]["hint"]["text"] == "Step back a little"
+    assert out[1]["hint"]["text"] == "Step a little closer"
+
+
 def test_unrelated_view_asks_to_find_the_spot():
     a, b = view(wall(1), 0, 0), view(wall(7), 0, 0)
     rng = np.random.default_rng(3)

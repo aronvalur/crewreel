@@ -9,7 +9,9 @@
 
 export const LW = 54, LH = 96;                 // analysis size (9:16), ~5k pixels: well under a millisecond per shift
 
-export type Lineup = { score: number; dx: number; dy: number };   // dx/dy: live content offset, fractions of the frame
+// dx/dy: live content offset, fractions of the frame; zoom: how much the live view had to be magnified to match
+// (> 1: the scene looks smaller live than in the before = standing further back)
+export type Lineup = { score: number; dx: number; dy: number; zoom: number };
 export type Hint = { text: string; ok: boolean };
 
 type Orient = { c: Float32Array; s: Float32Array; w: Float32Array };
@@ -32,32 +34,64 @@ function orient(g: Float32Array, w = LW, h = LH): Orient {
   return { c, s, w: wt };
 }
 
-/** Compare a live frame with the before frame (both grey, LW x LH, row-major, 0..255). */
-export function lineup(live: Float32Array, before: Float32Array, maxX = .2, maxY = .14): Lineup {
-  const A = orient(live), B = orient(before);
-  let best: Lineup = { score: -1, dx: 0, dy: 0 };
-  const rx = Math.round(LW * maxX), ry = Math.round(LH * maxY);
-  for (let dy = -ry; dy <= ry; dy++) for (let dx = -rx; dx <= rx; dx++) {
-    // live(x) ~ before(x - d): the scene sits d further right/down in the live view
-    let num = 0, wa = 0, wb = 0;
-    for (let y = Math.max(1, dy + 1); y < Math.min(LH - 1, LH - 1 + dy); y++) {
-      const ra = y * LW, rb = (y - dy) * LW;
-      for (let x = Math.max(1, dx + 1); x < Math.min(LW - 1, LW - 1 + dx); x++) {
-        const i = ra + x, j = rb + x - dx;
-        num += A.c[i] * B.c[j] + A.s[i] * B.s[j];
-        wa += A.w[i] * A.w[i]; wb += B.w[j] * B.w[j];
-      }
-    }
-    const sc = num / (Math.sqrt(wa * wb) + 1e-6);
-    if (sc > best.score + 1e-9 || (Math.abs(sc - best.score) < 1e-9 && Math.hypot(dx, dy) < Math.hypot(best.dx * LW, best.dy * LH)))
-      best = { score: sc, dx: dx / LW, dy: dy / LH };
+/** live magnified by z about the centre (bilinear; z < 1 shrinks, edges repeat). */
+function zoomed(g: Float32Array, z: number): Float32Array {
+  if (z === 1) return g;
+  const out = new Float32Array(LW * LH), cx = (LW - 1) / 2, cy = (LH - 1) / 2;
+  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+    const sx = Math.min(LW - 1.001, Math.max(0, cx + (x - cx) / z)), sy = Math.min(LH - 1.001, Math.max(0, cy + (y - cy) / z));
+    const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0, i = y0 * LW + x0;
+    out[y * LW + x] = (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fy) + (g[i + LW] * (1 - fx) + g[i + LW + 1] * fx) * fy;
   }
-  return best;
+  return out;
+}
+
+export const ZOOMS = [.86, .93, 1, 1.07, 1.15];
+
+/** Compare a live frame with the before frame (both grey, LW x LH, row-major, 0..255): best shift at each of a few
+ *  zooms (a step closer or back is the commonest miss after aiming; the renderer can't fix ~15 % of scale). */
+export function lineup(live: Float32Array, before: Float32Array, maxX = .2, maxY = .14): Lineup {
+  const B = orient(before);
+  const all = ZOOMS.map(z => ({ ...shift(orient(zoomed(live, z)), B, maxX, maxY), zoom: z }));
+  const top = all.reduce((a, b) => (b.score > a.score ? b : a));
+  const same = all[ZOOMS.indexOf(1)];
+  return same.score >= top.score - .02 ? same : top;              // near-ties go to "no step needed"
+}
+
+function score(A: Orient, B: Orient, dx: number, dy: number): number {
+  // live(x) ~ before(x - d): the scene sits d further right/down in the live view
+  let num = 0, wa = 0, wb = 0;
+  for (let y = Math.max(1, dy + 1); y < Math.min(LH - 1, LH - 1 + dy); y++) {
+    const ra = y * LW, rb = (y - dy) * LW;
+    for (let x = Math.max(1, dx + 1); x < Math.min(LW - 1, LW - 1 + dx); x++) {
+      const i = ra + x, j = rb + x - dx;
+      num += A.c[i] * B.c[j] + A.s[i] * B.s[j];
+      wa += A.w[i] * A.w[i]; wb += B.w[j] * B.w[j];
+    }
+  }
+  return num / (Math.sqrt(wa * wb) + 1e-6);
+}
+
+// every 2nd shift, then the 3x3 around the best: ~4x fewer sums (this runs on the phone's main thread)
+function shift(A: Orient, B: Orient, maxX: number, maxY: number): Lineup {
+  const rx = Math.round(LW * maxX), ry = Math.round(LH * maxY);
+  let bx = 0, by = 0, bs = -2;
+  const take = (dx: number, dy: number) => {
+    const sc = score(A, B, dx, dy);
+    if (sc > bs + 1e-9 || (Math.abs(sc - bs) < 1e-9 && Math.hypot(dx, dy) < Math.hypot(bx, by))) { bs = sc; bx = dx; by = dy; }
+  };
+  for (let dy = -ry; dy <= ry; dy += 2) for (let dx = -rx; dx <= rx; dx += 2) take(dx, dy);
+  const cx = bx, cy = by;
+  for (let dy = cy - 1; dy <= cy + 1; dy++) for (let dx = cx - 1; dx <= cx + 1; dx++)
+    if ((dx !== cx || dy !== cy) && Math.abs(dx) <= rx && Math.abs(dy) <= ry) take(dx, dy);
+  return { score: bs, dx: bx / LW, dy: by / LH, zoom: 1 };
 }
 
 /** What to tell the crew. Content too far right means the phone points too far left: aim right. */
 export function hint(l: Lineup | null): Hint {
   if (!l || l.score < .18) return { text: "Find the spot you filmed the before from", ok: false };
+  if (l.zoom > 1.05) return { text: "Step a little closer", ok: false };
+  if (l.zoom < .95) return { text: "Step back a little", ok: false };
   const ax = Math.abs(l.dx), ay = Math.abs(l.dy);
   if (ax < .035 && ay < .035) return { text: "Lined up — hold it there", ok: true };
   if (ax >= ay) return { text: l.dx > 0 ? "Aim a little right" : "Aim a little left", ok: false };
