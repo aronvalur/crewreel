@@ -201,3 +201,17 @@ def test_main_rinse_keeps_the_hook_lane_clean():
             assert abs(lane[0]["mask"][1] - lane[0]["mask"][0] - .2 * z) < 1e-6
         assert all("mask" not in L for L in roof_plan(params, [done], tpl)[0])
         assert all("mask" not in L for L in roof_plan({"aligned": False}, [t1], tpl)[0])
+
+
+def test_water_shows_only_on_the_surface_being_cleaned():
+    """Past the gutter (lawn, sky: before == after) the front leaves no streaks and no wet film."""
+    L = {"src": "x", "vmask": [-1, .5], "vfeather": 2, "ragged": {"amp": 110, "seed": 1}, "wet": 150}
+    f, sh = R.water_front(1), R.water_sheet(1)
+    x = int(np.argmax(f - sh))
+    tip, behind = int(.5 * R.H + 110 * f[x]) - 8, int(.5 * R.H + 110 * sh[x]) - 40
+    same = np.full((R.H, R.W, 3), 100, np.float32)
+    img, al = R.render_layer(L, {"x": Flat()}, same)
+    assert al[tip, x, 0] < .01 and abs(img[behind, x, 0] - 100) < .5
+    dirty = np.full((R.H, R.W, 3), 70, np.float32)
+    img, al = R.render_layer(L, {"x": Flat()}, dirty)
+    assert al[tip, x, 0] > .1 and img[behind, x, 0] < 97

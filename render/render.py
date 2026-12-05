@@ -263,7 +263,7 @@ def clip_key(L, clips):
     return d if mag >= DETAIL_ZOOM and d in clips else L["src"]
 
 
-def render_layer(L, clips):
+def render_layer(L, clips, under=None):
     if "color" in L:
         img = np.broadcast_to(hexrgb(L["color"]), (H, W, 3)).astype(np.float32)
     elif "box" in L:  # footage in a rounded card (end-card proof shot); zoom/fx/fy frame it inside the box
@@ -302,17 +302,20 @@ def render_layer(L, clips):
             sheet = y1 + (water_sheet(seed)[None, :] * amp if rag else 0)
             y1 = y1 + (water_front(seed)[None, :] * amp if rag else 0)
             top = np.clip((ys - y0) / g0 + .5, 0, 1)
+            # water only shows on the surface being cleaned: where this layer differs from what's under it. Past
+            # the gutter (lawn, sky) runs and a wet film would be streaks painted on grass.
+            gate = changed(img, under) if rag and under is not None else 1
             if rag:   # water cleans where the sheet has passed; a run ahead of it only wets the dirt (darker streak)
                 on = np.clip((sheet - ys) / g1 + .5, 0, 1)
                 soft = np.clip((y1 - sheet) / 24, 0, 1)    # a streak's sides fade (thin water at its edges)
-                run = np.clip(np.clip((y1 - ys) / g1 + .5, 0, 1) - on, 0, 1) * soft * RUN_WET
+                run = np.clip(np.clip((y1 - ys) / g1 + .5, 0, 1) - on, 0, 1) * soft * RUN_WET * gate
                 cover = on + (1 - on) * run
                 img = img * (on / np.maximum(cover, 1e-6))[..., None]
                 a = a * (top * cover)[..., None]
             else:
                 a = a * (top * np.clip((y1 - ys) / g1 + .5, 0, 1))[..., None]
             if L.get("wet"):           # just-rinsed surface: a wet film trailing the sheet (not the runs)
-                img = wet_film(img, ys, sheet, float(L["wet"]))
+                img = wet_film(img, ys, sheet, float(L["wet"]), gate)
         else:
             a = a * (np.clip((YS - y0) / g0 + .5, 0, 1) * np.clip((y1 - YS) / g1 + .5, 0, 1))[:, None, None]
     if "passes" in L:  # surface-cleaner swaths: union of capsules (a disc of radius r dragged along each stroke)
@@ -320,14 +323,24 @@ def render_layer(L, clips):
     return img, a
 
 
-def wet_film(img, ys, edge, scale):
+def changed(img, under, lo=6., hi=18.):
+    """(H, W) 0..1: how much `img` differs from `under` (luma, smoothed over ~16 px so texture noise and a pixel of
+    misregistration don't flicker): 0 where nothing changed (lawn, sky, a gutter), 1 on the cleaned surface."""
+    s = .25
+    d = np.abs(img.mean(axis=2) - under.mean(axis=2)).astype(np.float32)
+    small = cv2.resize(d, (int(W * s), int(H * s)), interpolation=cv2.INTER_AREA)
+    small = cv2.GaussianBlur(small, (0, 0), 4)
+    return np.clip((cv2.resize(small, (W, H), interpolation=cv2.INTER_LINEAR) - lo) / (hi - lo), 0, 1)
+
+
+def wet_film(img, ys, edge, scale, gate=1):
     """A just-rinsed surface behind a water front: wet reads darker and a touch richer (water fills the texture),
     fading over `scale` px back from the sheet's edge, with a hairline of light on the edge itself (the water's
     lip). Measured from the sheet, not the runs: thin runs whitened end to end read as icicles, and on glass a
     brightened run is a white spike. ys: (H, W) row coordinate along the slope; edge: (1, W) sheet line."""
     d = np.clip(edge - ys, 0, None)
-    w = (np.exp(-d / scale) * np.clip(d / 6, 0, 1))[..., None].astype(np.float32)
-    lip = (np.exp(-d / 3.0) * np.clip(d / 1.5, 0, 1) * (ys <= edge))[..., None].astype(np.float32)
+    w = (np.exp(-d / scale) * np.clip(d / 6, 0, 1) * gate)[..., None].astype(np.float32)
+    lip = (np.exp(-d / 3.0) * np.clip(d / 1.5, 0, 1) * (ys <= edge) * gate)[..., None].astype(np.float32)
     m = img.mean(axis=2, keepdims=True)
     img = (m + (img - m) * (1 + .18 * w)) * (1 - .10 * w)
     return np.clip(img + (255 - img) * (.07 * lip), 0, 255)
@@ -404,7 +417,7 @@ def composite(frames_dir, plan, clips, out_path, fps, frame="reel"):
     for i, fp in enumerate(plan["frames"]):
         acc = np.zeros((H, W, 3), np.float32)
         for L in fp["layers"]:
-            img, a = render_layer(L, clips)
+            img, a = render_layer(L, clips, acc)
             acc = acc * (1 - a) + img * a
         j = fp.get("ov", i)
         if j != ov_idx:                     # overlay changed: decode once, premultiply, cache
