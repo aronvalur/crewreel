@@ -149,7 +149,9 @@ input[type=email], input[type=tel] { width: 100%; font: inherit; color: inherit;
 /* Guided camera (full screen, always dark: it's a viewfinder) */
 .cam { position: fixed; inset: 0; z-index: 50; background: #000; color: #fff; overflow: hidden; }
 .cam-view, .cam-ghost { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.cam-ghost { opacity: .38; pointer-events: none; }
+.cam-ghost { opacity: .38; pointer-events: none; transition: opacity .3s; }
+.cam-ghost.ok { opacity: .22; }
+.cam-tip.ok { background: rgba(28, 120, 60, .82); }
 .cam-grid { position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(90deg, transparent calc(33.33% - .5px), rgba(255,255,255,.28) 0, rgba(255,255,255,.28) calc(33.33% + .5px), transparent 0,
     transparent calc(66.66% - .5px), rgba(255,255,255,.28) 0, rgba(255,255,255,.28) calc(66.66% + .5px), transparent 0),

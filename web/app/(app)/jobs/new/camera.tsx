@@ -3,9 +3,11 @@
 // - upright check (the reel is 9:16), a level line from the phone's tilt sensor, a "hold steady" nudge
 // - a timer that turns green once the clip is long enough for its slot (no slow-mo needed)
 // - for the AFTER shot: the BEFORE frame as a ghost, so both are filmed from the same spot and the
-//   split reveal lines up (render/align.py has far less to fix)
+//   split reveal lines up (render/align.py has far less to fix), plus a live check that says which way to aim
+//   (lib/lineup.ts) and turns green once the view matches
 import { useEffect, useRef, useState } from "react";
 import type { Slot } from "@/lib/templates";
+import { LW, LH, grey, hint, lineup, type Hint } from "@/lib/lineup";
 
 type Props = { slot: Slot; ghost?: File; onDone: (f: File) => void; onClose: () => void };
 
@@ -43,6 +45,7 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
   const [now, setNow] = useState(0);
   const [take, setTake] = useState<File | null>(null);
   const [takeUrl, setTakeUrl] = useState<string | null>(null);
+  const [aim, setAim] = useState<Hint | null>(null);
   // long enough that the template never has to slow the clip down, plus a little to trim
   const target = Math.max(4, Math.ceil((slot.min || 3) + 1.5));
 
@@ -87,6 +90,24 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
     }, 100);
     return () => clearInterval(id);
   }, []);
+
+  // live line-up against the before frame, ~3x a second while framing (not while recording: the crew is
+  // filming the work then, and the check would only cost battery)
+  useEffect(() => {
+    if (!ghostUrl || !ghostOn || takeUrl || t0 !== null) { setAim(null); return; }
+    const cv = document.createElement("canvas"); cv.width = LW; cv.height = LH;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    const img = new Image();
+    let ref: Float32Array | null = null, id = 0;
+    img.onload = () => { if (ctx) ref = grey(ctx, img, img.naturalWidth, img.naturalHeight); };
+    img.src = ghostUrl;
+    id = window.setInterval(() => {
+      const v = live.current;
+      if (!ctx || !ref || !v || !v.videoWidth) return;
+      setAim(hint(lineup(grey(ctx, v, v.videoWidth, v.videoHeight), ref)));
+    }, 330);
+    return () => clearInterval(id);
+  }, [ghostUrl, ghostOn, takeUrl, t0]);
 
   const secs = t0 === null ? 0 : (now - t0) / 1000;
   useEffect(() => { if (t0 !== null && secs >= 15) stop(); });   // hard stop: nobody needs more than 15 s
@@ -134,7 +155,7 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
       ) : (
         <video ref={live} className="cam-view" muted playsInline />
       )}
-      {!takeUrl && ghostUrl && ghostOn && <img className="cam-ghost" src={ghostUrl} alt="" />}
+      {!takeUrl && ghostUrl && ghostOn && <img className={`cam-ghost${aim?.ok ? " ok" : ""}`} src={ghostUrl} alt="" />}
       {!takeUrl && <div className="cam-grid" aria-hidden="true" />}
       {!takeUrl && roll !== null && (
         <div className={`cam-level${level ? " ok" : ""}`} style={{ transform: `rotate(${-roll}deg)` }} aria-hidden="true" />
@@ -149,8 +170,8 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
       </div>
 
       {!takeUrl && (sideways || shaky || (ghostUrl && ghostOn && !recording)) && (
-        <p className="cam-tip">
-          {sideways ? "Turn the phone upright" : shaky ? "Hold steady" : "Line up with the before shot"}
+        <p className={`cam-tip${!sideways && !shaky && aim?.ok ? " ok" : ""}`} aria-live="polite">
+          {sideways ? "Turn the phone upright" : shaky ? "Hold steady" : aim ? aim.text : "Line up with the before shot"}
         </p>
       )}
       {error && <p className="cam-tip bad">{error}</p>}
