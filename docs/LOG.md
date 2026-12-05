@@ -399,3 +399,45 @@
   with a hairline lip of light instead of a white glow. Then found on the roof render: past the gutter the runs
   painted dark streaks on the lawn — runs and wet film are now gated to where after differs from what's under it.
 - Tests: 189 → 191. Grade: A- (holds; the rinse reveal B+ → A- on placeholder). No push this run.
+
+## 2026-12-05 — run 20 (nightly)
+- Push works. Applied run 19's patch from the project first (water front: runs wet the dirt, wet film; gated to the
+  cleaned surface), pushed, built on it.
+- Self-review: tests 175 + 16 web skipped passing; house wash / driveway / roof rendered on placeholder (consistent
+  with run 19). Then the first **real pixels this product has ever seen**: archive.org is reachable and holds one
+  public-domain-marked commercial high-rise wash clip (Pressure Washing America LLC, 640x360, test only). The house
+  wash reel on it was bad in ways placeholder footage can never show. Weakest: (1) every landscape shot was cropped
+  onto the **green lift boom** (the biggest mover + most edges), not the wall; (2) before/after were cropped
+  independently and **aligned at score 0.06** (different storey) → the rinse reveal sliced the boom in two;
+  (3) the close-ups punched 1.6x into **blown-out white wall**.
+- Then found the Openverse API thumbnail proxy works from the build machine (Flickr direct is 429): openly licensed
+  (CC BY / BY-SA) contractor before/after composites + action photos. Built `scripts/realbank.py` (fetch + cut +
+  render 6 real sets: drive, pool, roof, stucco, deck, highrise; `footage_cc/`, gitignored, test only).
+- **Key finding: 4 of 6 real before/after pairs are not shot from the same spot** (pool, roof chimney, stucco wall,
+  high-rise): they fail the alignment gate. The unaligned path is the main path for real customers.
+- Shipped:
+  - **Landscape before/after share one still window** on the same surface (orientation-agreement offset, avoid what
+    moves, not lawn/sky), photos too; per-clip calm window when nothing pairs. Action crop: camera move removed,
+    texture only breaks ties → the high-rise action shots now show the bucket and the streaks running down.
+  - **Alignment floor** .12 (+ identity ≥ .3 counts as lined up): the boom-slicing split became a clean zoom-through.
+  - **Side-by-side end card for unaligned footage**: after lands framed in the right half, the before wipes into its
+    own left tile with its own framing. Every real unaligned reel now ends on a before | after comparison under
+    the CTA (stucco: streaked | clean; roof: mossy chimney | clean shingles; pool: green | clean).
+  - **Scenery** (green/sky) never chosen as subject; **unaligned close-ups** aim at exposed detail and **hold wide**
+    (~1.2x, `M.close`) when there's nothing to punch into or the source is low-res.
+  - **Guided camera line-up check** (`web/lib/lineup.ts`): live view vs the before ghost ~3x/s → "Aim a little
+    right/left/higher/lower", "Step closer/back", green "Lined up — hold it there". Verified in Chromium with a fake
+    camera (offset view, 15 % zoomed view, matching view). This attacks the finding at the source.
+  - Copy: low-res hint no longer says "hold the phone upright" twice.
+- Checked: frames of every real-set reel (contact sheets + full-res joins); cutaudit on the high-rise reel (cuts only
+  on template beats); web typecheck + build + 16 web tests; fake-camera screenshots at 390 px.
+- Tests: 175 → 193 + 16 web (all pass). No ElevenLabs credits. Commons still 429 (one try).
+- Self-check notes that changed direction: (a) planned to start on NEXT #1 "when Aron drops footage" — instead went
+  looking for real footage myself and found two sources; everything this run came from that; (b) phase correlation
+  "fixed" the pair offset in a synthetic test but locked onto the boom on the photo pair → replaced with
+  orientation agreement; (c) the pair window picked the bucket when the pair didn't align → added the motion
+  penalty instead of re-framing per clip (which lost the chimney on the roof set); (d) identity-already-aligned
+  pairs were being rejected ("must beat identity by .03") — fixed the gate, not the window.
+- Grade: A (up from A-): placeholder quality unchanged, but real-footage reels went from broken (boom in every shot,
+  sliced split, blank close-ups — a D) to watchable with a real comparison at the CTA (B+), and the camera now
+  steers crews toward aligned pairs. Still no customer footage, still not online.

@@ -7,8 +7,9 @@ Only things that physically need you (accounts, money, publishing, messaging). E
    project and apply it the next time push works.
 1. Real before/after clips from any job you or a contractor friend does (driveway, house, roof or windows). Phone
    upright, same spot before and after, 5–10 s each. Easiest now: open the app's New reel → "Film" on each shot
-   (it guides you and shows the before as a ghost for the after). Biggest lever on reel quality: everything is
-   still tuned on generated footage (Wikimedia/Pexels block downloads from the build machine).
+   (it guides you, shows the before as a ghost, and now says "aim a little left / step back" until it's lined
+   up). Still the biggest lever: run 20 found a few openly licensed contractor photos + one archive.org clip and
+   they exposed real problems at once (fixed) — but no real phone video of a whole job yet.
 2. To go online (when you want a beta): a Cloudflare R2 bucket (free tier, but Cloudflare asks for a card) —
    without durable storage the free web host loses uploads when it sleeps. Plus a fine-grained GitHub token
    for aronvalur/crewreel with Contents + Actions write (the web box uses it to send jobs to the free render
