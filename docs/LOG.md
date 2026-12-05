@@ -383,3 +383,19 @@
   with a centred mullion that's the geometry's best, accepted.
 - Grade: A- (holds; end of reel A- → A on placeholder: no pump, framed proof, continuous time). Still no real
   footage, still not online.
+
+## 2026-12-05 — run 19 (nightly)
+- **Push denied again** (aronvalur/crewreel not in this run's authorized repos; clone worked, main = run 18). Commits
+  saved as `claude/crewreel-patches/run19-2026-12-05.patch` in the claude.ai project — applied by run 20.
+- Self-review (deck, house wash, roof rendered on placeholder footage; frames read at full res; end-card motion
+  measured). Weakest: (1) the **rinse front's runs read as icicles**: each run revealed clean siding and the wet
+  sheen whitened it end to end — pale spikes hanging off the front, and in the house-wash close-up bright white
+  spikes on the dark window glass (fake-looking, the opposite of "real footage only"); (2) the end card's last
+  ~1.8 s is near-still on placeholder (per-frame change 0.1–0.5) — checked: slow push + CTA pulse exist, real after
+  clips will move; left; (3) still no real footage — archive.org is reachable from the build machine now, but its
+  pressure-washing videos are unlicensed rips (not used).
+- Shipped **water that behaves like water**: the surface is clean only where the sheet has passed; a run ahead of
+  it wets the dirt (a soft darker streak, sides fade), the wet film trails the sheet and reads darker and richer
+  with a hairline lip of light instead of a white glow. Then found on the roof render: past the gutter the runs
+  painted dark streaks on the lawn — runs and wet film are now gated to where after differs from what's under it.
+- Tests: 189 → 191. Grade: A- (holds; the rinse reveal B+ → A- on placeholder). No push this run.

@@ -153,7 +153,12 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Surface-cleaner passes** (compositor `passes: {r, feather, strokes: [[cx, from, to]]}`): swath radius 200 px at
   ~1.65x zoom (~1/3 of the frame), 3 serpentine passes, 0.38 s each, ~20 px overlap. Sound kind `surface`.
 - **Water front shape**: smooth sheet (≤ 3 slow sines) + 4–6 runs as half-ellipses 7–15 px wide (round drip
-  tips), edge 22 px; median of the front sits on the line. Pace 0.4·linear + 0.6·inOutSine over the rinse window.
+  tips), edge 22 px; median of the front sits on the line. Run 19: the surface is clean only where the **sheet**
+  has passed; a run ahead of it **wets the dirt** (16 % darker, sides fade over 24 px of lead), it doesn't reveal
+  clean surface (whitened runs read as icicles on siding and white spikes on glass). The wet film trails the sheet
+  and reads **darker + 18 % richer** over 150 px with a 3 px lip of light (+7 %), never a white glow. Runs and film
+  are gated by where after differs from the layer under it (lum diff 6→18, blurred ~16 px): no streaks on the lawn
+  past the gutter, no wet sky. Pace 0.4·linear + 0.6·inOutSine over the rinse window.
 - House wash: rinse W0 = action+0.6 → W1 = action+2.3, impact W1−0.1, result VO moved 10.9 → 11.5 s (same take,
   split on pauses, no new credits).
 - Don't `npm install` at the repo root on the build machine: the pinned playwright doesn't match the preinstalled
