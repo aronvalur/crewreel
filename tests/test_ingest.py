@@ -159,8 +159,10 @@ def wall(w=760, h=360, seed=3):
     rng = np.random.default_rng(seed)
     f = cv2.resize(rng.random((18, 38)).astype(np.float32), (w, h)) * 40 + 150
     for y in range(30, h - 60, 110):
-        for x in range(20, w - 60, 95):
+        x = 20 + int(rng.integers(0, 30))
+        while x < w - 60:                                # windows not on a strict grid (no aliasing in tests)
             f[y:y + 55, x:x + 55] = 40
+            x += 80 + int(rng.integers(0, 50))
     return f
 
 
@@ -203,3 +205,23 @@ def test_unpairable_landscape_holds_still_away_from_what_moves(tmp_path):
     assert ingest.pair_window(str(tmp_path / "c.mp4"), str(tmp_path / "c.mp4")) is not None
     write_gray(tmp_path / "p.mp4", [np.full((640, 360), 120.)] * 10)          # portrait: not this helper's job
     assert ingest.still_window(str(tmp_path / "p.mp4")) is None
+
+
+def test_landscape_photo_pair_shares_the_window_too(tmp_path):
+    """Before/after photos (camera roll, 4:3 landscape) used to be centred on their own detail each; the pair gets
+    the same window on the same surface as a video pair does."""
+    from PIL import Image
+    base = wall()
+    dirt = np.zeros_like(base); dirt[:, 120:420] = 45
+    b = boom_clip(base, 470, 40, 40, n=1, dirt=dirt)[0]
+    a = boom_clip(base, 380, 60, 80, n=1)[0]
+    for name, g in (("before.jpg", b), ("after.jpg", a)):
+        Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)).convert("RGB").save(tmp_path / name, quality=95)
+    xb, xa = ingest.pair_window(str(tmp_path / "before.jpg"), str(tmp_path / "after.jpg"))
+    assert abs((xb - xa) * 640 - 40) < 8
+    m1 = ingest.ingest(str(tmp_path / "before.jpg"), str(tmp_path / "b.png"), fixed_x=xb)
+    m2 = ingest.ingest(str(tmp_path / "after.jpg"), str(tmp_path / "a.png"), fixed_x=xa)
+    fb = cv2.imread(str(tmp_path / "b.png"), 0).astype(np.float32)
+    fa = cv2.imread(str(tmp_path / "a.png"), 0).astype(np.float32)
+    win = lambda f: (f[:900, :800] < 70).mean(0)                             # where the windows are, per column
+    assert np.corrcoef(win(fb), win(fa))[0, 1] > .9                          # the same windows in both crops

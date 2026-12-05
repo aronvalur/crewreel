@@ -178,7 +178,7 @@ def encode(frames, out, fps=FPS):
     return n
 
 
-def ingest_image(src, out):
+def ingest_image(src, out, fixed_x=None):
     from PIL import Image, ImageOps
     im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
     a = np.asarray(im)
@@ -188,7 +188,12 @@ def ingest_image(src, out):
     s = max(W / w, H / h)
     a = cv2.resize(a, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
     # stills: centre on detail (no motion to follow)
-    cx = saliency_track([a, a], W)[0] if a.shape[1] > W + 2 else a.shape[1] / 2
+    if a.shape[1] <= W + 2:
+        cx = a.shape[1] / 2
+    elif fixed_x is not None:                                   # a before/after photo pair: shared window
+        cx = float(np.clip(fixed_x * a.shape[1], W / 2, a.shape[1] - W / 2))
+    else:
+        cx = saliency_track([a, a], W)[0]
     ox = int(np.clip(cx - W / 2, 0, a.shape[1] - W))
     oy = (a.shape[0] - H) // 2
     Image.fromarray(np.ascontiguousarray(a[oy:oy + H, ox:ox + W])).save(out)
@@ -310,9 +315,18 @@ def quality_warnings(meta, sample):
 def _still(src, max_seconds=None, pw=360, n=7):
     """(gray float32 (h, pw), aspect) of a landscape video's picture, bars cut off: the per-pixel median of n frames
     spread over the clip, so passing things (spray, a swinging boom, a walking crew member) mostly drop out.
-    None for photos and portrait clips."""
-    if src.lower().endswith(IMAGE_EXT):
-        return None
+    None for portrait footage."""
+    if src.lower().endswith(IMAGE_EXT):                         # a photo: its own still, nothing moves
+        from PIL import Image, ImageOps
+        a = np.asarray(ImageOps.exif_transpose(Image.open(src)).convert("RGB"))
+        x0, y0, x1, y1 = detect_bars([a])
+        a = a[y0:y1, x0:x1]
+        if a.shape[1] / max(1, a.shape[0]) <= W / H * 1.03:
+            return None
+        g = cv2.cvtColor(cv2.resize(a, (pw, max(2, round(pw * a.shape[0] / a.shape[1]))),
+                                    interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY).astype(np.float32)
+        _still.motion = np.zeros_like(g)
+        return g, a.shape[1] / a.shape[0]
     info = probe(src)
     if not info["width"] or info["width"] / max(1, info["height"]) <= W / H * 1.03:
         return None
@@ -332,7 +346,7 @@ def _still(src, max_seconds=None, pw=360, n=7):
 def still_window(src, max_seconds=None):
     """Window centre (fraction of the width) for a landscape before/after that couldn't be paired: hold still on
     the surface (texture in the median frame) away from what moves (the machine, the crew), slightly centred.
-    None for photos and portrait clips."""
+    None for portrait footage."""
     s = _still(src, max_seconds)
     if s is None:
         return None
@@ -348,8 +362,51 @@ def still_window(src, max_seconds=None):
     return float(xs[int(np.argmax(score))])
 
 
+def _orient(g, q=1):
+    """(cos 2θ, sin 2θ, weight) of the edges of g at 1/q scale: orientation only (a clean-up can flip an edge's
+    contrast) and a saturating weight, so a few very strong edges (a bright boom, a black window) can't outvote
+    the many ordinary ones of the wall."""
+    if q > 1:
+        g = cv2.resize(g, (g.shape[1] // q, g.shape[0] // q), interpolation=cv2.INTER_AREA)
+    g = cv2.GaussianBlur(g, (0, 0), 1.2)
+    gx, gy = cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)
+    m = np.hypot(gx, gy)
+    th = np.arctan2(gy, gx)
+    w = np.clip(m / (np.percentile(m, 70) + 1e-6), 0, 1)
+    return np.cos(2 * th) * w, np.sin(2 * th) * w, w
+
+
+def _offset(gb, ga, max_x=.35, max_y=.25):
+    """Camera offset (dx, dy) in px of the after view against the before (after content at x sits at x - dx in
+    before), by brute-force orientation agreement on a quarter-size grid refined at full size; None when no
+    offset makes the edges agree. Phase correlation locked onto the lift's boom (the strongest, most coherent
+    edges in frame) instead of the wall."""
+    def score(B, A, dx, dy):
+        h, w = B[0].shape
+        xb0, xa0 = max(0, -dx), max(0, dx)
+        yb0, ya0 = max(0, -dy), max(0, dy)
+        ww, hh = w - abs(dx), h - abs(dy)
+        if ww < w * .4 or hh < h * .5:
+            return -1
+        sb = lambda a: a[yb0:yb0 + hh, xb0:xb0 + ww]
+        sa = lambda a: a[ya0:ya0 + hh, xa0:xa0 + ww]
+        num = (sb(B[0]) * sa(A[0]) + sb(B[1]) * sa(A[1])).sum()
+        return float(num / (np.sqrt((sb(B[2]) ** 2).sum() * (sa(A[2]) ** 2).sum()) + 1e-6))
+    q = 4
+    Bq, Aq = _orient(gb, q), _orient(ga, q)
+    h, w = Bq[0].shape
+    best = max(((score(Bq, Aq, dx, dy), dx, dy) for dx in range(-int(w * max_x), int(w * max_x) + 1)
+                for dy in range(-int(h * max_y), int(h * max_y) + 1)), key=lambda c: c[0])
+    if best[0] < .15:
+        return None
+    B1, A1 = _orient(gb), _orient(ga)
+    _, dx, dy = max(((score(B1, A1, best[1] * q + i, best[2] * q + j), best[1] * q + i, best[2] * q + j)
+                     for i in range(-q, q + 1) for j in range(-q, q + 1)), key=lambda c: c[0])
+    return float(dx), float(dy)
+
+
 def pair_window(before_src, after_src, max_seconds=None):
-    """One 9:16 window for a landscape before/after pair: (xb, xa) window centres as fractions of each clip's width,
+    """One 9:16 window for a landscape before/after pair: (xb, xa) window centres as fractions of each clip's width (video or photo),
     or None (not both landscape video, or nothing lines up).
 
     Following the action is right for process clips but wrong here: the reveal needs the SAME piece of surface in
@@ -357,17 +414,19 @@ def pair_window(before_src, after_src, max_seconds=None):
     independent action crops framed the boom twice in two places and the split sliced it. The window sits where
     the two visits show the same structure (gradient directions agree once the camera offset is taken out: a
     cleaned wall keeps its window lines, a boom that moved doesn't) and, among those, where the clean-up shows."""
-    sb, sa = _still(before_src, max_seconds), _still(after_src, max_seconds)
+    sb = _still(before_src, max_seconds)
+    mb = _still.motion if sb is not None else None
+    sa = _still(after_src, max_seconds)
     if sb is None or sa is None:
         return None
     (gb, ab), (ga, aa) = sb, sa
     h, w = gb.shape
     ga = cv2.resize(ga, (w, h), interpolation=cv2.INTER_AREA)
     blur = lambda g, k: cv2.GaussianBlur(g, (0, 0), k)
-    win = cv2.createHanningWindow((w, h), cv2.CV_32F)
-    (dx, dy), _ = cv2.phaseCorrelate(blur(gb, 3), blur(ga, 3), win)
-    if abs(dx) > .35 * w or abs(dy) > .25 * h:
+    off = _offset(gb, ga)
+    if off is None:
         return None
+    dx, dy = off
     M = np.float32([[1, 0, -dx], [0, 1, -dy]])                  # after content -> before coordinates
     ga_w = cv2.warpAffine(ga, M, (w, h), borderMode=cv2.BORDER_REPLICATE)
     valid = cv2.warpAffine(np.ones_like(ga), M, (w, h)) > .5
@@ -382,7 +441,11 @@ def pair_window(before_src, after_src, max_seconds=None):
     N, D, C = box(num), box(den), box(chg)
     agree = np.clip(N / (D + 1e-6), 0, 1)
     xs = (np.arange(len(N)) + k / 2) / w
-    score = agree * (.5 + .5 * C / (C.max() + 1e-6)) * (1 - .3 * np.abs(xs - .5) * 2)
+    # what moves during either clip (the bucket, the spray, the crew) is never the before/after's subject
+    ma = cv2.warpAffine(cv2.resize(_still.motion, (w, h)), M, (w, h))
+    Mo = box(cv2.GaussianBlur(mb + ma, (0, 0), 3))
+    calm = (1 - Mo / (Mo.max() + 1e-6)) ** 2 if Mo.max() > 1e-3 * h * k else 1
+    score = agree * (.5 + .5 * C / (C.max() + 1e-6)) * calm * (1 - .3 * np.abs(xs - .5) * 2)
     i = int(np.argmax(score))
     if agree[i] < .15:
         return None
@@ -392,7 +455,7 @@ def pair_window(before_src, after_src, max_seconds=None):
 
 def ingest(src, out, max_seconds=None, fixed_x=None):
     if src.lower().endswith(IMAGE_EXT):
-        meta = ingest_image(src, out)
+        meta = ingest_image(src, out, fixed_x)
         sample = [cv2.cvtColor(cv2.imread(out), cv2.COLOR_BGR2RGB)]
     else:
         meta = ingest_video(src, out, max_seconds, fixed_x)

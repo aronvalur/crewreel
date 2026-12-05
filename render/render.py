@@ -495,6 +495,7 @@ def main():
     if "before" in srcs and "after" in srcs:
         try:
             pw = ingest.pair_window(srcs["before"], srcs["after"], max_seconds=30)
+            paired = pw is not None
             if pw is None:                            # can't be paired: hold each still, off whatever moves
                 pw = (ingest.still_window(srcs["before"], 30), ingest.still_window(srcs["after"], 30))
                 pw = pw if None not in pw else None
@@ -502,7 +503,7 @@ def main():
             pw = None
             print("pair window: skipped,", e)
         if pw:
-            fixed = {"before": pw[0], "after": pw[1]}
+            fixed = {"before": pw[0], "after": pw[1], "paired": paired}
             print(f"pair window: before x={pw[0]:.2f} after x={pw[1]:.2f}")
     for f in sorted(os.listdir(args.footage)):
         name, ext = os.path.splitext(f)
@@ -520,6 +521,17 @@ def main():
     # 2. alignment first: the template needs to know whether a split reveal is possible
     b, a = find_clip(footage, "before"), find_clip(footage, "after")
     al = align.plan_alignment(first_frame(b), first_frame(a)) if b and a else dict(ok=False, zoom=1, score=0)
+    if not al["ok"] and fixed.get("paired"):
+        # the shared window is only worth it when the pair lines up; otherwise frame each visit on its own calm
+        # surface (re-ingest the two clips, a few seconds)
+        for name in ("before", "after"):
+            x = ingest.still_window(srcs[name], 30)
+            if x is not None:
+                src = report[name]["src"]
+                report[name] = ingest.ingest(src, find_clip(mezz, name), max_seconds=30, fixed_x=x)
+                report[name]["src"] = src
+                print(f"pair window: not aligned, {name} re-framed at x={x:.2f}")
+        b, a = find_clip(footage, "before"), find_clip(footage, "after")
     params["aligned"] = bool(al["ok"])
     # where the clean-up shows most (detail push-ins) and which bands are calm enough for text
     params["busy"] = {}

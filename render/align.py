@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 
 WORK = 540  # working width for estimation
+LINED_UP = .3    # identity scoring this already shows the same structure in the same place
 MIN_SCORE = .12  # below this the two visits don't show the same structure: no split reveal (zoom-through cut)
 
 
@@ -119,7 +120,10 @@ def estimate(before_rgb, after_rgb):
     # and an absolute floor: on real footage a pair filmed from a different spot (another storey of the wall, a
     # boom swung through the frame) still "improved" on identity by a hair (0.06) and got a split reveal that
     # sliced the machine in two; same-spot placeholder pairs score 0.2 (driveway: grime -> bright concrete) to 0.75
-    if score < max(base + 0.03, MIN_SCORE) or abs(ang) > 8 or abs(sc - 1) > .1 or shift > .12:
+    # identity that already lines up (a landscape pair cut to one shared window, a tripod) is an alignment too:
+    # "must beat identity by .03" only guards the low end, where any transform can edge out noise
+    lined_up = base >= LINED_UP and score >= MIN_SCORE
+    if (score < max(base + 0.03, MIN_SCORE) and not lined_up) or abs(ang) > 8 or abs(sc - 1) > .1 or shift > .12:
         return None, score
     Mf = M.copy()
     Mf[:, 2] /= s
