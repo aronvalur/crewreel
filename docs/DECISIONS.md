@@ -220,3 +220,35 @@ Every run reads this file and follows it. Reverse a decision only with a written
   (`audio.SFX["whoosh"]`), no tool sounds over a still before.
 - **Unaligned end card** frames its after-only proof with `focus.card_framing` (cleanest wide view: nothing sliced by
   the card's edges, near the middle) instead of the default centre.
+
+## Run 20 (2026-12-05)
+- **Real-footage bank, test only** (`scripts/realbank.py fetch|render` → `footage_cc/`, gitignored): openly licensed
+  contractor photos via the Openverse API thumbnail proxy (CC BY / BY-SA, Flickr) + one public-domain-marked
+  archive.org high-rise wash clip. Never in customer reels, ads, the landing page or the showcase. Commons still 429.
+- **Finding: most real before/after pairs are NOT shot from the same spot.** Of 6 real pairs, 4 fail the alignment
+  gate (different viewpoint/storey/zoom). The unaligned path (zoom-through cut) is the main path, not a fallback,
+  and gets first-class design: side-by-side end card, detail-aware close-ups.
+- **Landscape before/after share one still window** (`ingest.pair_window`): camera offset by orientation agreement on
+  a quarter-size grid (saturating edge weights; phase correlation locked onto the lift's boom), window = structure
+  agreement × change × calm (nothing that moves in either clip) × not lawn/sky × mild centre. If no offset agrees
+  (≥ .15), each clip gets `still_window` (texture away from motion and scenery). Photos too. The window is kept even
+  when alignment then fails: the cut still compares the same subject. Action clips keep following the action.
+- **Action crop**: camera move removed (phase correlation between frames) before motion; motion above a noise floor;
+  texture normalised per frame and weighted .25 so it only breaks ties (raw edge sums were 3–4x motion on real
+  footage: the crop parked on the boom and a logo).
+- **Alignment gate**: absolute floor `MIN_SCORE = .12` (a different-storey pair scored .06 and got a split that sliced
+  the boom; placeholder pairs score .20–.75). Identity that already scores ≥ `LINED_UP = .3` counts as aligned
+  (a shared window or a tripod; "must beat identity by .03" only guards the low end).
+- **Scenery** (`ingest.scenery`: green or bright-blue) is never the subject: windows, unaligned close-ups and card
+  framing all discount it.
+- **Unaligned close-ups** (`focus.detail_points`): well-exposed detail (local contrast capped at 14: concrete grain
+  or an edge is enough), no plants/sky, nothing sliced, centre prior .6. When the best scores < 3, or the after's
+  source is low-res (src_px < .55), `P.closeScale = .35` and every template's punch-in (`M.close`) becomes a calm
+  ~1.2x result hold instead of 1.6x into blank wall or mush.
+- **Unaligned end card = side by side**: the after lands framed so its subject sits in the card's right half
+  (`card_framing(view_w=.5)`), then the before wipes in behind the same divider in its own tile (left half + corner
+  radius) with its own framing (`P.proofBefore`) and its own slow push. Same chips. The format contractors post
+  themselves; the after-only card dropped the comparison where viewers decide.
+- Low-res hint no longer repeats "hold the phone upright" (the landscape hint says it); a held landscape crop says
+  "framed it on the surface" instead of "followed the action".
+- Push access worked; run 19's patch applied first. No ElevenLabs credits spent.
