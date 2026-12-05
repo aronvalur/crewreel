@@ -249,6 +249,12 @@ Every run reads this file and follows it. Reverse a decision only with a written
   (`card_framing(view_w=.5)`), then the before wipes in behind the same divider in its own tile (left half + corner
   radius) with its own framing (`P.proofBefore`) and its own slow push. Same chips. The format contractors post
   themselves; the after-only card dropped the comparison where viewers decide.
+- **Guided camera line-up** (`web/lib/lineup.ts`): 54x96 grey, orientation agreement over shifts ±20 % x / ±14 % y
+  (coarse step 2 + 3x3 refine) at 5 zooms .86–1.15; near-ties go to zoom 1. Hints: score < .18 "Find the spot…",
+  zoom > 1.05 "Step a little closer", < .95 "Step back a little", offset ≥ 3.5 % "Aim a little left/right/higher/
+  lower", else green "Lined up — hold it there". Runs ~3x/s only while framing the after (not while recording); a
+  new hint shows after it comes up twice in a row.
+- Held-wide close-ups are labelled "The result" (house wash: "The result" / "Finished").
 - Low-res hint no longer repeats "hold the phone upright" (the landscape hint says it); a held landscape crop says
   "framed it on the surface" instead of "followed the action".
 - Push access worked; run 19's patch applied first. No ElevenLabs credits spent.

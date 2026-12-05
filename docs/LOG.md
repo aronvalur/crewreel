@@ -431,7 +431,9 @@
   - Copy: low-res hint no longer says "hold the phone upright" twice.
 - Checked: frames of every real-set reel (contact sheets + full-res joins); cutaudit on the high-rise reel (cuts only
   on template beats); web typecheck + build + 16 web tests; fake-camera screenshots at 390 px.
-- Tests: 175 → 193 + 16 web (all pass). No ElevenLabs credits. Commons still 429 (one try).
+- Late: line-up hint hysteresis (changes after it repeats; fake camera still reads "Aim a little left" on a left-
+  shifted view); held-wide close-ups labelled "The result" / "Finished" instead of "Up close".
+- Tests: 175 → 192 + 16 web = 208, all pass (web built). No ElevenLabs credits. Commons still 429 (one try).
 - Self-check notes that changed direction: (a) planned to start on NEXT #1 "when Aron drops footage" — instead went
   looking for real footage myself and found two sources; everything this run came from that; (b) phase correlation
   "fixed" the pair offset in a synthetic test but locked onto the boom on the photo pair → replaced with
