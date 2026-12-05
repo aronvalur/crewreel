@@ -130,7 +130,7 @@ window.seek = function (t) {
     }
   } else if (t < T.details) {
     const i = t < T.d1 ? 0 : 1, s = i ? T.d1 : T.sweep, d = M.focusAt(P, i, P.details[i]);
-    const base = { zoom: 1.6 + .15 * inOutSine(prog(t, s, s + 1.5)), fx: d.fx, fy: d.fy };
+    const base = { zoom: M.close(P, 1.6 + .15 * inOutSine(prog(t, s, s + 1.5))), fx: d.fx, fy: d.fy };
     if (i === 0 && CLOSE) {
       // up close, right where the change is biggest: the rinse runs down through the grime
       const k = inOutCubic(prog(t, s + .2, s + 1.1));
@@ -144,7 +144,7 @@ window.seek = function (t) {
     // the end card starts from the second detail's last frame
     const d = M.focusAt(P, 1, P.details[1]);
     L.push(...EndCard.layers(t, T.details, { src: "after", t: 1 + (T.details - T.d1), fx: d.fx, fy: d.fy,
-      zoom: 1.6 + .15 * inOutSine(prog(T.details, T.d1, T.d1 + 1.5)) }));
+      zoom: M.close(P, 1.6 + .15 * inOutSine(prog(T.details, T.d1, T.d1 + 1.5))) }));
   }
   L.forEach(l => { if (l.mask === undefined) delete l.mask; });
   window.__plan = { layers: L };

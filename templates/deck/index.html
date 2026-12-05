@@ -167,7 +167,7 @@ window.relayout();
 // the up-close framing at time t (the end card starts from its last frame)
 function closeView(t) {
   const f = M.focusAt(P, 0, { fx: .5, fy: .5 });
-  return { zoom: 1.6 + .15 * inOutSine(prog(t, T.reveal, T.close)), fx: f.fx, fy: f.fy };
+  return { zoom: M.close(P, 1.6 + .15 * inOutSine(prog(t, T.reveal, T.close))), fx: f.fx, fy: f.fy };
 }
 window.seek = function (t) {
   const L = [];

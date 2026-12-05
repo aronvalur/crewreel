@@ -104,5 +104,8 @@ window.M = (() => {
     return s;
   };
   const activity = (P, names) => names.map(n => (P.activity || {})[n] && P.activity[n].profile);
-  return { safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  // close-up zoom z, scaled down when the renderer says a punch-in has nothing to show (P.closeScale: blank
+  // clean surface on unaligned footage, or a low-res source that would turn to mush): a calm result hold instead
+  const close = (P, z) => 1 + (z - 1) * (P.closeScale === undefined ? 1 : P.closeScale);
+  return { safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

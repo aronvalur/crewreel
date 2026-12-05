@@ -145,7 +145,7 @@ function closeView() {
     fx = (XS[c] + XS[c + 1]) / 2; fy = (YS[r] + YS[r + 1]) / 2;
   }
   const faint = f.score !== undefined && f.score < 3;
-  return { fx, fy, z0: faint ? 1.32 : 1.6, dz: faint ? .1 : .15 };
+  return { fx, fy, z0: M.close(P, faint ? 1.32 : 1.6), dz: (faint ? .1 : .15) * (M.close(P, 2) - 1) };
 }
 const pushAt = t => 1.02 + .05 * inOutSine(prog(t, W1, T.reveal));
 // unaligned: no tool sound over a still before; one whoosh into the zoom-through cut

@@ -440,3 +440,28 @@ def test_unaligned_reels_whoosh_into_the_cut_instead_of_tool_sounds():
         meta = plan_at(tpl, {"aligned": False}, [0])["meta"]
         assert [s["kind"] for s in meta["sfx"]] == ["whoosh"], (tpl, meta["sfx"])
         assert any(abs(s["at"] + .32 - c) < .01 for s in meta["sfx"] for c in [meta["cuts"][1] + 1.2, meta["impacts"][0]])
+
+
+def plan_layers(tpl, params, ts):
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, params, ts] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, params);
+      await p.goto('file://' + tpl);
+      console.log(JSON.stringify(await p.evaluate(ts => ts.map(t => { seek(t); return window.__plan.layers; }), ts)));
+      await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", params, ts])
+    return json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+
+
+@pytest.mark.parametrize("tpl,t", [("driveway", 11.5), ("house-wash", 15.0), ("roof", 14.5), ("deck", 13.0),
+                                   ("windows", 13.0)])
+def test_close_ups_hold_wide_when_there_is_nothing_to_punch_into(tpl, t):
+    """Real unaligned footage of a clean wall: two 1.6x close-ups of blank beige. P.closeScale (set by the renderer
+    when no detail is found or the after is low-res) turns the punch-in into a calm result hold."""
+    full, held = (max(L.get("zoom", 1) for L in plan_layers(tpl, dict(aligned=False, **x), [t])[0] if "box" not in L)
+                  for x in ({}, {"closeScale": .35}))
+    assert full > 1.3 and 1.05 < held < 1.3

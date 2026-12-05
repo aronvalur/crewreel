@@ -565,6 +565,13 @@ def main():
             params["proofBefore"] = focus.card_framing(fb, 1.12, view_w=1, view_h=.6455)
         params["focus"] = focus.detail_points(fr)       # close-ups on real detail, not a fixed (maybe blown-out) spot
         print("focus (after only):", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
+    # close-ups that would show nothing: a punch-in on blank clean surface (unaligned, no detail found) or on a
+    # low-res upload (mush at 1.6x) becomes a calm result hold (templates: M.close)
+    weak = not al["ok"] and max([p["score"] for p in params.get("focus") or []] or [0]) < 3
+    soft = (report.get("after") or {}).get("src_px", 1) < .55
+    if weak or soft:
+        params["closeScale"] = .35
+        print("close-ups: held wide (" + ("no detail to show" if weak else "low-res after") + ")")
     params["activity"] = {k: v.get("activity") for k, v in report.items() if v.get("activity")}
     pfile = os.path.join(work, "params.json")
     json.dump(params, open(pfile, "w"))

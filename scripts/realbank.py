@@ -102,7 +102,7 @@ def render(names):
                             "--vo-take", os.path.join(ROOT, "assets", "vo", tpl + "_blain.mp3")],
                            capture_output=True, text=True)
         keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
-                                                                    "panes", "colour"))]
+                                                                    "panes", "colour", "close-ups"))]
         print(f"== {name} ({tpl}) rc={r.returncode}", *keep, sep="\n  ")
         if r.returncode:
             print(r.stderr[-800:])
