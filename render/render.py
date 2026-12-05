@@ -571,6 +571,7 @@ def main():
     soft = (report.get("after") or {}).get("src_px", 1) < .55
     if weak or soft:
         params["closeScale"] = .35
+        params.setdefault("closeLabel", "The result")      # a calm wide hold isn't "up close"
         print("close-ups: held wide (" + ("no detail to show" if weak else "low-res after") + ")")
     params["activity"] = {k: v.get("activity") for k, v in report.items() if v.get("activity")}
     pfile = os.path.join(work, "params.json")

@@ -106,3 +106,11 @@ export function grey(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: 
   for (let i = 0; i < g.length; i++) g[i] = .2126 * d[4 * i] + .7152 * d[4 * i + 1] + .0722 * d[4 * i + 2];
   return g;
 }
+
+/** Hysteresis for the hint a crew reads while moving the phone: a new hint shows once it has come up twice in a
+ *  row, so it doesn't flicker between "Aim a little left" and "Lined up" at the boundary. */
+export function settle(shown: Hint | null, pending: Hint | null, next: Hint): { shown: Hint; pending: Hint | null } {
+  if (!shown || next.text === shown.text) return { shown: shown || next, pending: null };
+  if (pending && pending.text === next.text) return { shown: next, pending: null };
+  return { shown, pending: next };
+}

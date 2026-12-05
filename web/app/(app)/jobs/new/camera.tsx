@@ -7,7 +7,7 @@
 //   (lib/lineup.ts) and turns green once the view matches
 import { useEffect, useRef, useState } from "react";
 import type { Slot } from "@/lib/templates";
-import { LW, LH, grey, hint, lineup, type Hint } from "@/lib/lineup";
+import { LW, LH, grey, hint, lineup, settle, type Hint } from "@/lib/lineup";
 
 type Props = { slot: Slot; ghost?: File; onDone: (f: File) => void; onClose: () => void };
 
@@ -98,13 +98,14 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
     const cv = document.createElement("canvas"); cv.width = LW; cv.height = LH;
     const ctx = cv.getContext("2d", { willReadFrequently: true });
     const img = new Image();
-    let ref: Float32Array | null = null, id = 0;
+    let ref: Float32Array | null = null, id = 0, shown: Hint | null = null, pending: Hint | null = null;
     img.onload = () => { if (ctx) ref = grey(ctx, img, img.naturalWidth, img.naturalHeight); };
     img.src = ghostUrl;
     id = window.setInterval(() => {
       const v = live.current;
       if (!ctx || !ref || !v || !v.videoWidth) return;
-      setAim(hint(lineup(grey(ctx, v, v.videoWidth, v.videoHeight), ref)));
+      ({ shown, pending } = settle(shown, pending, hint(lineup(grey(ctx, v, v.videoWidth, v.videoHeight), ref))));
+      setAim(shown);
     }, 330);
     return () => clearInterval(id);
   }, [ghostUrl, ghostOn, takeUrl, t0]);

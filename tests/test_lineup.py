@@ -80,3 +80,16 @@ def test_unrelated_view_asks_to_find_the_spot():
     sky = cv2.resize(rng.random((6, 4)).astype(np.float32), (LW, LH)) * 30 + 180
     out = run([(sky, b)])[0]
     assert not out["hint"]["ok"] and out["hint"]["text"].startswith("Find")
+
+
+def test_hint_needs_to_repeat_before_it_changes():
+    js = f"""
+    import {{ settle }} from '{ROOT}/web/lib/lineup.ts';
+    const A = {{ text: "Aim a little left", ok: false }}, B = {{ text: "Lined up — hold it there", ok: true }};
+    let st = {{ shown: null, pending: null }}; const seen = [];
+    for (const h of [A, B, A, B, B, B, A, B]) {{ st = settle(st.shown, st.pending, h); seen.push(st.shown.ok ? 1 : 0); }}
+    console.log(JSON.stringify(seen));
+    """
+    r = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", js],
+                       capture_output=True, text=True, check=True, cwd=ROOT)
+    assert json.loads(r.stdout) == [0, 0, 0, 0, 1, 1, 1, 1]      # one-off flips never show

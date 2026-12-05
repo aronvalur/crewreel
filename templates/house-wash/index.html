@@ -175,7 +175,7 @@ window.seek = function (t) {
   $("label").style.display = inDet ? "block" : "none";
   if (inDet) {
     const i = t < T.d1 ? 0 : 1, s = i ? T.d1 : T.sweep, e = i ? T.details : T.d1;
-    $("label").textContent = P.details[i].label;
+    $("label").textContent = P.closeScale !== undefined ? ["The result", "Finished"][i] : P.details[i].label;
     show($("label"), outExpo((t - s - .15) / .45) * (1 - prog(t, e - .2, e)), 16);
   }
   $("scrim").style.opacity = 1 - EndCard.entrance(t, T.details);   // on across the join, leaves as the card lands
