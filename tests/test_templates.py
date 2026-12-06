@@ -493,3 +493,45 @@ def test_held_wide_close_up_does_not_replay_the_reveal(tpl, t):
     assert any(l["src"] == "before" for l in full["frames"][0]["layers"])
     assert {l["src"] for l in held["frames"][0]["layers"]} == {"after"}
     assert len(held["meta"]["sfx"]) < len(full["meta"]["sfx"])
+
+
+OVERLAP_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, params] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + tpl);
+  await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+  console.log(JSON.stringify(await p.evaluate(() => {
+    const out = [], vis = e => e && getComputedStyle(e).display !== 'none' && +getComputedStyle(e).opacity > .05;
+    const hit = (a, c) => a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom;
+    for (let t = 0; t < META.duration; t += 1 / 30) {
+      seek(t);
+      const big = document.getElementById('big');
+      const words = big && vis(big) ? [...big.querySelectorAll('span')].filter(vis) : [];
+      const cap = document.getElementById('cap');
+      const capWords = cap && vis(cap) ? [...cap.querySelectorAll('span')].filter(vis) : [];
+      for (const id of ['tagA', 'tagB']) {
+        const e = document.getElementById(id);
+        if (!vis(e)) continue;
+        const a = e.getBoundingClientRect();
+        if (words.concat(capWords).some(w => hit(a, w.getBoundingClientRect()))) out.push([+t.toFixed(2), id]);
+      }
+    }
+    return out;
+  })));
+  await b.close();
+})();"""
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "deck", "windows"])
+@pytest.mark.parametrize("params", [{"aligned": False}, {"aligned": True}, {"aligned": False, "frame": "feed"}])
+def test_before_after_chips_never_cover_the_result_line(tpl, params):
+    """Unaligned reveal: the AFTER chip stays ~.7 s past the cut to be read while 'Same day.' is already rising in
+    the same top zone — on real footage the chip sat under the first word for ~.7 s (house wash, roof, deck,
+    windows). Chips now go to the zone the result line isn't in."""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", params])
+    hits = json.loads(subprocess.run(["node", "-e", OVERLAP_JS, arg], capture_output=True, text=True, check=True,
+                                     cwd=ROOT).stdout)
+    assert not hits, hits[:3]

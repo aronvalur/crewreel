@@ -107,5 +107,17 @@ window.M = (() => {
   // close-up zoom z, scaled down when the renderer says a punch-in has nothing to show (P.closeScale: blank
   // clean surface on unaligned footage, or a low-res source that would turn to mush): a calm result hold instead
   const close = (P, z) => 1 + (z - 1) * (P.closeScale === undefined ? 1 : P.closeScale);
-  return { safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  // Unaligned reveal: the BEFORE/AFTER chips switch on the cut and the AFTER chip stays ~.7 s to be read, while the
+  // result line is already rising — in the same top zone it covered "Same day." for ~.7 s (house wash, roof, deck,
+  // windows). Both chips go to the zone the result line isn't in (they swap in place on the cut). Call at the end of
+  // relayout(), after BIG_ZONE is known.
+  const chipsAway = (P, ids) => {
+    if (P.aligned) return;
+    for (const id of ids) {
+      const e = $(id); if (!e) continue;
+      if (window.BIG_ZONE === 1) { e.style.bottom = "auto"; e.style.top = "var(--st)"; }
+      else { e.style.top = "auto"; e.style.bottom = "var(--sb)"; }
+    }
+  };
+  return { chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

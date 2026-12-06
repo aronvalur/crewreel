@@ -497,10 +497,15 @@
     walkway | walkway; deck2: grey boards | golden boards; pool, Maplewood deck, door, siding, stucco, high-rise
     all end on a readable comparison of the job.
   - Web: house wash listed as "18–20 s".
+  - **BEFORE/AFTER chips no longer cover the result line**: on every unaligned reveal (house wash, roof, deck,
+    windows) the AFTER chip sat under "Same day." for ~.7 s (seen at full res on the door set). Chips now sit in the
+    zone the result line isn't in and swap in place on the cut; aligned tags finish fading before the first word.
+    A frame-by-frame overlap sweep (every template × reel/feed/aligned) is now a test; a wider audit of all text
+    blocks found nothing else.
 - Checked: whole bank re-rendered (10 sets, contact sheets + end-card frames at full res); cutaudit on stucco and
   siding (cuts only on template beats); full pytest.
-- Tests: 195 → 203 (+ held-wide card timing, no replayed reveal ×4, frame-filling subject over shaded lawn, ground
-  framing) + 16 web skipped (web not built this run).
+- Tests: 195 → 218 (+ held-wide card timing, no replayed reveal ×4, frame-filling subject over shaded lawn, ground
+  framing, chip/text overlap ×15) + 16 web skipped (web not built this run).
 - Self-check notes that changed direction: (a) planned NEXT #3 for house wash only; siding showed the replayed
   rinse, which every template with a held-wide aligned close-up had → fixed all four; (b) went to Openverse for
   more same-spot pairs (NEXT #2) — none aligned, but rendering them exposed the end-card framing bug, the bigger

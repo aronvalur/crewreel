@@ -96,6 +96,9 @@ window.relayout = () => {                // re-run after web fonts load (overlay
   $("scrim").classList.toggle("low", window.HOOK_ZONE === 1 || window.BIG_ZONE === 1);
 };
 window.relayout();
+const _relayout = window.relayout;
+window.relayout = () => { _relayout(); M.chipsAway(P, ["tagA", "tagB"]); };
+window.relayout();
 
 // the up-close framing at time t (the end card starts from its last frame)
 function closeView(t) {

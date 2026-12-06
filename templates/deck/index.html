@@ -117,7 +117,7 @@ function teaser(t, ct, zoom, x = -.08 + 1.16 * inOutCubic(prog(t, TZ.at, TZ.at +
     : { ...base, mask: [-1, x], feather: 40, vmask: [y0 - .002, y1 + .002], vfeather: 6, slope: SLOPE, seams: true }];
 }
 const TC = W1 - .05;                    // the reveal's impact; unaligned footage cuts here
-const TAGS_OUT = P.aligned ? W1 : W1 + .7;   // after a cut the AFTER tag needs a moment to be read
+const TAGS_OUT = P.aligned ? W1 - .1 : W1 + .7;   // after a cut the AFTER tag needs a moment to be read
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2"],
   cuts: [T.hook, T.a1, T.action, T.reveal, T.close], impacts: [W1 - .05], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
@@ -162,6 +162,9 @@ window.relayout = () => {                // re-run after web fonts load (overlay
   }
   $("scrim").classList.toggle("low", window.HOOK_ZONE === 1 || window.BIG_ZONE === 1);
 };
+window.relayout();
+const _relayout = window.relayout;
+window.relayout = () => { _relayout(); M.chipsAway(P, ["tagA", "tagB"]); };
 window.relayout();
 
 // the up-close framing at time t (the end card starts from its last frame)

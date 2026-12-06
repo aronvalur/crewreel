@@ -297,3 +297,7 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - `ALIGN_DEBUG=1` prints the alignment gate inputs (identity score, best score, angle, scale, shift).
 - Real bank +3 composites (fence, deck2, door; ppressurewash, CC BY-SA 2.0, test only). None aligns: all shot from
   another spot on inspection (fence ~6 % wider and lower; deck2 rotated; door a step aside).
+- **BEFORE/AFTER chips never share a zone with the result line** (`M.chipsAway`, called after relayout): on an
+  unaligned reveal both chips sit in the zone the result line isn't in and swap in place on the cut (the AFTER chip
+  covered "Same day." for ~.7 s in house wash, roof, deck, windows). Aligned: tags finish fading by W1+.2, before
+  the first word rises. Test sweeps every frame of every template (reel, feed, aligned) for chip/text overlap.
