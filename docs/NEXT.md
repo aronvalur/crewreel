@@ -9,9 +9,11 @@
    driveway pair truly from the same spot.
 3. Fence end card: both tiles are still ~45 % lawn (the fence is a short band across a wide shot). Try framing the
    unaligned tiles a little higher on tall-and-wide subjects, or a lower proof zoom; judge on fence + door sheets.
-4. Alignment for bigger viewpoint changes: homography (RANSAC on ORB + ECC refine, same tile gate) — fence (~6 %
-   wider and lower), door (a step aside) and walkway are the test cases now. Needs warpPerspective through Clip,
-   stabilize.compose, focus.to_render_space, crop_zoom_for. Ship only if the split reads clean at full res.
+4. Homography alignment for "a step aside" pairs. Run 22 measured it (SIFT 4000 + ratio .75 + RANSAC 4 px on the
+   540-wide crops, same tile gate): door .13 → .62 (would align), siding .79, Maplewood deck .12, rest ≤ .02. Needs
+   warpPerspective through Clip, stabilize.compose, focus.to_render_space, crop_zoom_for (door leaves a ~13 % wedge
+   → maybe meet halfway via H^½, or cap the zoom and fall back). Ship only if the door's rinse split reads clean at
+   full res; homog script idea is in LOG run 22.
 5. Before tile of the side-by-side for ground templates: still framed by the generic card framing (fine on the bank
    so far); give it `ground=True` too if a real driveway shows beds/shrubs in the before tile.
 6. Pair window crop at the after's scale (siding at scale .098 of the .10 limit); the guided camera keeps real pairs
