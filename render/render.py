@@ -365,6 +365,7 @@ def passes_alpha(p):
 
 
 _FRONTS = {}
+GROUND = ("driveway", "deck")   # templates whose subject is the ground: end-card framing aims at the surface
 RUN_WET = .16   # how much a run of water darkens the dirty surface it runs over (it wets the grime, it doesn't clean it)
 
 
@@ -569,7 +570,8 @@ def main():
         # side-by-side end card (two framings can't share a divider): the after's subject sits in the card's
         # right half, the before gets its own tile on the left (endcard.js)
         z = focus.PROOF_ZOOM
-        half = focus.card_framing(fr, z, view_w=.5)
+        ground = os.path.basename(os.path.normpath(args.template)) in GROUND    # the job is the surface underfoot
+        half = focus.card_framing(fr, z, view_w=.5, shade=True, ground=ground)   # after: shaded lawn isn't the job either
         params["proof"] = dict(half, fx=round(max(.5 / z, half["fx"] - .25 / z), 3))
         if b:
             params["proofBefore"] = focus.card_framing(fb, 1.12, view_w=1, view_h=.6455)

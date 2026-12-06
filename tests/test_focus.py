@@ -254,3 +254,38 @@ def test_unaligned_close_ups_skip_plants():
     img[:, :540] = np.stack([leaves // 3, 60 + leaves, leaves // 4], -1)     # busy green hedge on the left
     pts = focus.detail_points(img)
     assert pts and all(p["fx"] > .5 for p in pts)
+
+
+def test_card_framing_keeps_a_frame_filling_subject_over_shaded_lawn():
+    """Real fence pair: white panels + posts fill the top half (every card-sized view slices a post), shaded lawn
+    (barely green: Lab a 122, b 143) the bottom. The after half of the end card framed the lawn."""
+    import numpy as np, focus
+    img = np.zeros((1920, 1080, 3), np.uint8)
+    img[:420] = (60, 70, 60)                                          # trees
+    img[420:1150] = (225, 228, 230)                                   # vinyl fence
+    for x in range(40, 1080, 170):
+        img[380:1150, x:x + 34] = (245, 246, 248)                     # posts
+        img[380:400, x - 6:x + 40] = (120, 120, 120)                  # post caps' shadow line
+    for y in range(470, 560, 30):
+        img[y:y + 10, :] = (150, 150, 150)                            # lattice band
+    img[1150:] = (52, 58, 32)                                         # lawn in shade
+    rng = np.random.default_rng(0)
+    img[1150:] = np.clip(img[1150:].astype(int) + rng.integers(-12, 12, img[1150:].shape), 0, 255).astype(np.uint8)
+    f = focus.card_framing(img, focus.PROOF_ZOOM, view_w=.5, shade=True)
+    assert f["fy"] < .6, f
+
+
+def test_ground_card_framing_aims_at_the_walkway_not_the_house_behind_it():
+    """Real walkway pair: the after tile showed shrubs and a front door (objects reward 'a house'); for driveway /
+    deck the job is the surface itself."""
+    import numpy as np, focus
+    img = np.zeros((1920, 1080, 3), np.uint8)
+    img[:500] = (200, 200, 205); img[150:420, 600:760] = (60, 80, 120)       # house wall + a door
+    img[500:] = (70, 60, 50)                                                   # dark beds
+    img[350:900, 100:500] = (40, 90, 40)                                       # shrubs
+    for y in range(500, 1920):                                                 # the walkway widening toward us
+        w = 120 + (y - 500) * .35
+        img[y, int(400 - w / 2):int(400 + w / 2)] = (185, 185, 180)
+    img[1100:, 750:] = (60, 120, 40)                                           # lawn
+    f = focus.card_framing(img, focus.PROOF_ZOOM, view_w=.5, shade=True, ground=True)
+    assert f["fy"] > .5 and abs(f["fx"] - .4) < .15, f

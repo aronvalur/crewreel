@@ -125,7 +125,7 @@ def detail_points(after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
     # plants and sky are never what was cleaned, yet they are the most detailed things in most exterior shots
     # (real driveway photos: both close-ups landed on the shrubs). Detail saturates early: concrete grain or a
     # siding edge is enough, a hedge isn't worth more.
-    d = np.minimum(tex, 14) * expo * (1 - ingest.scenery(sm))
+    d = np.minimum(tex, 14) * expo * (1 - ingest.scenery(sm, shade=True))
     vw, vh = int(SW / zoom), int(SH / zoom)
     win = cv2.boxFilter(d, -1, (vw, vh), normalize=True, borderType=cv2.BORDER_CONSTANT)
     ys, xs = np.mgrid[0:SH, 0:SW]
@@ -188,7 +188,7 @@ def proof_point(before, after, zoom=PROOF_ZOOM):
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(s, 2))
 
 
-def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H):
+def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H, shade=False, ground=False):
     """Framing (fx, fy, score) for an end card of footage that couldn't be aligned: no clean-up to aim at, so the
     cleanest wide view — no window/door/roofline sliced by its edges, not lawn or sky, near the middle. The view
     is view_w x view_h of the frame (fractions) at `zoom`: the whole card by default, or one tile of the
@@ -197,12 +197,27 @@ def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H):
     vw, vh = max(2, int(SW * view_w / zoom)), max(2, int(SH * view_h / zoom))
     ys, xs = np.mgrid[0:SH, 0:SW]
     valid = (xs >= vw / 2) & (xs <= SW - vw / 2) & (ys >= vh / 2) & (ys <= SH - vh / 2)
-    frame = 1 - .85 * np.clip(edge_cut(obj, vw, vh) / .35, 0, 1)
+    scen = cv2.boxFilter(ingest.scenery(_small(img), shade), -1, (vw, vh), normalize=True, borderType=cv2.BORDER_REPLICATE)
+    cut = edge_cut(obj, vw, vh)
+    # a subject bigger than the card (a fence, a wall of panels) can't be framed whole: every view of it slices
+    # something, so slicing is judged against the least any view of the job (not lawn/sky) can manage. Without
+    # this the real fence pair's card framed the lawn — the only view that sliced nothing.
+    job = valid & (scen < .3)
+    floor = float(cut[job].min()) if job.any() else 0.
+    frame = 1 - .85 * np.clip((cut - floor) / .35, 0, 1)
     centre = 1 - .3 * np.hypot(xs / SW - .5, ys / SH - .55)
     # a whole window or door inside the card says 'a house' better than plain siding: mild reward for content
     inner = cv2.boxFilter(obj, -1, (vw, vh), normalize=True, borderType=cv2.BORDER_CONSTANT)
-    scen = cv2.boxFilter(ingest.scenery(_small(img)), -1, (vw, vh), normalize=True, borderType=cv2.BORDER_REPLICATE)
     score = np.where(valid, frame * centre * (.8 + .2 * np.clip(inner / .15, 0, 1)) * (1 - .7 * scen), -1)
+    if ground:
+        # driveway / deck: the job is the ground itself. Every view slices a walkway or the deck (it reads as one
+        # big 'object'), and a door inside the card rewards the house behind it — the real walkway's after tile
+        # showed shrubs and a front door. Here: the surface under the middle of the frame, away from plants/sky
+        # and from deep shadow (beds, mulch, shrubs read dark next to paving).
+        dark = cv2.boxFilter(np.clip((90 - cv2.cvtColor(_small(img), cv2.COLOR_RGB2GRAY).astype(np.float32)) / 50, 0, 1),
+                             -1, (vw, vh), normalize=True, borderType=cv2.BORDER_REPLICATE)
+        centre = 1 - .45 * np.hypot(xs / SW - .5, (ys / SH - .62) * 1.2)
+        score = np.where(valid, centre * (1 - .85 * scen) * (1 - .6 * dark), -1)
     y, x = np.unravel_index(int(np.argmax(score)), score.shape)
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(float(score[y, x]), 2))
 

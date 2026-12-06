@@ -314,14 +314,22 @@ def quality_warnings(meta, sample):
     return w
 
 
-def scenery(rgb):
+def scenery(rgb, shade=False):
     """0..1 per pixel: plants (green) or open sky (bright blue) — never what was cleaned, yet usually the most
     detailed or brightest thing in an exterior shot (real photos: windows and close-ups landed on lawn and
-    shrubs). rgb uint8 (h, w, 3)."""
+    shrubs). rgb uint8 (h, w, 3).
+    shade=True (clean 'after' frames only) also counts dark olive as plants: lawn in shade is barely green
+    (real fence pair: Lab a 122, b 143, L 55) and the after half of the end card framed it instead of the fence.
+    Not for 'before' frames: moss and algae — the dirt being cleaned — are dark olive too."""
     lab = cv2.GaussianBlur(cv2.cvtColor(np.ascontiguousarray(rgb), cv2.COLOR_RGB2LAB).astype(np.float32), (0, 0), 2)
     veg = np.clip((128 - lab[..., 1] - 6) / 10, 0, 1)
     sky = np.clip((128 - lab[..., 2] - 8) / 12, 0, 1) * np.clip((lab[..., 0] - 150) / 40, 0, 1)
-    return np.maximum(veg, sky)
+    out = np.maximum(veg, sky)
+    if shade:
+        olive = (np.clip((128 - lab[..., 1] - 2) / 4, 0, 1) * np.clip((lab[..., 2] - 134) / 6, 0, 1)
+                 * np.clip((125 - lab[..., 0]) / 25, 0, 1))
+        out = np.maximum(out, olive)
+    return out
 
 
 def _still(src, max_seconds=None, pw=360, n=7):

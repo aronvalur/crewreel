@@ -9,6 +9,7 @@ Strategy: ORB features + RANSAC similarity (robust to the big colour change
 between dirty and clean), refined with ECC on edge maps. If neither is
 confident we return None and the template falls back to a crossfade.
 """
+import os
 import cv2
 import numpy as np
 
@@ -153,6 +154,7 @@ def estimate(before_rgb, after_rgb):
     # identity that already lines up (a landscape pair cut to one shared window, a tripod) is an alignment too:
     # "must beat identity by .03" only guards the low end, where any transform can edge out noise
     lined_up = base >= LINED_UP and score >= MIN_SCORE
+    if os.environ.get("ALIGN_DEBUG"): print("align dbg", round(base, 3), round(score, 3), round(float(ang), 2), round(float(sc), 3), round(float(shift), 3))
     if (score < max(base + 0.03, MIN_SCORE) and not lined_up) or abs(ang) > 8 or abs(sc - 1) > .1 or shift > .12:
         return None, score
     if tile_agreement(gb, ga, M) < MIN_TILES:

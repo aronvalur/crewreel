@@ -44,7 +44,7 @@ export const TEMPLATES: Template[] = [
   {
     id: "house-wash",
     title: "House wash transformation",
-    length: "20 s",
+    length: "18–20 s",
     blurb: "Green siding, three numbered steps, then a top-down rinse reveal and two close-ups.",
     slots: [
       { name: "before", min: 2.5, label: "Before", kind: "photo-or-video",
