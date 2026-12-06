@@ -535,3 +535,24 @@ def test_before_after_chips_never_cover_the_result_line(tpl, params):
     hits = json.loads(subprocess.run(["node", "-e", OVERLAP_JS, arg], capture_output=True, text=True, check=True,
                                      cwd=ROOT).stdout)
     assert not hits, hits[:3]
+
+
+@pytest.mark.parametrize("tpl", ["house-wash", "roof", "deck", "windows"])
+def test_unaligned_chips_swap_in_one_spot(tpl):
+    """Unaligned: BEFORE shows until the cut, AFTER from it. On deck / windows they sat at opposite sides (left/right
+    of the old split), so the swap read as two labels jumping across the frame."""
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(() => { window.PARAMS = { aligned: false }; });
+      await p.goto('file://' + tpl);
+      await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+      console.log(JSON.stringify(await p.evaluate(() => ['tagA', 'tagB'].map(id => { seek(META.impacts[0]);
+        const r = document.getElementById(id).getBoundingClientRect(); return [r.left, r.top]; }))));
+      await b.close();
+    })();"""
+    (ax, ay), (bx, by) = json.loads(subprocess.run(["node", "-e", js, json.dumps([f"{ROOT}/templates/{tpl}/index.html"])],
+                                                   capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    assert abs(ax - bx) < 2 and abs(ay - by) < 2

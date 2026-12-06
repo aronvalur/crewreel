@@ -113,8 +113,10 @@ window.M = (() => {
   // relayout(), after BIG_ZONE is known.
   const chipsAway = (P, ids) => {
     if (P.aligned) return;
+    const lead = $(ids[0]), x0 = lead ? lead.offsetLeft : 64;   // same spot, so the swap reads as one chip flipping
     for (const id of ids) {
       const e = $(id); if (!e) continue;
+      e.style.left = x0 + "px"; e.style.right = "auto";
       if (window.BIG_ZONE === 1) { e.style.bottom = "auto"; e.style.top = "var(--st)"; }
       else { e.style.top = "auto"; e.style.bottom = "var(--sb)"; }
     }
