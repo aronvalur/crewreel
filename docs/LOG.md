@@ -507,7 +507,9 @@
     everything else ≤ .02 (fence, walkway, deck2, roof, pool, stucco are different views). So a homography path
     would add 1 of 10 real pairs; it needs warpPerspective through Clip / stabilize / focus and a border zoom
     (door's warp leaves a 13 % wedge). Recorded in NEXT #4 with these numbers. Shipped the estimator as a tested
-    diagnostic (`align.estimate_homography`, printed by `realbank render` for unaligned pairs), not in reels yet.
+    diagnostic (`align.estimate_homography`, printed by `realbank render` for unaligned pairs), not in reels yet:
+    the door's warp needs a ~1.29x crop even split halfway — not worth it on a 456 px-wide source.
+- Checked the app at iPhone 13 size (/start, reels, new reel, quote page): clean, nothing to fix this run.
 - Web: `npm ci` + `next build` + the 16 web API tests pass (first full web check since run 18).
 - Checked: whole bank re-rendered (10 sets, contact sheets + end-card frames at full res); cutaudit on stucco and
   siding (cuts only on template beats); full pytest.

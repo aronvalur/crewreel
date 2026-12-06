@@ -14,7 +14,9 @@
    warpPerspective through Clip, stabilize.compose, focus.to_render_space, crop_zoom_for (door leaves a ~13 % wedge
    → maybe meet halfway via H^½, or cap the zoom and fall back). Ship only if the door's rinse split reads clean at
    full res. `align.estimate_homography` exists (diagnostic, tested; realbank prints it per unaligned pair) —
-   wire it in behind the same tile gate.
+   wire it in behind the same tile gate. Caveat measured: the door's H is strong (x .80 / y 1.11) and needs a
+   ~1.29x crop even split halfway (scipy sqrtm of H) — on a low-res source that's mush; on 4K phone video it may
+   be fine. Cap the crop (≤ 1.2x) and fall back to the zoom-through above it.
 5. Before tile of the side-by-side for ground templates: still framed by the generic card framing (fine on the bank
    so far); give it `ground=True` too if a real driveway shows beds/shrubs in the before tile.
 6. Pair window crop at the after's scale (siding at scale .098 of the .10 limit); the guided camera keeps real pairs
