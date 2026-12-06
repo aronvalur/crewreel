@@ -263,3 +263,15 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - Low-res hint no longer repeats "hold the phone upright" (the landscape hint says it); a held landscape crop says
   "framed it on the surface" instead of "followed the action".
 - Push access worked; run 19's patch applied first. No ElevenLabs credits spent.
+
+## Run 21 (2026-12-06)
+- **Pair window offset includes scale**: `ingest._offset` returns (s, dx, dy); scales .86/.9/.94/1/1.06/1.11/1.17
+  (same range as the guided camera's line-up check); a scale other than 1 must beat 1 by 6 %. The after still keeps
+  its own aspect (it was resized to the before's shape — a few % squash on photo pairs of different heights).
+- **Gentle affine** after the similarity in `align.estimate`: accepted when singular values within 6 %, shear < 4 %,
+  corr +.015 and tile agreement no worse. Everything downstream already used warpAffine; `meet_halfway` now takes
+  the principal 2x2 square root (exact for similarities too). Homography stays on NEXT for bigger view changes.
+- **Rinse runs taper**: `run_strength(along) = RUN_WET * (1 - .65 * along^1.3)`, sides blurred 9 px horizontally.
+- Real bank set `siding` (ppressurewash, Flickr, CC BY-SA 2.0; + waynewalterberry siding/ladder, CC BY-SA 2.0).
+  Test only, never ads/landing/showcase. Composite splits accept a measured divider row (`top:500`).
+- No push this run (see NEEDS_ARON #0); saved as `claude/crewreel-patches/run21-2026-12-06.patch`.

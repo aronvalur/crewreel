@@ -447,3 +447,29 @@
 - Grade: A (up from A-): placeholder quality unchanged, but real-footage reels went from broken (boom in every shot,
   sliced split, blank close-ups — a D) to watchable with a real comparison at the CTA (B+), and the camera now
   steers crews toward aligned pairs. Still no customer footage, still not online.
+
+## 2026-12-06 — run 21 (nightly; no push access again → saved as a patch in the project)
+- Self-review: real bank fetched + rendered (stucco, drive consistent with run 20); found a new openly licensed
+  real pair on Openverse (ppressurewash house wash, CC BY-SA, before/after composite) that is shot from *nearly the
+  same spot* — the first one in the bank. Weakest: (1) that pair **failed alignment** (the after is ~10 % closer
+  and to the side; the translation-only pair window framed different windows, shift .21 > .12) — so the one case
+  the rinse reveal exists for fell back to a zoom-through; (2) once forced through, a similarity left the window's
+  right side ~2 % off and the rinse front visibly **broke the window frame**; (3) the rinse **runs read as grey
+  icicles** on real siding (even darkness, hard sides, round tips). Also seen: unaligned house wash holds the same
+  still after for ~6 s (11–17 s) — still on NEXT.
+- Shipped:
+  - `realbank` set **siding** (house wash; composite split at a measured divider row, `top:500`). Bank: 7 sets.
+  - **Pair window searches scale** (`ingest._offset`: 7 scales .86–1.17, a non-1 scale must win by 6 %; after kept
+    at its own aspect, no squash). Siding: rejected → aligned.
+  - **Gentle affine alignment** (`align.estimate`): ECC affine refine after the similarity, kept only when
+    stretch ≤ 6 %, shear < 4 %, +.015 better and no worse tile by tile; `meet_halfway` uses a 2x2 matrix sqrt.
+    Siding score .65 → .75; checkerboard before/after: window frame and siding courses continuous.
+  - **Runs thin out toward their tips** (`render.run_strength`: RUN_WET at the sheet → ~⅓ at the tip) with soft
+    sides: faint wet streaks instead of grey spikes.
+- Checked: the other 6 real sets still (correctly) don't align; siding reel frames at full res (hook teaser, rinse
+  crossing the window, end-card split); full pytest 195 + 16 web skipped (web not built this run) before the runs
+  change; rinse/golden/pipeline re-run after.
+- Tests: 192 → 194 (+ scale-aware pair window on a photo pair a step closer; gentle affine recovered + composes).
+- Grade: A (holds). The aligned path — the product's signature rinse reveal — now works on real pixels for the
+  first time (was: never exercised on real footage; the one candidate pair was rejected). Still no customer
+  footage, still not online.
