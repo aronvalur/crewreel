@@ -275,3 +275,13 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - Real bank set `siding` (ppressurewash, Flickr, CC BY-SA 2.0; + waynewalterberry siding/ladder, CC BY-SA 2.0).
   Test only, never ads/landing/showcase. Composite splits accept a measured divider row (`top:500`).
 - No push this run (see NEEDS_ARON #0); saved as `claude/crewreel-patches/run21-2026-12-06.patch`.
+
+## Run 22 (2026-12-06)
+- Run 21's patch applied from the project first (push works this run).
+- **Held-wide close-ups never replay the reveal** (`P.closeScale` set): aligned roof / deck / windows / house wash
+  hold the after (no second rinse / board wipe / squeegee, no tool sound) — at ~1.2x the close-up is nearly the
+  reveal's own framing and the wall visibly got dirty and clean again (real siding reel, 14–15 s). Driveway keeps its
+  surface-cleaner passes: there the reveal is a split, the passes are the only process shot.
+- **House wash held wide = one result shot, end card 1.5 s sooner** (T.details 17 → 15.5, reel 20 → 18.5 s, CTA VO
+  17.3 → 15.8 s, same take). Two "details" of the same still after kept it on screen 11.2 → 17 s on real unaligned
+  footage. The end card grows out of the one result shot (same framing across the join; cutaudit: a move, no spike).

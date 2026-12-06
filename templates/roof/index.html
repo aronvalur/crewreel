@@ -59,7 +59,7 @@ window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action
   cuts: [T.hook, T.a1, T.action, T.reveal, T.close], impacts: [W1 - .1], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
   poster: P.aligned ? (W0 + W1) / 2 : T.reveal - .6,
-  sfx: (TEASE !== null ? [{ at: TZ.at - .05, dur: TZ.dur + .25, kind: "rinse" }] : []).concat([{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }]).concat(P.aligned && (P.focus || []).length ? [{ at: T.reveal + .2, dur: 1.0, kind: "rinse" }] : []) };
+  sfx: (TEASE !== null ? [{ at: TZ.at - .05, dur: TZ.dur + .25, kind: "rinse" }] : []).concat([{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }]).concat(P.aligned && (P.focus || []).length && P.closeScale === undefined ? [{ at: T.reveal + .2, dur: 1.0, kind: "rinse" }] : []) };
 // unaligned: no tool sound over a still before; one whoosh into the zoom-through cut
 if (!P.aligned) META.sfx = [{ at: TC - .32, dur: .55, kind: "whoosh" }];
 document.documentElement.style.setProperty("--accent", P.accent);
@@ -134,7 +134,7 @@ window.seek = function (t) {
     }
   } else if (t < T.close) {
     const base = closeView(t);
-    if (P.aligned && (P.focus || []).length) {
+    if (P.aligned && (P.focus || []).length && P.closeScale === undefined) {
       const k = inOutCubic(prog(t, T.reveal + .2, T.reveal + 1.1));
       L.push({ src: "before", t: 2.5 + (t - T.reveal), ...base });
       if (k < 1) L.push({ src: "after", t: 2.5 + (t - T.reveal), ...base, ...FRONT, vmask: [-1, -RUN - .1 + (1.2 + 2 * RUN) * k] });
