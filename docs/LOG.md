@@ -473,3 +473,38 @@
 - Grade: A (holds). The aligned path — the product's signature rinse reveal — now works on real pixels for the
   first time (was: never exercised on real footage; the one candidate pair was rejected). Still no customer
   footage, still not online.
+
+## 2026-12-06 — run 22 (nightly)
+- Push works. Applied run 21's patch from the project first (scale-aware pair window, gentle affine, tapered rinse
+  runs; 195 tests pass), pushed, built on it.
+- Self-review (real bank: stucco + siding rendered, contact sheets read). Weakest: (1) **unaligned house wash held
+  the same still after 11.2 → 17 s** (two "details" held wide on blank stucco); (2) on the aligned-but-low-res siding
+  pair the **held-wide close-up rinsed the wall a second time** at ~1.2x — nearly the reveal's own framing, so the
+  wall visibly got dirty and clean again; (3) (found after adding sets) **end-card after tiles framed the wrong
+  thing**: the fence card's after half was all shaded lawn, the walkway card's after half was shrubs + front door.
+- Shipped:
+  - **House wash held wide = one result shot, end card 1.5 s sooner** (reel 20 → 18.5 s, CTA line moves with the
+    card, same VO take). Stucco: the after now holds 4.3 s instead of 5.8, and the side-by-side lands at 15.5 s;
+    cutaudit: the join is a move, no spike.
+  - **Held-wide close-ups never replay the reveal** (house wash, roof, deck, windows; driveway keeps its passes —
+    there the reveal is a split, the passes are the only process shot).
+  - realbank +3 openly licensed composites (fence, deck2, door; ppressurewash CC BY-SA, test only). Bank: 10 sets.
+    On inspection none is truly same-spot (fence ~6 % wider + lower, deck2 rotated, door a step aside) → correctly
+    unaligned. Still 1 of 10 aligns (siding).
+  - **End-card framing**: slicing judged against the best any view of the job allows (a fence fills the card);
+    shaded lawn counts as scenery on after frames (not on befores: moss is dark olive too); driveway/deck frame the
+    after tile on the surface (no reward for doors). Fence after tile: lawn → fence; walkway: shrubs/door →
+    walkway | walkway; deck2: grey boards | golden boards; pool, Maplewood deck, door, siding, stucco, high-rise
+    all end on a readable comparison of the job.
+  - Web: house wash listed as "18–20 s".
+- Checked: whole bank re-rendered (10 sets, contact sheets + end-card frames at full res); cutaudit on stucco and
+  siding (cuts only on template beats); full pytest.
+- Tests: 195 → 203 (+ held-wide card timing, no replayed reveal ×4, frame-filling subject over shaded lawn, ground
+  framing) + 16 web skipped (web not built this run).
+- Self-check notes that changed direction: (a) planned NEXT #3 for house wash only; siding showed the replayed
+  rinse, which every template with a held-wide aligned close-up had → fixed all four; (b) went to Openverse for
+  more same-spot pairs (NEXT #2) — none aligned, but rendering them exposed the end-card framing bug, the bigger
+  win (the end card is the frame where viewers decide); (c) first fix for the fence (shade-aware scenery) alone
+  wasn't enough — the slice penalty saturated on every fence view; fixed the penalty instead of weighting lawn more.
+- Grade: A (holds). Real-footage reels: the ending is now right on every bank set (was wrong on 2 of 10), house
+  wash no longer stalls on one still; still no customer footage, still not online. No ElevenLabs credits spent.

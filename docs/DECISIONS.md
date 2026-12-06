@@ -285,3 +285,15 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **House wash held wide = one result shot, end card 1.5 s sooner** (T.details 17 → 15.5, reel 20 → 18.5 s, CTA VO
   17.3 → 15.8 s, same take). Two "details" of the same still after kept it on screen 11.2 → 17 s on real unaligned
   footage. The end card grows out of the one result shot (same framing across the join; cutaudit: a move, no spike).
+- **Card framing judges slicing against the best the job allows** (`focus.card_framing`): slice penalty measured
+  above the lowest edge-cut of any non-scenery view. A subject bigger than the card (a fence) slices something in
+  every view; without this the real fence card framed the lawn, the only view that sliced nothing.
+- **Shaded lawn is scenery on after frames** (`ingest.scenery(shade=True)`: dark olive, Lab a < 126, b > 134,
+  L < 125). After frames only (card after tile, unaligned close-ups): on before frames moss/algae — the dirt — is
+  dark olive too.
+- **Ground templates (driveway, deck) frame the end-card after tile on the surface** (`ground=True`): centre prior
+  at y .62, no slice penalty, no reward for doors/windows, away from plants/sky/deep shadow. The real walkway card
+  showed shrubs and a front door; now it's walkway | walkway.
+- `ALIGN_DEBUG=1` prints the alignment gate inputs (identity score, best score, angle, scale, shift).
+- Real bank +3 composites (fence, deck2, door; ppressurewash, CC BY-SA 2.0, test only). None aligns: all shot from
+  another spot on inspection (fence ~6 % wider and lower; deck2 rotated; door a step aside).
