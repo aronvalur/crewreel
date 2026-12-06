@@ -30,6 +30,9 @@ SRC = {
     "324be9bb-1d57-40e8-9cf4-39558318b4af": ("Maplewood NJ deck series, Flickr", "CC BY-SA 2.0"),
     "89fd1051-a878-483c-89f1-217ec24e6fbb": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
     "a67a2fd5-9804-4ee8-81e8-5933a923dce4": ("waynewalterberry, Flickr", "CC BY-SA 2.0"),
+    "c0528382-d9f2-444e-8714-2745caebc363": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
+    "f8d55757-909b-4a7c-9452-b2dd6556e344": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
+    "e179cbb3-aaf9-4804-acad-a10c9e28f0e7": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
 }
 HOUSTON = ("https://archive.org/download/CommercialPressureWashingInHoustonTX/"
            "Commercial%20Pressure%20Washing%20in%20Houston%2C%20TX.mp4")   # Pressure Washing America LLC, PD mark
@@ -62,6 +65,22 @@ SETS = {
                               "action1": ("a67a2fd5-9804-4ee8-81e8-5933a923dce4", None),
                               "action2": ("e7d028de-5b43-407f-9020-6c7f1a34a340", None),
                               "action3": ("6f91d54c-ecb1-4e1c-b576-80d57ff19a17", "bottom")}),
+    # run 22: more same-spot composites (fence: vinyl, same tripod-like spot; deck2: railing + boards, same spot;
+    # door: siding + door, a step to the side) -> the aligned paths of house wash and deck on real pixels
+    "fence": ("house-wash", {"before": ("c0528382-d9f2-444e-8714-2745caebc363", "top:509"),
+                             "after": ("c0528382-d9f2-444e-8714-2745caebc363", "bottom:509"),
+                             "action1": ("a67a2fd5-9804-4ee8-81e8-5933a923dce4", None),
+                             "action2": ("e7d028de-5b43-407f-9020-6c7f1a34a340", None),
+                             "action3": ("6f91d54c-ecb1-4e1c-b576-80d57ff19a17", "bottom")}),
+    "deck2": ("deck", {"before": ("f8d55757-909b-4a7c-9452-b2dd6556e344", "top:510"),
+                       "after": ("f8d55757-909b-4a7c-9452-b2dd6556e344", "bottom:510"),
+                       "action1": ("324be9bb-1d57-40e8-9cf4-39558318b4af", None),
+                       "action2": ("324be9bb-1d57-40e8-9cf4-39558318b4af", None)}),
+    "door": ("house-wash", {"before": ("e179cbb3-aaf9-4804-acad-a10c9e28f0e7", "left:456"),
+                            "after": ("e179cbb3-aaf9-4804-acad-a10c9e28f0e7", "right:456"),
+                            "action1": ("a67a2fd5-9804-4ee8-81e8-5933a923dce4", None),
+                            "action2": ("e7d028de-5b43-407f-9020-6c7f1a34a340", None),
+                            "action3": ("6f91d54c-ecb1-4e1c-b576-80d57ff19a17", "bottom")}),
     "highrise": ("house-wash", {"before": ("houston@21", None), "action1": ("houston@30", None),
                                 "action2": ("houston@44", None), "action3": ("houston@58", None),
                                 "after": ("houston@74.5", None)}),
