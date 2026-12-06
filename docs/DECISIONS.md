@@ -302,4 +302,8 @@ Every run reads this file and follows it. Reverse a decision only with a written
   covered "Same day." for ~.7 s in house wash, roof, deck, windows). Aligned: tags finish fading by W1+.2, before
   the first word rises. Test sweeps every frame of every template (reel, feed, aligned) for chip/text overlap.
   Unaligned chips share one spot (the first chip's left edge) so the swap reads as one chip flipping.
+- **Homography is a diagnostic first** (`align.estimate_homography`: SIFT 4000, ratio .75, RANSAC 4 px seeded,
+  ≥ 8 inliers, same tile gate, cover ≥ .75). Printed by `realbank render` (`CREWREEL_HOMOG=1`) for every pair the
+  renderer can't align; not used for reels until the warp runs through Clip / stabilize / focus and a door-like
+  pair's rinse reads clean at full res. Bank: it would align the door pair (.55) only.
 - No ElevenLabs credits spent this run.

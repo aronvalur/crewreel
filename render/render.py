@@ -589,6 +589,9 @@ def main():
     pfile = os.path.join(work, "params.json")
     json.dump(params, open(pfile, "w"))
     print(f"align: ok={al['ok']} score={al['score']:.2f} zoom={al['zoom']:.3f}")
+    if os.environ.get("CREWREEL_HOMOG") and not al["ok"] and b and a:   # diagnostic only (realbank): would H align it?
+        Hh, ht, hc = align.estimate_homography(first_frame(b), first_frame(a))
+        print(f"homography: {'would align' if Hh is not None else 'no'} tiles={ht:.2f} cover={hc:.2f}")
 
     # VO take: split per line and time every word BEFORE drawing, so captions can follow the voice
     vo_clips = None

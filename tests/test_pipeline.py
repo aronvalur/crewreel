@@ -109,3 +109,22 @@ def test_render_two_seconds(tmp_path):
     assert (v["width"], v["height"]) == (1080, 1920)
     assert int(v["nb_frames"]) == 60
     assert any(s["codec_type"] == "audio" for s in info["streams"])
+
+
+def test_homography_diagnostic_lines_up_a_step_to_the_side():
+    """A crew back on site a step to the side: the wall in another perspective (real 'door' pair). The diagnostic
+    homography recovers it and the tile gate agrees; a different view stays rejected."""
+    rng = np.random.default_rng(1)
+    wall = np.full((1920, 1080, 3), 200, np.uint8)
+    for _ in range(260):                                                   # siding, a door, fixtures: corners
+        x, y = rng.integers(0, 1000), rng.integers(0, 1850)
+        w_, h_ = rng.integers(20, 120), rng.integers(10, 80)
+        wall[y:y + h_, x:x + w_] = rng.integers(30, 180, 3)
+    H = np.array([[1.02, .03, -25], [.01, 1.0, 10], [2e-5, 0, 1]])        # a step to the side
+    after = (cv2.warpPerspective(wall, np.linalg.inv(H), (1080, 1920), borderMode=cv2.BORDER_REFLECT) * .85 + 30).astype(np.uint8)
+    Hf, tiles, cover = align.estimate_homography(wall, after)
+    assert Hf is not None and tiles > .5 and cover > .9
+    pts = np.float32([[[200, 300]], [[900, 1700]], [[540, 960]]])
+    np.testing.assert_allclose(cv2.perspectiveTransform(pts, Hf), cv2.perspectiveTransform(pts, H), atol=3)
+    other = np.full_like(wall, 120); other[::40] = 30                       # stripes: nothing in common
+    assert align.estimate_homography(wall, other)[0] is None

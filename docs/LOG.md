@@ -506,12 +506,14 @@
     **door .13 → .62** (a step aside; door, lamp and siding courses line up in the overlay), Maplewood deck .12,
     everything else ≤ .02 (fence, walkway, deck2, roof, pool, stucco are different views). So a homography path
     would add 1 of 10 real pairs; it needs warpPerspective through Clip / stabilize / focus and a border zoom
-    (door's warp leaves a 13 % wedge). Recorded in NEXT #4 with these numbers.
+    (door's warp leaves a 13 % wedge). Recorded in NEXT #4 with these numbers. Shipped the estimator as a tested
+    diagnostic (`align.estimate_homography`, printed by `realbank render` for unaligned pairs), not in reels yet.
 - Web: `npm ci` + `next build` + the 16 web API tests pass (first full web check since run 18).
 - Checked: whole bank re-rendered (10 sets, contact sheets + end-card frames at full res); cutaudit on stucco and
   siding (cuts only on template beats); full pytest.
 - Tests: 195 → 222 (+ held-wide card timing, no replayed reveal ×4, frame-filling subject over shaded lawn, ground
-  framing, chip/text overlap ×15, chips swap in one spot ×4) + 16 web, all pass.
+  framing, chip/text overlap ×15, chips swap in one spot ×4, homography diagnostic)
+  + 16 web: 239 pass. (The full run caught `H` shadowing the canvas-height constant in render.py — renamed.)
 - Self-check notes that changed direction: (a) planned NEXT #3 for house wash only; siding showed the replayed
   rinse, which every template with a held-wide aligned close-up had → fixed all four; (b) went to Openverse for
   more same-spot pairs (NEXT #2) — none aligned, but rendering them exposed the end-card framing bug, the bigger

@@ -13,7 +13,8 @@
    540-wide crops, same tile gate): door .13 → .62 (would align), siding .79, Maplewood deck .12, rest ≤ .02. Needs
    warpPerspective through Clip, stabilize.compose, focus.to_render_space, crop_zoom_for (door leaves a ~13 % wedge
    → maybe meet halfway via H^½, or cap the zoom and fall back). Ship only if the door's rinse split reads clean at
-   full res; homog script idea is in LOG run 22.
+   full res. `align.estimate_homography` exists (diagnostic, tested; realbank prints it per unaligned pair) —
+   wire it in behind the same tile gate.
 5. Before tile of the side-by-side for ground templates: still framed by the generic card framing (fine on the bank
    so far); give it `ground=True` too if a real driveway shows beds/shrubs in the before tile.
 6. Pair window crop at the after's scale (siding at scale .098 of the .10 limit); the guided camera keeps real pairs

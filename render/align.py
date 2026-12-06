@@ -80,8 +80,8 @@ def tile_agreement(gb, ga, M, nx=3, ny=5):
         w = np.clip(m / (np.percentile(m, 70) + 1e-6), 0, 1)
         return np.cos(2 * th) * w, np.sin(2 * th) * w, w
     h, w = gb.shape
-    aw = cv2.warpAffine(ga, M, (w, h))
-    valid = cv2.warpAffine(np.ones_like(ga), M, (w, h)) > 0
+    aw = _warp(ga, M, (w, h))
+    valid = _warp(np.ones_like(ga), M, (w, h)) > 0
     B, A = orient(gb), orient(aw)
     out = []
     for i in range(ny):
@@ -94,6 +94,45 @@ def tile_agreement(gb, ga, M, nx=3, ny=5):
             den = np.sqrt(((B[2][sl] * v) ** 2).sum() * ((A[2][sl] * v) ** 2).sum()) + 1e-6
             out.append(num / den)
     return float(np.median(out)) if out else 0.0
+
+
+def _warp(img, M, size):
+    """warpAffine for a 2x3 M, warpPerspective for a 3x3 homography."""
+    M = np.asarray(M, np.float64)
+    return cv2.warpPerspective(img, M, size) if M.shape == (3, 3) else cv2.warpAffine(img, M, size)
+
+
+def estimate_homography(before_rgb, after_rgb, min_inliers=8, min_cover=.75):
+    """Diagnostic for the next alignment step (not used by the renderer yet): a crew back on site a step to the
+    side sees the wall in a different perspective, which no similarity/affine lines up (real 'door' pair: tile
+    agreement .13 with the best similarity, .62 with a homography). SIFT + ratio test + RANSAC at WORK size.
+    -> (H 3x3 float64 mapping after -> before in full-res px, or None, tile agreement, cover) where cover is the
+    share of the before frame the warped after still fills."""
+    h, w = before_rgb.shape[:2]
+    s = WORK / w
+    size = (WORK, int(h * s))
+    gb = cv2.cvtColor(cv2.resize(before_rgb, size, interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY)
+    ga = cv2.cvtColor(cv2.resize(after_rgb, size, interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY)
+    sift = cv2.SIFT_create(4000)
+    kb, db = sift.detectAndCompute(gb, None)
+    ka, da = sift.detectAndCompute(ga, None)
+    if db is None or da is None or len(kb) < min_inliers or len(ka) < min_inliers:
+        return None, 0.0, 0.0
+    good = [m for m, n in (p for p in cv2.BFMatcher().knnMatch(da, db, k=2) if len(p) == 2) if m.distance < .75 * n.distance]
+    if len(good) < min_inliers:
+        return None, 0.0, 0.0
+    src = np.float32([ka[m.queryIdx].pt for m in good])
+    dst = np.float32([kb[m.trainIdx].pt for m in good])
+    cv2.setRNGSeed(0)                                            # same pair -> same answer
+    H, inl = cv2.findHomography(src, dst, cv2.RANSAC, 4.0)
+    if H is None or inl is None or int(inl.sum()) < min_inliers:
+        return None, 0.0, 0.0
+    cover = float((_warp(np.ones_like(ga), H, size) > 0).mean())
+    tiles = tile_agreement(gb, ga, H)
+    S = np.diag([s, s, 1.0])
+    Hf = np.linalg.inv(S) @ H @ S
+    ok = tiles >= MIN_TILES and cover >= min_cover
+    return (Hf if ok else None), float(tiles), cover
 
 
 def estimate(before_rgb, after_rgb):
