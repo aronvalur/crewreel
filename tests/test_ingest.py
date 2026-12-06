@@ -225,3 +225,26 @@ def test_landscape_photo_pair_shares_the_window_too(tmp_path):
     fa = cv2.imread(str(tmp_path / "a.png"), 0).astype(np.float32)
     win = lambda f: (f[:900, :800] < 70).mean(0)                             # where the windows are, per column
     assert np.corrcoef(win(fb), win(fa))[0, 1] > .9                          # the same windows in both crops
+
+
+def test_landscape_photo_pair_a_step_closer_still_shares_the_window_and_aligns(tmp_path):
+    """The first real same-spot pair (a house wash) has the after shot ~10 % closer and well to the side. With a
+    translation-only offset the two 9:16 windows landed on different windows of the wall (shift .21) and the pair
+    lost its rinse reveal; the offset search now includes a step closer / further back."""
+    from PIL import Image
+    import align
+    base = wall()                                                            # 360 x 1000
+    dirt = np.zeros_like(base); dirt[:, 100:700] = 45
+    b = (base - dirt)[:, 60:700]                                             # 640 wide view
+    big = cv2.resize(base, None, fx=1.1, fy=1.1, interpolation=cv2.INTER_AREA)   # after: a step closer...
+    y0 = (big.shape[0] - 360) // 2
+    a = big[y0:y0 + 360, 200:840]                                            # ...and to the side
+    for name, g in (("before.jpg", b), ("after.jpg", a)):
+        Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)).convert("RGB").save(tmp_path / name, quality=95)
+    xb, xa = ingest.pair_window(str(tmp_path / "before.jpg"), str(tmp_path / "after.jpg"))
+    # the before window's centre column, in the after view: ((xb*640 + 60) * 1.1 - 200) / 640
+    assert abs(xa - ((xb * 640 + 60) * 1.1 - 200) / 640) < .03
+    ingest.ingest(str(tmp_path / "before.jpg"), str(tmp_path / "b.png"), fixed_x=xb)
+    ingest.ingest(str(tmp_path / "after.jpg"), str(tmp_path / "a.png"), fixed_x=xa)
+    rgb = lambda p: cv2.cvtColor(cv2.imread(str(p)), cv2.COLOR_BGR2RGB)
+    assert align.plan_alignment(rgb(tmp_path / "b.png"), rgb(tmp_path / "a.png"))["ok"]

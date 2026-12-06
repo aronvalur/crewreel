@@ -30,10 +30,10 @@ def test_ragged_mask_follows_the_sheet_and_slope():
     for x in (10, R.W // 3, R.W // 2, R.W - 10):
         sheet = .5 * R.H + s * (x - R.W / 2) + amp * sh[x]
         front = .5 * R.H + s * (x - R.W / 2) + amp * f[x]
-        assert al[int(sheet - 5), x, 0] > .99 and al[int(max(front, sheet) + 5), x, 0] < .01
+        assert al[int(sheet - 5), x, 0] > .99 and al[int(max(front, sheet) + 5), x, 0] < .03   # run sides spread a few px
     x = int(np.argmax(f - sh))                         # inside the longest run: a faint dark streak, not a reveal
     y = int(.5 * R.H + s * (x - R.W / 2) + amp * (sh[x] + f[x]) / 2)
-    assert abs(al[y, x, 0] - R.RUN_WET) < .02 and img[y, x, 0] < 1
+    assert abs(al[y, x, 0] - float(R.run_strength(.5))) < .02 and img[y, x, 0] < 1
 
 
 def test_wet_film_only_just_behind_the_front():
@@ -59,7 +59,10 @@ def test_runs_ahead_of_the_sheet_are_not_lit():
     tip = int(.5 * R.H + amp * f[x]) - 8              # inside the run, near its tip
     under = np.full(3, 100.)
     out = under * (1 - al[tip, x]) + img[tip, x] * al[tip, x]
-    assert 80 < out[0] < 92                           # the dirt there, a little darker (wet), never brighter
+    assert 85 < out[0] < 98                           # the dirt there, a little darker (wet), never brighter
+    root = int(.5 * R.H + amp * sh[x]) + 12           # where the run leaves the sheet: wetter than at its tip
+    out_root = under * (1 - al[root, x]) + img[root, x] * al[root, x]
+    assert out_root[0] < out[0] - 4
 
 
 def roof_plan(params, ts, tpl="roof"):
@@ -214,4 +217,4 @@ def test_water_shows_only_on_the_surface_being_cleaned():
     assert al[tip, x, 0] < .01 and abs(img[behind, x, 0] - 100) < .5
     dirty = np.full((R.H, R.W, 3), 70, np.float32)
     img, al = R.render_layer(L, {"x": Flat()}, dirty)
-    assert al[tip, x, 0] > .1 and img[behind, x, 0] < 97
+    assert al[tip, x, 0] > .03 and img[behind, x, 0] < 97          # near its tip a run is thin (run_strength)

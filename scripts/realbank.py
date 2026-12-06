@@ -28,11 +28,14 @@ SRC = {
     "023d9070-04bc-4494-83d4-710f7a3ff39e": ("Maplewood NJ deck series, Flickr", "CC BY-SA 2.0"),
     "f7676316-4208-4afd-b90b-1998816ef175": ("Maplewood NJ deck series, Flickr", "CC BY-SA 2.0"),
     "324be9bb-1d57-40e8-9cf4-39558318b4af": ("Maplewood NJ deck series, Flickr", "CC BY-SA 2.0"),
+    "89fd1051-a878-483c-89f1-217ec24e6fbb": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
+    "a67a2fd5-9804-4ee8-81e8-5933a923dce4": ("waynewalterberry, Flickr", "CC BY-SA 2.0"),
 }
 HOUSTON = ("https://archive.org/download/CommercialPressureWashingInHoustonTX/"
            "Commercial%20Pressure%20Washing%20in%20Houston%2C%20TX.mp4")   # Pressure Washing America LLC, PD mark
 
-# set -> (template, {slot: (source id | "houston@<start s>", split)}); split: None | "top" | "bottom" | "left" | "right"
+# set -> (template, {slot: (source id | "houston@<start s>", split)}); split: None | "top" | "bottom" | "left" | "right",
+# optionally ":<px>" where the composite's divider is not at the middle (e.g. "top:500")
 SETS = {
     "drive": ("driveway", {"before": ("3a3f2ce1-5d6a-499b-b900-43d53a7161f7", "left"),
                            "after": ("3a3f2ce1-5d6a-499b-b900-43d53a7161f7", "right"),
@@ -53,6 +56,12 @@ SETS = {
                       "after": ("f7676316-4208-4afd-b90b-1998816ef175", None),
                       "action1": ("324be9bb-1d57-40e8-9cf4-39558318b4af", None),
                       "action2": ("324be9bb-1d57-40e8-9cf4-39558318b4af", None)}),
+    # siding: the first real pair shot from (nearly) the same spot -> exercises the aligned path on real pixels
+    "siding": ("house-wash", {"before": ("89fd1051-a878-483c-89f1-217ec24e6fbb", "top:500"),
+                              "after": ("89fd1051-a878-483c-89f1-217ec24e6fbb", "bottom:500"),
+                              "action1": ("a67a2fd5-9804-4ee8-81e8-5933a923dce4", None),
+                              "action2": ("e7d028de-5b43-407f-9020-6c7f1a34a340", None),
+                              "action3": ("6f91d54c-ecb1-4e1c-b576-80d57ff19a17", "bottom")}),
     "highrise": ("house-wash", {"before": ("houston@21", None), "action1": ("houston@30", None),
                                 "action2": ("houston@44", None), "action3": ("houston@58", None),
                                 "after": ("houston@74.5", None)}),
@@ -87,8 +96,10 @@ def fetch():
             im = cv2.imread(os.path.join(raw, src + ".jpg"))
             h, w = im.shape[:2]
             m = 6                                            # skip the composite's divider line
-            im = {"top": im[:h // 2 - m], "bottom": im[h // 2 + m:], "left": im[:, :w // 2 - m],
-                  "right": im[:, w // 2 + m:], None: im}[split]
+            side, _, at = (split or "").partition(":")
+            c = int(at) if at else (h if side in ("top", "bottom") else w) // 2
+            im = {"top": im[:c - m], "bottom": im[c + m:], "left": im[:, :c - m],
+                  "right": im[:, c + m:], "": im}[side]
             cv2.imwrite(os.path.join(d, slot + ".jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 95])
     print("bank ->", os.path.join(CC, "bank"))
 

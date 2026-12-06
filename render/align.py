@@ -25,7 +25,7 @@ def _edges(img):
     return cv2.GaussianBlur(e, (0, 0), 2).astype(np.float32) / 255.0, g
 
 
-def _pyramid_ecc(eb, ea, M, levels=(4, 2, 1)):
+def _pyramid_ecc(eb, ea, M, levels=(4, 2, 1), motion=cv2.MOTION_EUCLIDEAN):
     """Refine M (maps after->before, cv2.warpAffine convention) with ECC.
     ECC solves the inverse map (before coords -> after coords), so invert around it."""
     M = cv2.invertAffineTransform(M).astype(np.float32)
@@ -35,7 +35,7 @@ def _pyramid_ecc(eb, ea, M, levels=(4, 2, 1)):
         a = cv2.resize(ea, None, fx=1 / lv, fy=1 / lv, interpolation=cv2.INTER_AREA)
         Ml = M.copy(); Ml[:, 2] /= lv
         try:
-            _, Ml = cv2.findTransformECC(b, a, Ml, cv2.MOTION_EUCLIDEAN, crit, None, 3)
+            _, Ml = cv2.findTransformECC(b, a, Ml, motion, crit, None, 3)
             M = Ml.copy(); M[:, 2] *= lv
         except cv2.error:
             pass
@@ -157,10 +157,37 @@ def estimate(before_rgb, after_rgb):
         return None, score
     if tile_agreement(gb, ga, M) < MIN_TILES:
         return None, score
+    # the crew stood a little more square-on, or a little higher, the second time: on the first real same-spot
+    # pair (a house wash) the best similarity matched the lattice and the window's left side but left its right
+    # side ~2 % of the frame off, and the rinse front visibly broke the window frame as it crossed. A gentle
+    # affine (a little shear / one-axis stretch, nothing a camera can't do) takes up most of a small viewpoint
+    # change; kept only when it lines up clearly better everywhere and stays close to a similarity.
+    Ma = _pyramid_ecc(eb, ea, M.copy(), levels=(2, 1), motion=cv2.MOTION_AFFINE)
+    if _gentle(Ma) and corr(Ma) > score + .015 and tile_agreement(gb, ga, Ma) >= tile_agreement(gb, ga, M):
+        M, score = Ma, corr(Ma)
     Mf = M.copy()
     Mf[:, 2] /= s
     # zoom in slightly so warped borders never show
     return Mf, score
+
+
+def _gentle(M, aniso=1.06, shear=.04):
+    """True when M's linear part is close to a similarity: singular values within 6 % of each other (one-axis
+    stretch) and less than 4 % shear (a viewpoint a step to the side, not a different view)."""
+    L = np.asarray(M, np.float64)[:, :2]
+    s1, s2 = np.linalg.svd(L, compute_uv=False)
+    if not np.all(np.isfinite(L)) or s2 <= 0 or s1 / s2 > aniso:
+        return False
+    sc = np.sqrt(abs(np.linalg.det(L)))
+    R = L / sc
+    return abs(R[0, 1] + R[1, 0]) < shear
+
+
+def _sqrt2(L):
+    """Principal square root of a 2x2 matrix with positive real eigenvalues (close to a rotation-scale):
+    sqrt(L) = (L + sqrt(det) I) / sqrt(tr + 2 sqrt(det))."""
+    d = np.sqrt(np.linalg.det(L))
+    return (L + d * np.eye(2)) / np.sqrt(np.trace(L) + 2 * d)
 
 
 def crop_zoom_for(M, w, h):
@@ -181,10 +208,8 @@ def crop_zoom_for(M, w, h):
 def meet_halfway(M):
     """Split after->before transform M into (Mb, Ma) so BOTH clips move half-way.
     Halves the zoom needed to hide borders compared with warping only the after clip."""
-    th = np.arctan2(M[1, 0], M[0, 0]) / 2
-    sc = np.sqrt(np.hypot(M[0, 0], M[1, 0]))
-    Rh = sc * np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]], np.float32)
-    th_ = np.linalg.solve(Rh + np.eye(2), M[:, 2])
+    Rh = _sqrt2(np.asarray(M, np.float64)[:, :2])      # similarity or gentle affine: half of it each way
+    th_ = np.linalg.solve(Rh + np.eye(2), np.asarray(M, np.float64)[:, 2])
     Ah = np.c_[Rh, th_].astype(np.float32)           # after -> midpoint
     Bh = cv2.invertAffineTransform(Ah).astype(np.float32)  # before -> midpoint
     return Bh, Ah

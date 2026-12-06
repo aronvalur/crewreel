@@ -308,7 +308,10 @@ def render_layer(L, clips, under=None):
             if rag:   # water cleans where the sheet has passed; a run ahead of it only wets the dirt (darker streak)
                 on = np.clip((sheet - ys) / g1 + .5, 0, 1)
                 soft = np.clip((y1 - sheet) / 24, 0, 1)    # a streak's sides fade (thin water at its edges)
-                run = np.clip(np.clip((y1 - ys) / g1 + .5, 0, 1) - on, 0, 1) * soft * RUN_WET * gate
+                along = np.clip((ys - sheet) / np.maximum(y1 - sheet, 1), 0, 1)   # 0 at the sheet .. 1 at the tip
+                run = np.clip(np.clip((y1 - ys) / g1 + .5, 0, 1) - on, 0, 1) * soft * run_strength(along)
+                # water has no hard sides: a run's edges spread a few px into the dirt
+                run = cv2.blur(run.astype(np.float32), (9, 1)) * gate
                 cover = on + (1 - on) * run
                 img = img * (on / np.maximum(cover, 1e-6))[..., None]
                 a = a * (top * cover)[..., None]
@@ -363,6 +366,13 @@ def passes_alpha(p):
 
 _FRONTS = {}
 RUN_WET = .16   # how much a run of water darkens the dirty surface it runs over (it wets the grime, it doesn't clean it)
+
+
+def run_strength(along):
+    """How much a run darkens the dirt, from where it leaves the sheet (along=0: RUN_WET) to its tip (along=1: about
+    a third of that). On the first real aligned pair (siding) runs of even strength with a round end read as grey
+    icicles hanging off the front; real water thins out as it runs ahead, so the streak fades toward its end."""
+    return RUN_WET * (1 - .65 * np.power(along, 1.3))
 
 
 def _front(seed):

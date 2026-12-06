@@ -49,6 +49,23 @@ def test_meet_halfway_composes_to_full_transform():
     np.testing.assert_allclose(np.linalg.inv(full(Mb)) @ full(Ma), full(M), atol=1e-3)
 
 
+def test_align_takes_up_a_small_viewpoint_change_with_a_gentle_affine():
+    """A crew back on site stands a little more square-on: a one-axis stretch no similarity can match (the real
+    house-wash pair broke the window frame at the rinse front). The gentle affine lines it up."""
+    b, _ = synthetic_pair(0, 0, 0)
+    S = np.float32([[1.035, .015, -30], [0, .99, 12]])                      # wider, a touch of shear
+    a = (cv2.warpAffine(b, cv2.invertAffineTransform(S), (1080, 1920), borderMode=cv2.BORDER_REFLECT) * .8 + 40).astype(np.uint8)
+    M, score = align.estimate(b, a)
+    assert M is not None, score
+    np.testing.assert_allclose(M[:, :2], S[:, :2], atol=.008)                # stretch + shear recovered
+    g = lambda x: cv2.cvtColor(x, cv2.COLOR_RGB2GRAY)[300:-300, 300:-300].astype(np.float32)
+    assert np.corrcoef(g(cv2.warpAffine(a, M, (1080, 1920))).ravel(), g(b).ravel())[0, 1] > .95
+    Mb, Ma = align.meet_halfway(M)                                          # half each way, still composes
+    full = lambda A: np.vstack([A, [0, 0, 1]])
+    np.testing.assert_allclose(np.linalg.inv(full(Mb)) @ full(Ma), full(M), atol=1e-3)
+    assert not align._gentle(np.float32([[1, .12, 0], [0, 1, 0]]))          # a different view stays rejected
+
+
 def test_audio_mix_without_vo(tmp_path):
     out = audio.build_mix({"duration": 4, "cuts": [1, 2], "impacts": [2]}, str(tmp_path / "m.wav"), str(tmp_path))
     d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out],

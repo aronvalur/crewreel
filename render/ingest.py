@@ -391,33 +391,48 @@ def _orient(g, q=1):
     return np.cos(2 * th) * w, np.sin(2 * th) * w, w
 
 
-def _offset(gb, ga, max_x=.35, max_y=.25):
-    """Camera offset (dx, dy) in px of the after view against the before (after content at x sits at x - dx in
-    before), by brute-force orientation agreement on a quarter-size grid refined at full size; None when no
-    offset makes the edges agree. Phase correlation locked onto the lift's boom (the strongest, most coherent
-    edges in frame) instead of the wall."""
+SCALES = (.86, .9, .94, 1.0, 1.06, 1.11, 1.17)   # after vs before: one or two steps closer / further back
+
+
+def _offset(gb, ga, max_x=.35, max_y=.25, scales=SCALES):
+    """Camera offset of the after view against the before: (s, dx, dy) with after content at pixel x (of `ga`, its own
+    size) sitting at s*x - dx in before (px of gb), by brute-force orientation agreement on a quarter-size grid
+    refined at full size; None when no offset makes the edges agree. Phase correlation locked onto the lift's boom
+    (the strongest, most coherent edges in frame) instead of the wall.
+    The scale matters: a crew back on site stands a step closer or further (the first real same-spot pair, a house
+    wash from ppressurewash, is 10 % closer and 20 % to the side); translation alone put the two 9:16 windows on
+    different windows of the wall and the pair then failed alignment (shift .21 > .12). Another scale has to beat
+    1.0 by 6 % so that a same-distance pair never trades its exact offset for a near miss."""
     def score(B, A, dx, dy):
-        h, w = B[0].shape
-        xb0, xa0 = max(0, -dx), max(0, dx)
-        yb0, ya0 = max(0, -dy), max(0, dy)
-        ww, hh = w - abs(dx), h - abs(dy)
-        if ww < w * .4 or hh < h * .5:
+        hb, wb = B[0].shape
+        ha, wa = A[0].shape
+        x0, x1 = max(0, -dx), min(wb, wa - dx)               # overlap in before coords (A at x -> x - dx)
+        y0, y1 = max(0, -dy), min(hb, ha - dy)
+        if x1 - x0 < wb * .4 or y1 - y0 < hb * .5:
             return -1
-        sb = lambda a: a[yb0:yb0 + hh, xb0:xb0 + ww]
-        sa = lambda a: a[ya0:ya0 + hh, xa0:xa0 + ww]
+        sb = lambda a: a[y0:y1, x0:x1]
+        sa = lambda a: a[y0 + dy:y1 + dy, x0 + dx:x1 + dx]
         num = (sb(B[0]) * sa(A[0]) + sb(B[1]) * sa(A[1])).sum()
         return float(num / (np.sqrt((sb(B[2]) ** 2).sum() * (sa(A[2]) ** 2).sum()) + 1e-6))
     q = 4
-    Bq, Aq = _orient(gb, q), _orient(ga, q)
+    Bq = _orient(gb, q)
     h, w = Bq[0].shape
-    best = max(((score(Bq, Aq, dx, dy), dx, dy) for dx in range(-int(w * max_x), int(w * max_x) + 1)
-                for dy in range(-int(h * max_y), int(h * max_y) + 1)), key=lambda c: c[0])
+    found = []
+    for sc in scales:
+        gs = cv2.resize(ga, (max(8, round(ga.shape[1] * sc)), max(8, round(ga.shape[0] * sc))), interpolation=cv2.INTER_AREA)
+        Aq = _orient(gs, q)
+        cx, cy = (Aq[0].shape[1] - w) // 2, (Aq[0].shape[0] - h) // 2      # search around "centres line up"
+        best = max(((score(Bq, Aq, dx, dy), dx, dy)
+                    for dx in range(cx - int(w * max_x), cx + int(w * max_x) + 1)
+                    for dy in range(cy - int(h * max_y), cy + int(h * max_y) + 1)), key=lambda c: c[0])
+        found.append((best[0] * (1 if sc == 1.0 else 1 / 1.06), sc, gs, best))
+    _, sc, gs, best = max(found, key=lambda f: f[0])
     if best[0] < .15:
         return None
-    B1, A1 = _orient(gb), _orient(ga)
+    B1, A1 = _orient(gb), _orient(gs)
     _, dx, dy = max(((score(B1, A1, best[1] * q + i, best[2] * q + j), best[1] * q + i, best[2] * q + j)
                      for i in range(-q, q + 1) for j in range(-q, q + 1)), key=lambda c: c[0])
-    return float(dx), float(dy)
+    return float(sc), float(dx), float(dy)
 
 
 def pair_window(before_src, after_src, max_seconds=None):
@@ -435,14 +450,14 @@ def pair_window(before_src, after_src, max_seconds=None):
     if sb is None or sa is None:
         return None
     (gb, ab), (ga, aa) = sb, sa
+    mo_a = _still.motion
     h, w = gb.shape
-    ga = cv2.resize(ga, (w, h), interpolation=cv2.INTER_AREA)
     blur = lambda g, k: cv2.GaussianBlur(g, (0, 0), k)
-    off = _offset(gb, ga)
+    off = _offset(gb, ga)                                        # ga at its own aspect (no squash to the before's)
     if off is None:
         return None
-    dx, dy = off
-    M = np.float32([[1, 0, -dx], [0, 1, -dy]])                  # after content -> before coordinates
+    sc, dx, dy = off
+    M = np.float32([[sc, 0, -dx], [0, sc, -dy]])                 # after content -> before coordinates
     ga_w = cv2.warpAffine(ga, M, (w, h), borderMode=cv2.BORDER_REPLICATE)
     valid = cv2.warpAffine(np.ones_like(ga), M, (w, h)) > .5
     b1, a1 = blur(gb, 1.5), blur(ga_w, 1.5)
@@ -457,7 +472,7 @@ def pair_window(before_src, after_src, max_seconds=None):
     agree = np.clip(N / (D + 1e-6), 0, 1)
     xs = (np.arange(len(N)) + k / 2) / w
     # what moves during either clip (the bucket, the spray, the crew) is never the before/after's subject
-    ma = cv2.warpAffine(cv2.resize(_still.motion, (w, h)), M, (w, h))
+    ma = cv2.warpAffine(mo_a, M, (w, h))
     Mo = box(cv2.GaussianBlur(mb + ma, (0, 0), 3))
     calm = (1 - Mo / (Mo.max() + 1e-6)) ** 2 if Mo.max() > 1e-3 * h * k else 1
     # lawn and sky agree perfectly between visits and change a little with the light: not the job
@@ -467,7 +482,7 @@ def pair_window(before_src, after_src, max_seconds=None):
     if agree[i] < .15:
         return None
     xb = float(xs[i])
-    return xb, float(np.clip(xb + dx / w, 0, 1))
+    return xb, float(np.clip((xb * w + dx) / sc / ga.shape[1], 0, 1))
 
 
 def ingest(src, out, max_seconds=None, fixed_x=None):
