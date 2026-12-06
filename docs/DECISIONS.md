@@ -301,3 +301,5 @@ Every run reads this file and follows it. Reverse a decision only with a written
   unaligned reveal both chips sit in the zone the result line isn't in and swap in place on the cut (the AFTER chip
   covered "Same day." for ~.7 s in house wash, roof, deck, windows). Aligned: tags finish fading by W1+.2, before
   the first word rises. Test sweeps every frame of every template (reel, feed, aligned) for chip/text overlap.
+  Unaligned chips share one spot (the first chip's left edge) so the swap reads as one chip flipping.
+- No ElevenLabs credits spent this run.
