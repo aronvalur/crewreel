@@ -574,7 +574,10 @@ def main():
         half = focus.card_framing(fr, z, view_w=.5, shade=True, ground=ground)   # after: shaded lawn isn't the job either
         params["proof"] = dict(half, fx=round(max(.5 / z, half["fx"] - .25 / z), 3))
         if b:
-            params["proofBefore"] = focus.card_framing(fb, 1.12, view_w=1, view_h=.6455)
+            near = focus.matched_y(fb, fr, half["fy"])   # the before tile shows what the after tile shows
+            params["proofBefore"] = focus.card_framing(fb, 1.12, view_w=1, view_h=.6455, ground=ground, near_fy=near)
+            print("card:", f"after ({half['fx']:.2f},{half['fy']:.2f})", f"before ({params['proofBefore']['fx']:.2f},"
+                  f"{params['proofBefore']['fy']:.2f})", "near" if near is not None else "own framing")
         params["focus"] = focus.detail_points(fr)       # close-ups on real detail, not a fixed (maybe blown-out) spot
         print("focus (after only):", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
     # close-ups that would show nothing: a punch-in on blank clean surface (unaligned, no detail found) or on a

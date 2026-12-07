@@ -71,9 +71,21 @@ def edge_cut(obj, vw, vh):
         if ye > ys and xe > xs:
             out[ys:ye, xs:xe] = a[ys + dy:ye + dy, xs + dx:xe + dx]
         return out
-    top, bot = shift(hl, -(vh // 2), 0), shift(hl, vh // 2, 0)
-    lef, rig = shift(vl, 0, -(vw // 2)), shift(vl, 0, vw // 2)
+    # the view covers rows y - vh//2 .. y - vh//2 + vh - 1 (same for columns): its bottom/right borders are the last
+    # rows/columns INSIDE it. Reading one past them made a view flush with the frame's bottom or right edge look
+    # like it sliced nothing there (0 outside) — real fence: both end-card tiles slid down onto the lawn.
+    top, bot = shift(hl, -(vh // 2), 0), shift(hl, vh - vh // 2 - 1, 0)
+    lef, rig = shift(vl, 0, -(vw // 2)), shift(vl, 0, vw - vw // 2 - 1)
     return (top + bot + lef + rig) / 4
+
+
+def fits(obj, vw, vh):
+    """Objectness of things a vw x vh view could hold whole. A surface that fills more than the view in both
+    directions (a white fence across a wide shot, a wall of siding) is the subject itself: a crop edge through it
+    slices nothing. A grey opening with the view-sized box keeps exactly those surfaces; what's left — windows,
+    doors, a lattice band, a roofline — is what an edge must not cut."""
+    big = cv2.morphologyEx(obj, cv2.MORPH_OPEN, np.ones((vh, vw), np.uint8))
+    return np.clip(obj - big, 0, 1)
 
 
 def change_points(before, after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
@@ -188,17 +200,19 @@ def proof_point(before, after, zoom=PROOF_ZOOM):
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(s, 2))
 
 
-def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H, shade=False, ground=False):
+def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H, shade=False, ground=False, near_fy=None):
     """Framing (fx, fy, score) for an end card of footage that couldn't be aligned: no clean-up to aim at, so the
     cleanest wide view — no window/door/roofline sliced by its edges, not lawn or sky, near the middle. The view
     is view_w x view_h of the frame (fractions) at `zoom`: the whole card by default, or one tile of the
-    side-by-side card (endcard.js: before in the left tile, after's right half)."""
+    side-by-side card (endcard.js: before in the left tile, after's right half).
+    near_fy: where the other tile's subject sits in this frame (matched_y): views centred near it win ties, so the
+    two tiles show the same thing. Dull lawn and grey trees read as neither scenery nor object on a 'before'."""
     obj = objectness(img)
     vw, vh = max(2, int(SW * view_w / zoom)), max(2, int(SH * view_h / zoom))
     ys, xs = np.mgrid[0:SH, 0:SW]
     valid = (xs >= vw / 2) & (xs <= SW - vw / 2) & (ys >= vh / 2) & (ys <= SH - vh / 2)
     scen = cv2.boxFilter(ingest.scenery(_small(img), shade), -1, (vw, vh), normalize=True, borderType=cv2.BORDER_REPLICATE)
-    cut = edge_cut(obj, vw, vh)
+    cut = edge_cut(fits(obj, vw, vh), vw, vh)
     # a subject bigger than the card (a fence, a wall of panels) can't be framed whole: every view of it slices
     # something, so slicing is judged against the least any view of the job (not lawn/sky) can manage. Without
     # this the real fence pair's card framed the lawn — the only view that sliced nothing.
@@ -218,8 +232,23 @@ def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H, shade=False, 
                              -1, (vw, vh), normalize=True, borderType=cv2.BORDER_REPLICATE)
         centre = 1 - .45 * np.hypot(xs / SW - .5, (ys / SH - .62) * 1.2)
         score = np.where(valid, centre * (1 - .85 * scen) * (1 - .6 * dark), -1)
+    if near_fy is not None:
+        score = np.where(valid, score * (1 - 1.2 * np.clip(np.abs(ys / SH - near_fy), 0, .5)), -1)
     y, x = np.unravel_index(int(np.argmax(score)), score.shape)
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(float(score[y, x]), 2))
+
+
+def matched_y(before, after, fy, min_score=.12):
+    """Height fy (0..1) of the after frame, mapped into the before frame by the camera offset between the two
+    visits (ingest._offset: a step closer / higher), or None when the views don't share enough structure to say
+    (different views of the job: real stucco and roof pairs score < .1, the a-step-lower fence .16)."""
+    g = lambda im: cv2.cvtColor(cv2.resize(im, (360, 640), interpolation=cv2.INTER_AREA),
+                                cv2.COLOR_RGB2GRAY).astype(np.float32)
+    off = ingest._offset(g(before), g(after))
+    if off is None or ingest._offset.score < min_score:
+        return None
+    s, _, dy = off
+    return float(np.clip((s * fy * 640 - dy) / 640, 0, 1))
 
 
 def busy_profile(img):

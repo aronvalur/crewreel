@@ -289,3 +289,72 @@ def test_ground_card_framing_aims_at_the_walkway_not_the_house_behind_it():
     img[1100:, 750:] = (60, 120, 40)                                           # lawn
     f = focus.card_framing(img, focus.PROOF_ZOOM, view_w=.5, shade=True, ground=True)
     assert f["fy"] > .5 and abs(f["fx"] - .4) < .15, f
+
+
+def test_edge_cut_reads_the_last_row_inside_a_view_flush_with_the_frame():
+    """Off by one: the bottom/right borders were read one past the view, outside the frame (0) for a view flush with
+    the bottom or right edge, so those views looked like they sliced nothing there and won (real fence: both
+    end-card tiles slid down onto the lawn; 6 of 9 real before tiles sat flush on the bottom)."""
+    import numpy as np, focus
+    obj = np.zeros((focus.SH, focus.SW), np.float32)
+    obj[-1, :] = 1                                              # something along the frame's very last row
+    obj[:, -1] = 1                                              # and its last column
+    vw, vh = 60, 80
+    cut = focus.edge_cut(obj, vw, vh)
+    y, x = focus.SH - vh // 2, focus.SW // 2                    # bottom border = the frame's last row
+    assert cut[y, x] > .2, cut[y, x]
+    y, x = focus.SH // 2, focus.SW - vw // 2                    # right border = the frame's last column
+    assert cut[y, x] > .2, cut[y, x]
+
+
+def test_fits_drops_a_surface_bigger_than_the_view_and_keeps_a_window():
+    """A white fence across the whole shot is the subject: an edge through it slices nothing. A window the view could
+    hold whole still counts."""
+    import numpy as np, focus
+    obj = np.zeros((focus.SH, focus.SW), np.float32)
+    obj[100:350, :] = 1                                         # frame-wide panel, taller than the view
+    obj[30:60, 100:140] = 1                                     # a window
+    f = focus.fits(obj, 120, 140)
+    assert f[200, 50:220].max() < .05
+    assert f[45, 120] > .9
+
+
+def test_card_framing_of_a_frame_filling_fence_shows_the_fence_not_the_lawn_edge():
+    """Real fence after: white panels fill the frame's width over the middle; every view through them used to count
+    as slicing, so the tile hugged the panel's bottom edge with the lawn under it (~45 % lawn)."""
+    import numpy as np, focus
+    img = np.zeros((1920, 1080, 3), np.uint8)
+    img[:330] = (70, 72, 70)                                          # grey trees
+    img[330:440] = (205, 195, 160)                                    # house behind
+    img[440:1150] = (232, 234, 236)                                   # vinyl fence, wider than the frame
+    for y in range(470, 560, 30):
+        img[y:y + 12, :] = (150, 150, 150)                            # lattice band
+    for x in range(80, 1080, 300):
+        img[440:1150, x:x + 40] = (245, 246, 248)                     # posts
+        img[1100:1150, x - 10:x + 50] = (200, 200, 200)               # post feet
+    img[1150:] = (52, 58, 32)                                         # lawn in shade
+    f = focus.card_framing(img, focus.PROOF_ZOOM, view_w=.5, shade=True)
+    vh = focus.PROOF_H / focus.PROOF_ZOOM
+    # the tile sits on the fence: not in the lawn, not up in the trees/house (was: top-right corner, flush)
+    assert f["fy"] + vh / 2 < 1150 / 1920 + .02 and f["fy"] - vh / 2 > 330 / 1920, f
+
+
+def test_matched_y_follows_a_step_lower_and_near_fy_pulls_the_before_tile():
+    """The side-by-side tiles should show the same thing. A before shot a step lower (content sits higher in the
+    frame) maps the after tile's height up; unrelated views give None (own framing)."""
+    import numpy as np, cv2, focus
+    rng = np.random.default_rng(3)
+    base = (rng.random((1100, 600)) * 255).astype(np.uint8)
+    base = cv2.GaussianBlur(base, (0, 0), 6)
+    base = cv2.normalize(base, None, 0, 255, cv2.NORM_MINMAX)
+    tex = cv2.cvtColor(cv2.resize(base, (1200, 2200)), cv2.COLOR_GRAY2RGB)
+    after = cv2.resize(tex[100:2020, 60:1140], (1080, 1920))
+    before = cv2.resize(tex[250:2170, 60:1140], (1080, 1920))     # the same wall, the camera 150 px lower
+    y = focus.matched_y(before, after, .5)
+    assert y is not None and abs(y - (.5 - 150 / 1920)) < .03, y
+    other = cv2.resize(cv2.flip(tex, -1)[100:2020, 60:1140], (1080, 1920))
+    assert focus.matched_y(other, after, .5) is None
+    flat = np.full((1920, 1080, 3), 200, np.uint8)
+    lo = focus.card_framing(flat, 1.12, view_w=1, view_h=.6455, near_fy=.62)
+    hi = focus.card_framing(flat, 1.12, view_w=1, view_h=.6455, near_fy=.32)
+    assert lo["fy"] > hi["fy"] + .2, (lo, hi)

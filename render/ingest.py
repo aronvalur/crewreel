@@ -438,8 +438,8 @@ def _offset(gb, ga, max_x=.35, max_y=.25, scales=SCALES):
     if best[0] < .15:
         return None
     B1, A1 = _orient(gb), _orient(gs)
-    _, dx, dy = max(((score(B1, A1, best[1] * q + i, best[2] * q + j), best[1] * q + i, best[2] * q + j)
-                     for i in range(-q, q + 1) for j in range(-q, q + 1)), key=lambda c: c[0])
+    _offset.score, dx, dy = max(((score(B1, A1, best[1] * q + i, best[2] * q + j), best[1] * q + i, best[2] * q + j)
+                                 for i in range(-q, q + 1) for j in range(-q, q + 1)), key=lambda c: c[0])
     return float(sc), float(dx), float(dy)
 
 
