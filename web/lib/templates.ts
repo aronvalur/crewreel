@@ -65,7 +65,7 @@ export const TEMPLATES: Template[] = [
   {
     id: "roof",
     title: "Roof soft wash",
-    length: "18 s",
+    length: "16–18 s",
     blurb: "The streaked roof, the soft wash, then a ridge-to-gutter rinse reveal and a close-up.",
     slots: [
       { name: "before", min: 3, label: "Before", kind: "photo-or-video",
@@ -85,7 +85,7 @@ export const TEMPLATES: Template[] = [
   {
     id: "windows",
     title: "Window cleaning",
-    length: "16 s",
+    length: "15–16 s",
     blurb: "The spotted glass, scrub and squeegee, then a squeegee-pull reveal and a close-up.",
     slots: [
       { name: "before", min: 3, label: "Before", kind: "photo-or-video",
@@ -105,7 +105,7 @@ export const TEMPLATES: Template[] = [
   {
     id: "deck",
     title: "Deck cleaning",
-    length: "16 s",
+    length: "15–16 s",
     blurb: "The grey deck, wash and brighten, then a board-by-board reveal and a close-up.",
     slots: [
       { name: "before", min: 3, label: "Before", kind: "photo-or-video",

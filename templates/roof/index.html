@@ -41,6 +41,16 @@ const P = Object.assign({
   ]
 }, window.PARAMS || {});
 const T = { hook: 2.8, a1: 5.4, action: 8.0, reveal: 13.0, close: 15.0, total: 18.0 };
+// Close-up held wide (nothing to punch into, or a low-res after): a separate close-up would be the same still after
+// again at nearly the reveal's framing (real roof: the after held 10.3 -> 15 s). The end card grows straight out of
+// the reveal's last frame instead, sooner; the CTA line moves with it (same VO take). As house wash (run 22).
+const HELD = P.closeScale !== undefined;
+if (HELD) {
+  const dt = T.close - T.reveal;
+  P.vo = P.vo.map(l => l.at >= T.close ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
+  T.close = T.reveal; T.total = +(T.total - dt).toFixed(2);
+}
+const REVEAL_END = { src: "after", t: 1.5 + (T.reveal - T.action) * .4, zoom: 1.07, fx: .5, fy: .5 };   // its last frame
 const W0 = T.action + .5, W1 = T.action + 2.4;          // rinse wipe runs ridge -> gutter
 // the rinse front: a sheet of water with runs ahead of it (compositor 'ragged'), a wet film just behind it, and
 // tilted like the shingle courses when the renderer measured them (a roof is rarely filmed square-on)
@@ -56,7 +66,7 @@ const LANE = Object.assign({}, FRONT, { ragged: { amp: 70, seed: 3 } });
 const TC = W1 - .1;                    // the reveal's impact; unaligned footage cuts here
 const TAGS_OUT = P.aligned ? W1 : W1 + .7;   // after a cut the AFTER tag needs a moment to be read
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2"],
-  cuts: [T.hook, T.a1, T.action, T.reveal, T.close], impacts: [W1 - .1], vo: P.vo,
+  cuts: [T.hook, T.a1, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [W1 - .1], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
   poster: P.aligned ? (W0 + W1) / 2 : T.reveal - .6,
   sfx: (TEASE !== null ? [{ at: TZ.at - .05, dur: TZ.dur + .25, kind: "rinse" }] : []).concat([{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }]).concat(P.aligned && (P.focus || []).length && P.closeScale === undefined ? [{ at: T.reveal + .2, dur: 1.0, kind: "rinse" }] : []) };
@@ -146,7 +156,7 @@ window.seek = function (t) {
       L.push({ src: "after", t: 2.5 + (t - T.reveal), ...base });
     }
   } else {
-    L.push(...EndCard.layers(t, T.close, { src: "after", t: 2.5 + (T.close - T.reveal), ...closeView(T.close) }));
+    L.push(...EndCard.layers(t, T.close, HELD ? REVEAL_END : { src: "after", t: 2.5 + (T.close - T.reveal), ...closeView(T.close) }));
   }
   window.__plan = { layers: L };
 

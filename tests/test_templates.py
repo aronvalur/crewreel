@@ -457,8 +457,7 @@ def plan_layers(tpl, params, ts):
     return json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
 
 
-@pytest.mark.parametrize("tpl,t", [("driveway", 11.5), ("house-wash", 15.0), ("roof", 14.5), ("deck", 13.0),
-                                   ("windows", 13.0)])
+@pytest.mark.parametrize("tpl,t", [("driveway", 11.5), ("house-wash", 15.0)])
 def test_close_ups_hold_wide_when_there_is_nothing_to_punch_into(tpl, t):
     """Real unaligned footage of a clean wall: two 1.6x close-ups of blank beige. P.closeScale (set by the renderer
     when no detail is found or the after is low-res) turns the punch-in into a calm result hold."""
@@ -484,7 +483,7 @@ def test_house_wash_held_wide_skips_the_repeat_detail_and_lands_the_card_sooner(
     assert abs(z(r["frames"][1]) - z(r["frames"][2])) < .05
 
 
-@pytest.mark.parametrize("tpl,t", [("house-wash", 14.5), ("roof", 13.6), ("deck", 12.2), ("windows", 12.2)])
+@pytest.mark.parametrize("tpl,t", [("house-wash", 14.5)])
 def test_held_wide_close_up_does_not_replay_the_reveal(tpl, t):
     """Aligned but low-res after: the close-up holds ~1.2x, nearly the reveal's own framing. Rinsing / wiping it
     again there showed the wall get dirty and clean a second time (real siding reel, 14-15 s): hold the result."""
@@ -493,6 +492,28 @@ def test_held_wide_close_up_does_not_replay_the_reveal(tpl, t):
     assert any(l["src"] == "before" for l in full["frames"][0]["layers"])
     assert {l["src"] for l in held["frames"][0]["layers"]} == {"after"}
     assert len(held["meta"]["sfx"]) < len(full["meta"]["sfx"])
+
+
+@pytest.mark.parametrize("aligned", [False, True])
+@pytest.mark.parametrize("tpl,cut,dt", [("roof", 13.0, 2.0), ("deck", 11.8, 1.6), ("windows", 11.8, 1.6)])
+def test_held_wide_reveal_grows_straight_into_the_end_card(tpl, cut, dt, aligned):
+    """Held-wide close-up (blank surface / low-res after) in roof, deck, windows: the 'close-up' was the same still
+    after again at nearly the reveal's framing (real roof reel: the after held 10.3 -> 15 s, a jump cut at 13 s
+    into the same picture). No separate shot: the card grows out of the reveal's last frame, dt sooner, CTA with it."""
+    P = dict(aligned=aligned, focus=[{"fx": .4, "fy": .6, "score": 5}])
+    base = plan_at(tpl, P, [0])["meta"]
+    r = plan_at(tpl, dict(P, closeScale=.35), [cut - .04, cut + .04])
+    meta = r["meta"]
+    assert abs(meta["duration"] - (base["duration"] - dt)) < 1e-6
+    assert meta["cuts"][-1] == cut and len(set(meta["cuts"])) == len(meta["cuts"])
+    assert abs(meta["vo"][-1]["at"] - (base["vo"][-1]["at"] - dt)) < 1e-6 and meta["vo"][2] == base["vo"][2]
+    pre, post = r["frames"]
+    assert not any("box" in l for l in pre["layers"]) and any("box" in l for l in post["layers"])
+    # the card starts as exactly the reveal's picture: the same after, same zoom, nothing replayed
+    a = [l for l in pre["layers"] if l["src"] == "after" and not l.get("blur") and "mask" not in l][-1]
+    b = [l for l in post["layers"] if l["src"] == "after" and "box" in l][-1]
+    assert abs(a["zoom"] - b["zoom"]) < .03 and abs(a.get("fx", .5) - b.get("fx", .5)) < .02
+    assert abs(a.get("fy", .5) - b.get("fy", .5)) < .02
 
 
 OVERLAP_JS = """
