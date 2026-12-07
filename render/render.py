@@ -567,17 +567,27 @@ def main():
         pp = params["proof"]
         print("proof:", f"({pp['fx']:.2f},{pp['fy']:.2f}) {pp['score']:.0f}" if pp else "none (close-up point)")
     if not al["ok"] and a:
-        # side-by-side end card (two framings can't share a divider): the after's subject sits in the card's
-        # right half, the before gets its own tile on the left (endcard.js)
+        # side-by-side end card (two framings can't share a divider): the after lands filling the card on its own
+        # framing, then slides into the right tile while the before wipes into the left (endcard.js). Both tiles
+        # show their frame at the same scale (was: the after at ~2x the before's magnification — half the frame
+        # in a half-card tile vs the whole before frame — so the fence after tile was a blank panel beside a
+        # before with post + lattice), and at the same subject size when the visits share structure.
         z = focus.PROOF_ZOOM
         ground = os.path.basename(os.path.normpath(args.template)) in GROUND    # the job is the surface underfoot
-        half = focus.card_framing(fr, z, view_w=.5, shade=True, ground=ground)   # after: shaded lawn isn't the job either
-        params["proof"] = dict(half, fx=round(max(.5 / z, half["fx"] - .25 / z), 3))
+        params["proof"] = focus.card_framing(fr, z, shade=True, ground=ground)   # after: shaded lawn isn't the job either
         if b:
-            near = focus.matched_y(fb, fr, half["fy"])   # the before tile shows what the after tile shows
-            params["proofBefore"] = focus.card_framing(fb, 1.12, view_w=1, view_h=.6455, ground=ground, near_fy=near)
-            print("card:", f"after ({half['fx']:.2f},{half['fy']:.2f})", f"before ({params['proofBefore']['fx']:.2f},"
-                  f"{params['proofBefore']['fy']:.2f})", "near" if near is not None else "own framing")
+            off = focus.matched(fb, fr)
+            zb, za = focus.tile_zooms(off[0] if off else None)
+            tile = focus.card_framing(fr, za, view_w=1, view_h=focus.TILE_H, shade=True, ground=ground)
+            params["proofAfter"] = dict(tile, zoom=round(za, 3))
+            near = focus.matched_y(fb, fr, tile["fy"], off=off)   # the before tile shows what the after tile shows
+            pb = focus.card_framing(fb, zb, view_w=1, view_h=focus.TILE_H, ground=ground, near_fy=near)
+            params["proofBefore"] = dict(pb, zoom=round(zb, 3))
+            # the card lands on the after alone: on the tile's subject, so the slide into the tile keeps it in view
+            # (door: the landing framed blank siding above the door, which only appeared once the tile formed)
+            params["proof"] = focus.card_framing(fr, z, shade=True, ground=ground, near_fy=tile["fy"])
+            print("card:", f"after ({tile['fx']:.2f},{tile['fy']:.2f}) x{za:.2f}", f"before ({pb['fx']:.2f},"
+                  f"{pb['fy']:.2f}) x{zb:.2f}", f"matched s={off[0]:.2f}" if off else "own framing")
         params["focus"] = focus.detail_points(fr)       # close-ups on real detail, not a fixed (maybe blown-out) spot
         print("focus (after only):", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
     # close-ups that would show nothing: a punch-in on blank clean surface (unaligned, no detail found) or on a

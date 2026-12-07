@@ -238,17 +238,42 @@ def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H, shade=False, 
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(float(score[y, x]), 2))
 
 
-def matched_y(before, after, fy, min_score=.12):
-    """Height fy (0..1) of the after frame, mapped into the before frame by the camera offset between the two
-    visits (ingest._offset: a step closer / higher), or None when the views don't share enough structure to say
-    (different views of the job: real stucco and roof pairs score < .1, the a-step-lower fence .16)."""
+def matched(before, after, min_score=.12):
+    """Camera offset between the two visits (ingest._offset on 360x640 greys): (s, dx, dy) with after content at
+    (x, y) sitting at (s*x - dx, s*y - dy) in the before (s < 1: the after was shot closer), or None when the views
+    don't share enough structure to say (different views of the job: real stucco and roof pairs score < .1, the
+    a-step-lower fence .16)."""
     g = lambda im: cv2.cvtColor(cv2.resize(im, (360, 640), interpolation=cv2.INTER_AREA),
                                 cv2.COLOR_RGB2GRAY).astype(np.float32)
     off = ingest._offset(g(before), g(after))
     if off is None or ingest._offset.score < min_score:
         return None
+    return off
+
+
+def matched_y(before, after, fy, min_score=.12, off=False):
+    """Height fy (0..1) of the after frame, mapped into the before frame (matched), or None. `off`: a matched()
+    result already computed (None = unmatched)."""
+    if off is False:
+        off = matched(before, after, min_score)
+    if off is None:
+        return None
     s, _, dy = off
     return float(np.clip((s * fy * 640 - dy) / 640, 0, 1))
+
+
+TILE_ZOOM, TILE_H, TILE_ZMAX = 1.12, .6455, 1.3   # side-by-side tile: frame width / 1.12 in a 488 x 560 box
+
+
+def tile_zooms(s):
+    """(before zoom, after zoom) for the side-by-side tiles so the job shows at the same size in both: the visit
+    shot from further back is magnified by the scale between them (s from matched; < 1 = after closer), capped
+    at TILE_ZMAX (a low-res still pushed further is mush). Unmatched views: both at TILE_ZOOM."""
+    if not s:
+        return TILE_ZOOM, TILE_ZOOM
+    if s < 1:
+        return min(TILE_ZOOM / s, TILE_ZMAX), TILE_ZOOM
+    return TILE_ZOOM, min(TILE_ZOOM * s, TILE_ZMAX)
 
 
 def busy_profile(img):

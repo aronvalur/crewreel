@@ -268,3 +268,61 @@ def test_unaligned_card_framing_avoids_lawn():
     img[:, :540] = (60, 150, 50)                                              # lawn on the left half
     f = focus.card_framing(img, focus.PROOF_ZOOM, view_w=.5)
     assert f["fx"] > .5
+
+
+def test_side_by_side_tiles_show_both_visits_at_the_same_scale():
+    """The after used to stay at card scale in the right half (half the frame, ~1.0 px/px) beside a before tile
+    showing its whole frame width (~.5 px/px): a 2x mismatch, so the job looked twice as big in the after (fence:
+    a blank panel beside post + lattice). With proofAfter the after slides into its own tile: same box size, same
+    magnification, its own framing, and it stays right of the divider."""
+    import render
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(() => { window.PARAMS = { aligned: false, proof: { fx: .4, fy: .5 },
+          proofBefore: { fx: .6, fy: .45, zoom: 1.12 }, proofAfter: { fx: .3, fy: .55, zoom: 1.12 } }; });
+      await p.goto('file://' + process.argv.at(-1));
+      console.log(JSON.stringify(await p.evaluate(() =>
+        [.3, .9, 2.5].map(e => EndCard.layers(13.4 + e, 13.4)))));
+      await b.close();
+    })();"""
+    early, mid, late = json.loads(subprocess.run(["node", "-e", js, f"{ROOT}/templates/house-wash/index.html"],
+                                  capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    tiles = lambda L: ([l for l in L if l.get("src") == "before" and "box" in l],
+                       [l for l in L if l.get("src") == "after" and "box" in l])
+    bef, aft = tiles(late)
+    assert len(bef) == 1 and len(aft) == 1
+    mb, ma = render.box_mag(bef[0]["box"], bef[0]["zoom"]), render.box_mag(aft[0]["box"], aft[0]["zoom"])
+    assert abs(mb / ma - 1) < .03, (mb, ma)                                   # same scale (was ~2x)
+    assert abs(aft[0]["box"][2] - bef[0]["box"][2]) < 2                       # mirrored tiles
+    div = bef[0]["mask"][1]
+    assert abs(aft[0]["mask"][0] - div) < 1e-6                                # the after starts at the divider
+    assert (aft[0]["fx"], aft[0]["fy"]) == (.3, .55)                          # its own tile framing
+    # the card still lands as the after alone, on the card framing; mid-wipe the after is between the two
+    _, a0 = tiles(early)
+    assert len(a0) == 1 and "mask" not in a0[0]
+    _, am = tiles(mid)
+    assert render.box_mag(am[0]["box"], am[0]["zoom"]) > ma * 1.05
+
+
+def test_tile_zooms_magnify_the_visit_shot_from_further_back():
+    import focus
+    assert focus.tile_zooms(None) == (focus.TILE_ZOOM, focus.TILE_ZOOM)
+    zb, za = focus.tile_zooms(.9)                     # after a step closer: magnify the before
+    assert abs(zb - focus.TILE_ZOOM / .9) < 1e-6 and za == focus.TILE_ZOOM
+    zb, za = focus.tile_zooms(1.11)                   # after further back: magnify the after
+    assert zb == focus.TILE_ZOOM and abs(za - focus.TILE_ZOOM * 1.11) < 1e-6
+    assert focus.tile_zooms(.5)[0] == focus.TILE_ZMAX  # capped
+
+
+def test_matched_scale_reads_an_after_shot_a_step_closer():
+    import cv2, focus
+    rng = np.random.default_rng(5)
+    base = cv2.GaussianBlur((rng.random((1100, 600)) * 255).astype(np.uint8), (0, 0), 6)
+    base = cv2.normalize(base, None, 0, 255, cv2.NORM_MINMAX)
+    tex = cv2.cvtColor(cv2.resize(base, (1200, 2200)), cv2.COLOR_GRAY2RGB)
+    before = cv2.resize(tex[140:2060, 60:1140], (1080, 1920))
+    after = cv2.resize(tex[230:1970, 109:1091], (1080, 1920))   # the middle ~91 %: a step closer
+    off = focus.matched(before, after)
+    assert off is not None and abs(off[0] - .9) < .03, off

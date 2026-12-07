@@ -133,7 +133,7 @@ def render(names):
                             "--vo-take", os.path.join(ROOT, "assets", "vo", tpl + "_blain.mp3")],
                            capture_output=True, text=True, env=dict(os.environ, CREWREEL_HOMOG="1"))
         keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
-                                                                    "panes", "colour", "close-ups", "homography"))]
+                                                                    "panes", "colour", "close-ups", "homography", "card"))]
         print(f"== {name} ({tpl}) rc={r.returncode}", *keep, sep="\n  ")
         if not r.returncode:   # one contact sheet per reel (1 frame/s, two rows): what to look at first
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(out, name + ".mp4"), "-vf",

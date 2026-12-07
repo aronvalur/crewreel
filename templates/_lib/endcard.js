@@ -119,13 +119,25 @@ window.EndCard = (() => {
       L.push({ src: 'before', ...inCard });
       L.push({ src: 'after', ...inCard, mask: [x > 0 ? (box[0] + x * box[2]) / 1080 : -1, 2] });
     } else {
-      L.push({ src: 'after', ...inCard });
+      const push = .05 * M.inOutSine(M.prog(e, 1.2, 3.2));
+      const pa = P.proofBefore && P.proofAfter;
+      if (pa && x > 0) {
+        // the after makes room: its box's left edge rides the divider (extended by the corner radius under the
+        // before, so no rounded notch shows at the seam) and its framing eases from the card's to its own tile's,
+        // so both tiles end at the same scale — a whole frame width each (renderer: proofAfter / proofBefore)
+        const u = M.clamp(x / .5), left = box[0] + x * box[2] - g.r * u;
+        const ab = [left, box[1], box[0] + box[2] - left, box[3]];
+        const tz = (pa.zoom || 1.12) + push;
+        L.push({ src: 'after', t: at, box: ab, radius: g.r, feather: 1.5,
+                 zoom: Math.exp(Math.log(z) * (1 - u) + Math.log(tz) * u),
+                 fx: fx + (pa.fx - fx) * u, fy: fy + (pa.fy - fy) * u, mask: [(box[0] + x * box[2]) / 1080, 2] });
+      } else L.push({ src: 'after', ...inCard });
       if (P.proofBefore && x > 0) {
         // the before's own tile: left half of the card (+ the corner radius, hidden past the divider), framed on
         // its own subject, revealed by the same divider wipe; a slow push of its own
         const pb = P.proofBefore, bw = box[2] * .5 + g.r;
         L.push({ src: 'before', t: at, box: [box[0], box[1], bw, box[3]], radius: g.r, feather: 1.5,
-                 zoom: 1.12 + .05 * M.inOutSine(M.prog(e, 1.2, 3.2)), fx: pb.fx, fy: pb.fy,
+                 zoom: (pb.zoom || 1.12) + push, fx: pb.fx, fy: pb.fy,
                  mask: [-1, (box[0] + x * box[2]) / 1080] });
       }
     }
