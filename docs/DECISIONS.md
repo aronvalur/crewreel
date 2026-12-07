@@ -316,3 +316,12 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **The before tile shows what the after tile shows** when the two visits share structure (`ingest._offset` score
   >= .12): the after tile's height mapped into the before is a prior (x(1 - 1.2*|dy|)), not a lock. Different views
   keep their own framing. Ground templates frame both tiles as ground.
+
+## Run 24 (2026-12-07)
+- **Side-by-side tiles at equal scale**: unaligned end card = after lands alone on the card, then slides into its own
+  tile (`proofAfter`) as the before wipes in; each tile shows a whole frame width at `TILE_ZOOM` 1.12. Matched
+  visits: the visit shot from further back is magnified by the measured scale, capped 1.3 (`focus.tile_zooms`).
+  The card's landing framing is pulled toward the after tile's subject.
+- **Held wide = no close-up shot** (all templates except driveway, whose passes are its process shot): the end card
+  grows from the reveal's last frame; CTA VO line shifts with it. Templates' listed lengths become ranges.
+- No ElevenLabs credits spent this run.

@@ -532,3 +532,36 @@
   `card_framing(near_fy=)` so the before tile shows what the after tile shows (gated on `_offset` score >= .12);
   ground templates frame the before tile as ground. Fence: no lawn in either tile; door in both tiles.
 - Tests: 222 -> 226. Grade: A (holds).
+
+## 2026-12-07 — run 24 (nightly)
+- Push works. Applied run 23's patch from the project first (edge_cut off-by-one, `focus.fits`, before tile follows
+  the after tile; 227 tests pass), pushed, built on it.
+- Self-review (real bank: all 10 sets rendered, contact sheets + end frames at full res). Weakest:
+  (1) **side-by-side end card showed the two visits at different scales**: the after stayed at card scale in the
+  right half (~1.0 canvas px per frame px) beside a before tile showing its whole frame width (~.5) — a 2x
+  mismatch on every unaligned reel. Fence: blank panel (after) vs post + lattice (before); door bigger in the after.
+  (2) **held-wide reels sat on the same still after ~5 s** with a jump cut into the same picture (roof 10.3 -> 15 s,
+  fence/house wash 11.2 -> 15.5 s); run 22 had only trimmed house wash. (3) bank-only: house-wash hook says
+  "Green siding?" over a fence (contractor edits the hook; left).
+- Shipped:
+  - **Equal-scale side-by-side**: the card lands on the after alone, then the after slides into its own right tile
+    (box edge rides the divider, framing eases to its tile's) while the before wipes into the left. Both tiles show
+    a whole frame width at the same scale; when the visits share structure (`focus.matched`, `_offset` score >= .12)
+    the further-back visit is magnified by the measured scale (`focus.tile_zooms`, cap 1.3). The landing frames the
+    tile's subject (door: was blank siding above the door). Bank: door + lamp same size in both tiles, fence post +
+    lattice in both, walkway/pool/deck/highrise comparable; roof/stucco keep own framing (different views).
+    Checked the scale: door scores equal at 1.17 and 1.32 (homography ~1.25) -> capped 1.3 is right.
+  - **Held wide = no separate close-up** in roof, deck, windows and house wash: the end card grows straight out of
+    the reveal's last frame; reels 2 s (roof 16 s), 1.6 s (deck/windows 14.8 s), 3 s (house wash 17 s) shorter;
+    CTA VO line moves with the card (same takes, no credits). One shared test for all four. Web lengths updated.
+  - realbank prints the `card:` line (tile framings, zooms, matched scale).
+- Checked: full bank end frames; door/fence transition strips (5 fps); roof + fence join strips; web `npm ci` +
+  `next build` + 16 web tests.
+- Tests: 227 -> 244 (all pass incl. web).
+- Self-check notes that changed direction: (a) planned NEXT #10 (soft low-res after tile) — measuring the tiles
+  showed the 2x scale mismatch, a bigger and systematic flaw; (b) first version landed the card on its own framing
+  (door: blank siding) -> landing pulled to the tile subject; (c) extending the house-wash held fix to the other
+  three templates came from reading the roof sheet, not NEXT.
+- Grade: A (holds; strong). The end card — where viewers decide — now compares like with like on every unaligned
+  real set, and held-wide reels no longer stall on a still. Still no customer footage, still not online.
+  No ElevenLabs credits spent.
