@@ -457,7 +457,7 @@ def plan_layers(tpl, params, ts):
     return json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
 
 
-@pytest.mark.parametrize("tpl,t", [("driveway", 11.5), ("house-wash", 15.0)])
+@pytest.mark.parametrize("tpl,t", [("driveway", 11.5)])
 def test_close_ups_hold_wide_when_there_is_nothing_to_punch_into(tpl, t):
     """Real unaligned footage of a clean wall: two 1.6x close-ups of blank beige. P.closeScale (set by the renderer
     when no detail is found or the after is low-res) turns the punch-in into a calm result hold."""
@@ -467,35 +467,7 @@ def test_close_ups_hold_wide_when_there_is_nothing_to_punch_into(tpl, t):
 
 
 @pytest.mark.parametrize("aligned", [False, True])
-def test_house_wash_held_wide_skips_the_repeat_detail_and_lands_the_card_sooner(aligned):
-    """Held-wide close-ups (blank wall / low-res after): two 'details' were the same still after twice (real stucco
-    reel: the after sat on screen 11.2 -> 17 s). One held result, the end card 1.5 s earlier, the CTA line with it."""
-    base = plan_at("house-wash", {"aligned": aligned}, [0])["meta"]
-    r = plan_at("house-wash", {"aligned": aligned, "closeScale": .35}, [14.8, 15.4, 15.6])
-    meta = r["meta"]
-    assert base["duration"] == 20 and base["cuts"][-1] == 17
-    assert meta["duration"] == 18.5 and meta["cuts"][-1] == 15.5 and len(set(meta["cuts"])) == len(meta["cuts"])
-    assert meta["vo"][-1]["at"] == 15.8 and meta["vo"][2]["at"] == base["vo"][2]["at"]
-    assert all(l["src"] == "after" for l in r["frames"][1]["layers"])            # still the held result
-    assert any("box" in l for l in r["frames"][2]["layers"])                      # the card is landing
-    # the card grows out of the shot on screen: same framing just before and just after the join
-    z = lambda f: [l.get("zoom") for l in f["layers"] if l["src"] == "after" and "blur" not in l][-1]
-    assert abs(z(r["frames"][1]) - z(r["frames"][2])) < .05
-
-
-@pytest.mark.parametrize("tpl,t", [("house-wash", 14.5)])
-def test_held_wide_close_up_does_not_replay_the_reveal(tpl, t):
-    """Aligned but low-res after: the close-up holds ~1.2x, nearly the reveal's own framing. Rinsing / wiping it
-    again there showed the wall get dirty and clean a second time (real siding reel, 14-15 s): hold the result."""
-    P = dict(aligned=True, focus=[{"fx": .4, "fy": .6, "score": 5}])
-    full, held = (plan_at(tpl, dict(P, **x), [t]) for x in ({}, {"closeScale": .35}))
-    assert any(l["src"] == "before" for l in full["frames"][0]["layers"])
-    assert {l["src"] for l in held["frames"][0]["layers"]} == {"after"}
-    assert len(held["meta"]["sfx"]) < len(full["meta"]["sfx"])
-
-
-@pytest.mark.parametrize("aligned", [False, True])
-@pytest.mark.parametrize("tpl,cut,dt", [("roof", 13.0, 2.0), ("deck", 11.8, 1.6), ("windows", 11.8, 1.6)])
+@pytest.mark.parametrize("tpl,cut,dt", [("house-wash", 14.0, 3.0), ("roof", 13.0, 2.0), ("deck", 11.8, 1.6), ("windows", 11.8, 1.6)])
 def test_held_wide_reveal_grows_straight_into_the_end_card(tpl, cut, dt, aligned):
     """Held-wide close-up (blank surface / low-res after) in roof, deck, windows: the 'close-up' was the same still
     after again at nearly the reveal's framing (real roof reel: the after held 10.3 -> 15 s, a jump cut at 13 s
