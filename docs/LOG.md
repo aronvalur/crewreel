@@ -523,3 +523,12 @@
   wasn't enough — the slice penalty saturated on every fence view; fixed the penalty instead of weighting lawn more.
 - Grade: A (holds). Real-footage reels: the ending is now right on every bank set (was wrong on 2 of 10), house
   wash no longer stalls on one still; still no customer footage, still not online. No ElevenLabs credits spent.
+
+## 2026-12-07 — run 23 (nightly; no push → saved as a project patch, applied by run 24)
+- Self-review: fence end card ~45 % lawn in both tiles, its after tile flush with the frame's right edge.
+- Root causes: `focus.edge_cut` read the bottom/right borders one past the view (flush views looked like they sliced
+  nothing: 6 of 9 unaligned before tiles sat flush on the bottom); a surface wider than the card counted as sliced.
+- Shipped: edge_cut fix; `focus.fits` (only things a view could hold whole can be sliced); `focus.matched_y` + 
+  `card_framing(near_fy=)` so the before tile shows what the after tile shows (gated on `_offset` score >= .12);
+  ground templates frame the before tile as ground. Fence: no lawn in either tile; door in both tiles.
+- Tests: 222 -> 226. Grade: A (holds).

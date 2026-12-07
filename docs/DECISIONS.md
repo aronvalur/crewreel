@@ -307,3 +307,12 @@ Every run reads this file and follows it. Reverse a decision only with a written
   renderer can't align; not used for reels until the warp runs through Clip / stabilize / focus and a door-like
   pair's rinse reads clean at full res. Bank: it would align the door pair (.55) only.
 - No ElevenLabs credits spent this run.
+
+## Run 23 (2026-12-07)
+- **Crop borders are the last rows/columns inside the view** (`edge_cut`): a view flush with the frame's edge is judged
+  on what that edge cuts, like any other border.
+- **Only things a view could hold whole can be sliced** (`focus.fits`, card framing only): a fence, a wall of siding
+  wider and taller than the card is the subject. Close-up/proof points keep plain objectness (unchanged behaviour).
+- **The before tile shows what the after tile shows** when the two visits share structure (`ingest._offset` score
+  >= .12): the after tile's height mapped into the before is a prior (x(1 - 1.2*|dy|)), not a lock. Different views
+  keep their own framing. Ground templates frame both tiles as ground.
