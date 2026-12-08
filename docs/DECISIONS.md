@@ -325,3 +325,30 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Held wide = no close-up shot** (all templates except driveway, whose passes are its process shot): the end card
   grows from the reveal's last frame; CTA VO line shifts with it. Templates' listed lengths become ranges.
 - No ElevenLabs credits spent this run.
+
+## Run 25 (2026-12-08, applied from the project patch by run 26)
+- **Driveway held wide too, when unaligned**: no "The result" shot of the same still; the card grows from the
+  reveal's last frame (13.4 s). Aligned driveway keeps its surface-cleaner close-up even when held (new picture).
+  Listed length "13–15 s".
+- **Footage never freezes before the card**: every layer's footage clock advances (driveway's unaligned reveal read
+  a fixed t=1.5 s). Guarded by a whole-reel scan test for all five templates.
+- **Card landing sits inside the after tile's view** (`card_framing(inside=)`), on top of the near_fy pull.
+- No ElevenLabs credits spent this run.
+
+## Run 26 (2026-12-08)
+- **Side-by-side end card is one move** (supersedes run 24's "after lands alone, then slides into its tile"): the
+  divider rides the card's entrance (`divX = .5·cardK` when proofBefore + proofAfter), the after shrinks from the
+  last shot's framing straight into its tile while the before slides in. Reason: a wide card can show only ~.29 of a
+  9:16 frame's height, the tile ~.58 — the two-step landing zoomed in and back out (fence lattice gone ~.8 s).
+  Rule: the after never shows less of its frame than its tile does; its scale only falls (tested).
+  `params.proof` is no longer what the viewer sees on side-by-side cards (kept: legacy proofBefore-only path).
+- **No colour match on unaligned pairs, even "matched" ones**: tried warping the after by the `_offset` similarity
+  and running `match.estimate` on the overlap — real pairs misregister too much (door ~.2 of the frame: a step
+  aside needs perspective); ratio spread .54–.69 per pixel, ≥ .72 blurred, vs the .30 gate, so every bank pair
+  backs off. Not shipped. Revisit only with homography alignment (NEXT).
+- **Delivered audio ≤ -1 dBTP**: limiter ceiling -2.6 dBFS (AAC adds up to ~1.1 dB; driveway was -0.9 dBTP).
+  Loudness stays -14 LUFS.
+- **Tile zoom is not capped by source resolution** (dropped NEXT #6): the tile upsamples less than the full-frame
+  shots of the same source, so it is never the softest frame of a reel.
+- Landing says "13–20 second reel".
+- No ElevenLabs credits spent this run.

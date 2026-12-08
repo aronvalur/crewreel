@@ -565,3 +565,41 @@
 - Grade: A (holds; strong). The end card — where viewers decide — now compares like with like on every unaligned
   real set, and held-wide reels no longer stall on a still. Still no customer footage, still not online.
   No ElevenLabs credits spent.
+
+## 2026-12-08 — run 25 (nightly; no push → saved as a project patch, applied by run 26)
+- Self-review (bank: drive, pool, fence, door, stucco). Weakest: (1) driveway held wide stalled (the after held
+  8 -> 12 s with a jump cut into "The result", the same still); (2) driveway's unaligned reveal froze the footage at
+  a fixed t=1.5 s for 3.6 s — found by reading the template; (3) fence card landing .17 of the frame off the tile.
+- Shipped: driveway held wide (unaligned) grows the card from the reveal (15 -> 13.4 s; aligned keeps its passes);
+  unaligned driveway reveal plays the footage; whole-reel freeze scan test (5 templates × aligned/not);
+  `focus.card_framing(inside=)`. Tests 244 -> 257. Grade: A (holds).
+
+## 2026-12-08 — run 26 (nightly)
+- Push works. Applied run 25's patch first (3 code commits; docs re-done here), full pytest green, pushed.
+- Self-review (bank: highrise, drive, fence, siding, roof, deck2, stucco, pool, door; contact sheets, 10 fps strips
+  of every end card, cutaudit, loudness). Weakest: (1) **side-by-side end card zoomed in and back out**: the
+  after landed alone on the wide card (shows ~.29 of the frame's height) then widened into its tile (~.58): fence
+  lattice left the top of the card for ~.8 s and came back, high-rise landed on a shadow band — every unaligned
+  reel (9 of 10 real pairs). (2) High-rise cut jumps luma 85 -> 116 (different visit light; unaligned pairs get no
+  colour match). (3) Driveway delivered at -0.9 dBTP (AAC overshoot over the -2 dBFS limiter).
+- Shipped:
+  - **End card in one move**: the after shrinks straight from the last shot into its tile while the before slides in
+    beside it (divider rides the card's entrance). Lattice and door stay in view through the whole move; the
+    comparison is on screen ~.7 s sooner. cutaudit: smooth move, no spikes. New test: over the first 40 frames the
+    after never shows less of its frame than its tile, scale only falls, before in as the card lands.
+  - **True peak**: limiter -2 -> -2.6 dBFS; driveway/pool -0.9 -> -2.3 dBTP at -14.2 LUFS. Test encodes the mix to
+    AAC like render.py (old: -1.5, fails the -1.8 guard).
+  - Landing: "13–20 second reel" (was 15–20; held-wide reels are shorter since runs 24–25).
+- Tried, not shipped: colour match for unaligned-but-matched pairs (offset warp + overlap-only `match.estimate`).
+  Measured on the 4 matched bank pairs: spread .54–.69 (gate .30) — the similarity warp misregisters real pairs
+  (door off by ~.2 of the frame), so it would back off everywhere. Reverted; recorded in DECISIONS.
+- Checked: landing /start at iPhone 13 size after `npm ci` + `next build` (clean; showcase still empty — needs real
+  footage); aligned siding reel tail (fine); loudness of 6 reels; full pytest.
+- Tests: 257 -> 259 python incl. skips (242 pass + 17 skip before the audio test; +1 end-card move test, audio
+  guard extended). All pass.
+- Self-check notes that changed direction: (a) NEXT #2 (a real video driveway clip) — the only PD video is a
+  high-rise wall; rendering it exposed the end-card pump instead, which every unaligned reel had; (b) the
+  colour-match idea came from the high-rise luma jump; measuring the warp before building on it saved a half-done
+  feature; (c) loudness check was a 1-minute measurement that found a real spec miss.
+- Grade: A (holds). The last 3 s of every unaligned reel — where viewers decide — no longer lose the subject;
+  delivered audio meets the platform peak spec. Still no customer footage, still not online. No ElevenLabs credits.
