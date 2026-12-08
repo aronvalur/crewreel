@@ -52,6 +52,13 @@ def test_real_take_timing_and_mix_balance(tmp_path):
     I = float([l.split()[1] for l in r.splitlines() if l.strip().startswith("I:")][-1])
     peak = float([l.split()[1] for l in r.splitlines() if l.strip().startswith("Peak:")][-1])
     assert abs(I + 14) < .6 and peak < -1.4
+    # what's delivered is AAC (render.py): its encode adds true peak (this take -1.5 dBTP with the old -2 dBFS
+    # ceiling; the busier real driveway bank mix reached -0.9). Keep ~.8 dB of margin under the -1 dBTP spec
+    m4a = str(tmp_path / "m.m4a")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", out, "-c:a", "aac", "-b:a", "192k", m4a], check=True)
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", m4a, "-af", "ebur128=peak=true", "-f", "null", "-"],
+                       capture_output=True, text=True).stderr
+    assert float([l.split()[1] for l in r.splitlines() if l.strip().startswith("Peak:")][-1]) < -1.8
 
 
 def test_reveal_foley_lands_on_its_wipe_and_stays_under_the_whooshes(tmp_path):

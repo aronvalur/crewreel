@@ -333,7 +333,7 @@ def _stereo16(x):
     return (np.clip(x, -1, 1) * 32767).astype(np.int16)
 
 
-def _limit(x, ceiling=10 ** (-2.0 / 20), look=.005, release=.08):
+def _limit(x, ceiling=10 ** (-2.6 / 20), look=.005, release=.08):
     """Look-ahead peak limiter: gain never lets |x| exceed ceiling; smooth release, no clicks."""
     pk = np.abs(x).max(1) if x.ndim == 2 else np.abs(x)
     need = np.minimum(1.0, ceiling / (pk + 1e-12))
@@ -365,7 +365,8 @@ def _lufs(x):
 
 
 def normalise(x, target=-14.0, passes=6):
-    """Gain to the loudness target, limit peaks to -2 dBFS (true peak stays under -1.5), re-measure, correct."""
+    """Gain to the loudness target, limit peaks to -2.6 dBFS, re-measure, correct. The AAC encode adds up to ~1.1 dB
+    of true peak (real driveway bank reel: -2 dBFS wav -> -0.9 dBTP mp4); -2.6 keeps the delivered file under -1."""
     y = x
     gain = 0.0
     for _ in range(passes):
