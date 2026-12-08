@@ -475,16 +475,24 @@ def test_driveway_aligned_keeps_its_surface_cleaner_close_up_when_held():
     assert meta["duration"] == base["duration"] == 15.0 and meta["cuts"] == base["cuts"]
 
 
+@pytest.mark.parametrize("aligned", [False, True])
 @pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "deck", "windows"])
-def test_unaligned_reveal_plays_the_footage_instead_of_freezing_it(tpl):
-    """Driveway held the reveal's footage at a fixed t=1.5 s: on real phone video both visits froze for the whole
-    3.6 s unaligned reveal. Every template's reveal clock runs with the reel."""
-    meta = plan_at(tpl, {"aligned": False}, [0])["meta"]
-    tc = meta["impacts"][0] if tpl != "driveway" else meta["cuts"][1] + 1.2
-    ts = [tc - .9, tc - .5, tc + .6, tc + 1.0]
-    fr = plan_layers(tpl, {"aligned": False}, ts)
-    clock = [next(L["t"] for L in f if L["src"] in ("before", "after")) for f in fr]
-    assert clock[1] > clock[0] + .1 and clock[3] > clock[2] + .1, (tpl, clock)
+def test_footage_never_freezes_before_the_end_card(tpl, aligned):
+    """Driveway read its unaligned reveal at a fixed t=1.5 s: on real phone video both visits froze for 3.6 s (bank
+    stills can't show it). Scan the whole reel up to the card at 5 fps: no stretch over .6 s where the footage on
+    screen stops advancing."""
+    P = dict(aligned=aligned, focus=[{"fx": .4, "fy": .6, "score": 5}])
+    end = plan_at(tpl, P, [0])["meta"]["cuts"][-1]
+    ts = [round(i / 5, 2) for i in range(int(end * 5))]
+    prev, start = None, None
+    for t, f in zip(ts, plan_layers(tpl, P, ts)):
+        key = tuple((L["src"], round(L["t"], 3)) for L in f if "t" in L)
+        if key == prev:
+            start = t - .2 if start is None else start
+            assert t - start <= .6, (tpl, start, t, key)
+        else:
+            start = None
+        prev = key
 
 
 @pytest.mark.parametrize("aligned", [False, True])
