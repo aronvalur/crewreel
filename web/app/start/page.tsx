@@ -32,7 +32,7 @@ const TIMELINE = [
 
 const STEPS = [
   { n: "01", h: "Film it on site", p: "Open Crewreel on your phone. It tells the crew which shots to take, holds the before as a see-through guide so the after lines up, and checks the phone is level and steady." },
-  { n: "02", h: "Get the reel back", p: "Crewreel cuts the clips into a 15–20 second reel: steadied, colour-corrected, with motion titles, voiceover, captions and music. You get the caption and hashtags with it." },
+  { n: "02", h: "Get the reel back", p: "Crewreel cuts the clips into a 13–20 second reel: steadied, colour-corrected, with motion titles, voiceover, captions and music. You get the caption and hashtags with it." },
   { n: "03", h: "Quote requests come in", p: "Every reel links to your own quote page. Requests land on your phone, and each one shows which reel sent it." },
 ];
 
