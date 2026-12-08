@@ -595,8 +595,7 @@
   (door off by ~.2 of the frame), so it would back off everywhere. Reverted; recorded in DECISIONS.
 - Checked: landing /start at iPhone 13 size after `npm ci` + `next build` (clean; showcase still empty — needs real
   footage); aligned siding reel tail (fine); loudness of 6 reels; full pytest.
-- Tests: 257 -> 259 python incl. skips (242 pass + 17 skip before the audio test; +1 end-card move test, audio
-  guard extended). All pass.
+- Tests: 258 pass, 1 skip (incl. the 16 web tests with `npm ci` done; +1 end-card move test, AAC peak guard).
 - Self-check notes that changed direction: (a) NEXT #2 (a real video driveway clip) — the only PD video is a
   high-rise wall; rendering it exposed the end-card pump instead, which every unaligned reel had; (b) the
   colour-match idea came from the high-rise luma jump; measuring the warp before building on it saved a half-done
