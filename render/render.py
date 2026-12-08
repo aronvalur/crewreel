@@ -585,7 +585,10 @@ def main():
             params["proofBefore"] = dict(pb, zoom=round(zb, 3))
             # the card lands on the after alone: on the tile's subject, so the slide into the tile keeps it in view
             # (door: the landing framed blank siding above the door, which only appeared once the tile formed)
-            params["proof"] = focus.card_framing(fr, z, shade=True, ground=ground, near_fy=tile["fy"])
+            # (fence: the landing sat .17 of the frame right of the tile with the lattice sliced) -> it lands inside
+            # the tile's view, so the slide into the tile only adds picture around what is already there
+            params["proof"] = focus.card_framing(fr, z, shade=True, ground=ground,
+                                                 near_fy=tile["fy"], inside=(tile["fx"], tile["fy"], 1 / za, focus.TILE_H / za))
             print("card:", f"after ({tile['fx']:.2f},{tile['fy']:.2f}) x{za:.2f}", f"before ({pb['fx']:.2f},"
                   f"{pb['fy']:.2f}) x{zb:.2f}", f"matched s={off[0]:.2f}" if off else "own framing")
         params["focus"] = focus.detail_points(fr)       # close-ups on real detail, not a fixed (maybe blown-out) spot

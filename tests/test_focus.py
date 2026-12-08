@@ -358,3 +358,20 @@ def test_matched_y_follows_a_step_lower_and_near_fy_pulls_the_before_tile():
     lo = focus.card_framing(flat, 1.12, view_w=1, view_h=.6455, near_fy=.62)
     hi = focus.card_framing(flat, 1.12, view_w=1, view_h=.6455, near_fy=.32)
     assert lo["fy"] > hi["fy"] + .2, (lo, hi)
+
+
+def test_landing_view_stays_inside_the_tile_it_widens_into():
+    """Side-by-side card: it lands on the after alone, then widens into the after tile. The real fence landing sat
+    .17 of the frame right of the tile (picture that then slid away, lattice sliced ~1 s). `inside` keeps the
+    landing centred within the tile's view, even when a whole window elsewhere would score better."""
+    a = wall(5)
+    a[900:1150, 620:1040] = 40                        # a window the card alone would frame, right of the tile
+    free = focus.card_framing(a)
+    tile = (.4, .45, 1 / 1.3, focus.TILE_H / 1.3)
+    p = focus.card_framing(a, inside=tile)
+    lw, lh = 1 / focus.PROOF_ZOOM, focus.PROOF_H / focus.PROOF_ZOOM
+    assert abs(p["fx"] - tile[0]) <= max(0, (tile[2] - lw) / 2) + .025, (p, free)
+    assert abs(p["fy"] - tile[1]) <= max(0, (tile[3] - lh) / 2) + .025, (p, free)
+    # a tile hugging the frame edge the landing can't reach: the nearest view, not an arbitrary one
+    q = focus.card_framing(a, inside=(.5, .02, .77, .1))
+    assert q["fy"] < .2, q

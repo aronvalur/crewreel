@@ -200,13 +200,18 @@ def proof_point(before, after, zoom=PROOF_ZOOM):
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(s, 2))
 
 
-def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H, shade=False, ground=False, near_fy=None):
+def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H, shade=False, ground=False, near_fy=None,
+                 inside=None):
     """Framing (fx, fy, score) for an end card of footage that couldn't be aligned: no clean-up to aim at, so the
     cleanest wide view — no window/door/roofline sliced by its edges, not lawn or sky, near the middle. The view
     is view_w x view_h of the frame (fractions) at `zoom`: the whole card by default, or one tile of the
     side-by-side card (endcard.js: before in the left tile, after's right half).
     near_fy: where the other tile's subject sits in this frame (matched_y): views centred near it win ties, so the
-    two tiles show the same thing. Dull lawn and grey trees read as neither scenery nor object on a 'before'."""
+    two tiles show the same thing. Dull lawn and grey trees read as neither scenery nor object on a 'before'.
+    inside: (fx, fy, w, h) of another view (fractions): only views centred so they sit inside it (or, where this
+    view is bigger, around the same centre) count. The side-by-side card lands on the after alone, then widens
+    into the after tile: a landing outside the tile's view showed picture that slid away (real fence: landing .17
+    of the frame to the right of the tile, lattice sliced at the top for ~1 s)."""
     obj = objectness(img)
     vw, vh = max(2, int(SW * view_w / zoom)), max(2, int(SH * view_h / zoom))
     ys, xs = np.mgrid[0:SH, 0:SW]
@@ -234,6 +239,16 @@ def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H, shade=False, 
         score = np.where(valid, centre * (1 - .85 * scen) * (1 - .6 * dark), -1)
     if near_fy is not None:
         score = np.where(valid, score * (1 - 1.2 * np.clip(np.abs(ys / SH - near_fy), 0, .5)), -1)
+    if inside is not None:
+        ix, iy, iw, ih = inside
+        dx = max(0., (iw - vw / SW) / 2) + .02
+        dy = max(0., (ih - vh / SH) / 2) + .02
+        win = (np.abs(xs / SW - ix) <= dx) & (np.abs(ys / SH - iy) <= dy)
+        if (valid & win).any():
+            score = np.where(valid & win, score, -1)
+        else:      # the other view hugs a frame edge this one can't reach: the nearest valid centre
+            d = np.where(valid, np.hypot(xs / SW - ix, ys / SH - iy), 9)
+            score = np.where(d <= d.min() + 1e-6, np.maximum(score, 0), -1)
     y, x = np.unravel_index(int(np.argmax(score)), score.shape)
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(float(score[y, x]), 2))
 
