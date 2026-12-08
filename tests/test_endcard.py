@@ -299,11 +299,11 @@ def test_side_by_side_tiles_show_both_visits_at_the_same_scale():
     div = bef[0]["mask"][1]
     assert abs(aft[0]["mask"][0] - div) < 1e-6                                # the after starts at the divider
     assert (aft[0]["fx"], aft[0]["fy"]) == (.3, .55)                          # its own tile framing
-    # the card still lands as the after alone, on the card framing; mid-wipe the after is between the two
+    # run 26: no separate landing on the after alone — the after is already making room as the card lands
     _, a0 = tiles(early)
-    assert len(a0) == 1 and "mask" not in a0[0]
+    assert len(a0) == 1 and a0[0]["box"][2] < 888
     _, am = tiles(mid)
-    assert render.box_mag(am[0]["box"], am[0]["zoom"]) > ma * 1.05
+    assert abs(render.box_mag(am[0]["box"], am[0]["zoom"]) / ma - 1) < .05     # settled in its tile by .9 s
 
 
 def test_tile_zooms_magnify_the_visit_shot_from_further_back():
@@ -326,3 +326,36 @@ def test_matched_scale_reads_an_after_shot_a_step_closer():
     after = cv2.resize(tex[230:1970, 109:1091], (1080, 1920))   # the middle ~91 %: a step closer
     off = focus.matched(before, after)
     assert off is not None and abs(off[0] - .9) < .03, off
+
+
+def test_side_by_side_after_shrinks_straight_into_its_tile():
+    """The full card can show ~.29 of the frame's height, the after's tile ~.58: landing the after alone on the card
+    and then widening it into the tile zoomed in and back out (real fence: lattice gone from the top for ~.8 s, then
+    back; high-rise: a shadow band). Now one move: from the first frame of the card to the settled tile, the after
+    never shows less of the frame's height than its tile does, its scale only falls, and the before is in by the
+    time the card has landed."""
+    import render
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(() => { window.PARAMS = { aligned: false, proof: { fx: .4, fy: .5 },
+          proofBefore: { fx: .6, fy: .45, zoom: 1.12 }, proofAfter: { fx: .3, fy: .55, zoom: 1.12 } }; });
+      await p.goto('file://' + process.argv.at(-1));
+      console.log(JSON.stringify(await p.evaluate(() =>
+        Array.from({ length: 40 }, (_, i) => EndCard.layers(13.4 + i / 30, 13.4,
+                                                              { t: 3, zoom: 1.05, fx: .5, fy: .5 })))));
+      await b.close();
+    })();"""
+    frames = json.loads(subprocess.run(["node", "-e", js, f"{ROOT}/templates/house-wash/index.html"],
+                                       capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    cov, mag = [], []
+    for L in frames:
+        a = [l for l in L if l.get("src") == "after" and "box" in l][-1]
+        m = render.box_mag(a["box"], a["zoom"])
+        cov.append(a["box"][3] / (m * render.H)); mag.append(m)
+    assert min(cov) >= cov[-1] - .01, [round(c, 3) for c in cov]
+    assert all(b <= a + 1e-3 for a, b in zip(mag, mag[1:])), [round(m, 3) for m in mag]
+    late = frames[int(.7 * 30)]
+    assert [l for l in late if l.get("src") == "before"]                       # before in as the card lands
+    assert abs(cov[0] - 1 / 1.05) < .02                                        # starts as the last shot's frame

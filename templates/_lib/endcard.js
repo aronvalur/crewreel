@@ -64,7 +64,13 @@ window.EndCard = (() => {
   const land = bezier(.35, 0, .05, 1);
   const cardK = e => e <= 0 ? 0 : e >= .65 ? 1 : land(e / .65);
   const cardZoom = e => 1.15 + .07 * M.inOutSine(M.prog(e, 1.2, 3.2));
-  const divX = e => .5 * M.inOutCubic(M.prog(e, .55, 1.35));
+  // Side-by-side (unaligned, both tiles framed): one move, not two. The full card can show only ~.29 of the frame's
+  // height (a wide box on a 9:16 frame) while the after's own tile shows ~.58: landing the after alone on the card
+  // and then widening it into its tile zoomed in and back out (real fence: the lattice left the top of the card for
+  // ~.8 s and came back; high-rise: a shadow band). So the after shrinks straight into its tile — the divider rides
+  // the card's entrance — and the before slides in beside it; the after never shows less than its tile does.
+  const SBS = () => P.aligned === false && !!(P.proofBefore && P.proofAfter);
+  const divX = e => SBS() ? .5 * cardK(e) : .5 * M.inOutCubic(M.prog(e, .55, 1.35));
   // card rectangle in screen px at entrance k (0 = the whole frame, 1 = BOX) and its corner radius
   const geo = k => {
     const [x, y0, w, h] = BOX, y = y0 + DY;
@@ -129,8 +135,10 @@ window.EndCard = (() => {
         const ab = [left, box[1], box[0] + box[2] - left, box[3]];
         const tz = (pa.zoom || 1.12) + push;
         L.push({ src: 'after', t: at, box: ab, radius: g.r, feather: 1.5,
-                 zoom: Math.exp(Math.log(z) * (1 - u) + Math.log(tz) * u),
-                 fx: fx + (pa.fx - fx) * u, fy: fy + (pa.fy - fy) * u, mask: [(box[0] + x * box[2]) / 1080, 2] });
+                 zoom: Math.exp(Math.log(SBS() ? Math.max(fr.zoom, 1) : z) * (1 - u) + Math.log(tz) * u),
+                 // straight from the last shot's framing to the tile's (no detour via the card framing)
+                 fx: fr.fx + (pa.fx - fr.fx) * u, fy: fr.fy + (pa.fy - fr.fy) * u,
+                 mask: [(box[0] + x * box[2]) / 1080, 2] });
       } else L.push({ src: 'after', ...inCard });
       if (P.proofBefore && x > 0) {
         // the before's own tile: left half of the card (+ the corner radius, hidden past the divider), framed on
