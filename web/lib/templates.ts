@@ -25,7 +25,7 @@ export const TEMPLATES: Template[] = [
   {
     id: "driveway",
     title: "Driveway before / after",
-    length: "15 s",
+    length: "13–15 s",
     blurb: "Hook over the dirty drive, the surface cleaner at work, then a split-screen reveal.",
     slots: [
       { name: "before", min: 3, label: "Before", kind: "photo-or-video",

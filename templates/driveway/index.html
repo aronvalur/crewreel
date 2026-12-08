@@ -36,6 +36,20 @@ const P = Object.assign({
   ]
 }, window.PARAMS || {});
 const T = { hook: 2.8, action: 6.8, reveal: 10.4, close: 12.0, total: 15.0 };
+// Close-up held wide on unaligned footage (blank surface, or a low-res after): a separate "The result" shot would be
+// the same after again at nearly the reveal's framing (real driveway bank reel: the after held 8 -> 12 s with a
+// jump cut at 10.4 s into the same picture). The end card grows straight out of the reveal's last frame instead,
+// 1.6 s sooner; the CTA line moves with it (same VO take). As roof/deck/windows/house wash (run 24). Aligned
+// footage keeps its close-up: the surface-cleaner passes are new picture, not a replay.
+const HELD = P.closeScale !== undefined && !P.aligned;
+if (HELD) {
+  const dt = T.close - T.reveal;
+  P.vo = P.vo.map(l => l.at >= T.close ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
+  T.close = T.reveal; T.total = +(T.total - dt).toFixed(2);
+}
+// the reveal's footage clock runs with the reel (a fixed time froze real video for the whole unaligned reveal)
+const revealT = t => 1.5 + (t - T.action) * .5;
+const REVEAL_END = { src: "after", t: revealT(T.reveal), zoom: 1.05, fx: .5, fy: .5 };   // its last frame
 // Up close the clean-up is done the way a driveway really is: a rotary surface cleaner pushed in overlapping
 // passes (up, back down, up again), each leaving a clean swath with a round front where the disc is. These
 // stripes are what driveway customers recognise and share.
@@ -48,7 +62,7 @@ const P0 = T.reveal + .1, PD = .38;                      // first pass starts, s
 const TZ = { r: 130, feather: 6, at: 1.05, dur: .75 };
 const TC = T.action + 1.2;                    // unaligned footage: the before -> after cut
 window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1"],
-  cuts: [T.hook, T.action, T.reveal, T.close], impacts: [T.action + 0.05], vo: P.vo,
+  cuts: [T.hook, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [T.action + 0.05], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
   poster: P.aligned ? T.action + .86 * (T.reveal - T.action) : T.reveal - .6,
   sfx: P.aligned ? [{ at: TZ.at - .05, dur: TZ.dur + .15, kind: "surface" },
@@ -126,11 +140,11 @@ window.seek = function (t) {
       // divider: enters from the right, sweeps to 12 %, settles at 50 %
       const x = r < .5 ? 1 - inOutCubic(r / .5) * .88 : .12 + inOutCubic((r - .5) / .4) * .38;
       window.__x = x;
-      layers.push({ src: "before", t: 1.5 + (t - T.action) * .5, zoom: 1.02 });
-      layers.push({ src: "after", t: 1.5 + (t - T.action) * .5, zoom: 1.02, mask: [x, 1] });
+      layers.push({ src: "before", t: revealT(t), zoom: 1.02 });
+      layers.push({ src: "after", t: revealT(t), zoom: 1.02, mask: [x, 1] });
     } else {
       // no reliable alignment: zoom-through cut (a split would show the misalignment, a crossfade would ghost)
-      layers.push(M.zoomThrough(t, TC, { t: 1.5, zoom: 1.02 + .03 * r }));
+      layers.push(M.zoomThrough(t, TC, { t: revealT(t), zoom: 1.02 + .03 * r }));
       window.__x = null;
     }
   } else if (t < T.close) {
@@ -143,7 +157,7 @@ window.seek = function (t) {
       else if (st.length) layers.push({ src: "after", t: 2.2 + (t - s) * .5, ...base, passes: { ...SW, strokes: st } });
     } else layers.push({ src: "after", t: 2.2 + (t - s) * .5, ...base });
   } else {
-    layers.push(...EndCard.layers(t, T.close, { src: "after", t: 2.2 + (T.close - T.reveal) * .5, ...closeView(T.close) }));
+    layers.push(...EndCard.layers(t, T.close, HELD ? REVEAL_END : { src: "after", t: 2.2 + (T.close - T.reveal) * .5, ...closeView(T.close) }));
   }
   window.__plan = { layers };
 

@@ -459,19 +459,43 @@ def plan_layers(tpl, params, ts):
 
 @pytest.mark.parametrize("tpl,t", [("driveway", 11.5)])
 def test_close_ups_hold_wide_when_there_is_nothing_to_punch_into(tpl, t):
-    """Real unaligned footage of a clean wall: two 1.6x close-ups of blank beige. P.closeScale (set by the renderer
-    when no detail is found or the after is low-res) turns the punch-in into a calm result hold."""
-    full, held = (max(L.get("zoom", 1) for L in plan_layers(tpl, dict(aligned=False, **x), [t])[0] if "box" not in L)
+    """Real footage of a clean wall: two 1.6x close-ups of blank beige. P.closeScale (set by the renderer when no
+    detail is found or the after is low-res) turns the punch-in into a calm result hold. (Unaligned driveway has no
+    separate close-up any more when held — run 25 — so this is the aligned surface-cleaner close-up.)"""
+    full, held = (max(L.get("zoom", 1) for L in plan_layers(tpl, dict(aligned=True, **x), [t])[0] if "box" not in L)
                   for x in ({}, {"closeScale": .35}))
     assert full > 1.3 and 1.05 < held < 1.3
 
 
+def test_driveway_aligned_keeps_its_surface_cleaner_close_up_when_held():
+    """Held wide only skips the close-up when it would replay the reveal's still. Aligned driveway footage keeps
+    it: the surface-cleaner passes are new picture."""
+    base = plan_at("driveway", {"aligned": True}, [0])["meta"]
+    meta = plan_at("driveway", {"aligned": True, "closeScale": .35}, [0])["meta"]
+    assert meta["duration"] == base["duration"] == 15.0 and meta["cuts"] == base["cuts"]
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "deck", "windows"])
+def test_unaligned_reveal_plays_the_footage_instead_of_freezing_it(tpl):
+    """Driveway held the reveal's footage at a fixed t=1.5 s: on real phone video both visits froze for the whole
+    3.6 s unaligned reveal. Every template's reveal clock runs with the reel."""
+    meta = plan_at(tpl, {"aligned": False}, [0])["meta"]
+    tc = meta["impacts"][0] if tpl != "driveway" else meta["cuts"][1] + 1.2
+    ts = [tc - .9, tc - .5, tc + .6, tc + 1.0]
+    fr = plan_layers(tpl, {"aligned": False}, ts)
+    clock = [next(L["t"] for L in f if L["src"] in ("before", "after")) for f in fr]
+    assert clock[1] > clock[0] + .1 and clock[3] > clock[2] + .1, (tpl, clock)
+
+
 @pytest.mark.parametrize("aligned", [False, True])
-@pytest.mark.parametrize("tpl,cut,dt", [("house-wash", 14.0, 3.0), ("roof", 13.0, 2.0), ("deck", 11.8, 1.6), ("windows", 11.8, 1.6)])
+@pytest.mark.parametrize("tpl,cut,dt", [("house-wash", 14.0, 3.0), ("roof", 13.0, 2.0), ("deck", 11.8, 1.6), ("windows", 11.8, 1.6),
+                                        ("driveway", 10.4, 1.6)])
 def test_held_wide_reveal_grows_straight_into_the_end_card(tpl, cut, dt, aligned):
     """Held-wide close-up (blank surface / low-res after) in roof, deck, windows: the 'close-up' was the same still
     after again at nearly the reveal's framing (real roof reel: the after held 10.3 -> 15 s, a jump cut at 13 s
     into the same picture). No separate shot: the card grows out of the reveal's last frame, dt sooner, CTA with it."""
+    if tpl == "driveway" and aligned:
+        pytest.skip("aligned driveway keeps its close-up (test_driveway_aligned_keeps_its_surface_cleaner_close_up)")
     P = dict(aligned=aligned, focus=[{"fx": .4, "fy": .6, "score": 5}])
     base = plan_at(tpl, P, [0])["meta"]
     r = plan_at(tpl, dict(P, closeScale=.35), [cut - .04, cut + .04])
