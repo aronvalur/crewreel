@@ -352,3 +352,15 @@ Every run reads this file and follows it. Reverse a decision only with a written
   shots of the same source, so it is never the softest frame of a reel.
 - Landing says "13–20 second reel".
 - No ElevenLabs credits spent this run.
+
+## Run 27 (2026-12-09)
+- **Before|after photo per job (`render/still.py` → `photo.jpg`)**, 1080x810 (4:3): Google shows post photos 4:3,
+  so the 9:16 poster (540 px wide, reel text on it) lost most of itself as the Google Business post image.
+  Aligned = one view split down the middle on the proof point (zoom 1: the render space already carries the
+  alignment's crop zoom); unaligned = the end card's proofBefore / proofAfter framings as two 2:3 tiles. Only
+  BEFORE / AFTER chips (end-card style, 30 px — a size up, they carry the message in a still); no logo, CTA or
+  text: Google shows the business name on the post. Real frames only (same first frames the card uses).
+- photo.jpg is private (signed-in), like feed.mp4: it is the contractor's asset, not public proof.
+- The job page shows it inside the Google Business post card with a download; the row button reads
+  "Before/after photo" (poster button kept only for jobs rendered before this run).
+- Reel-only (`--frame reel`): the feed render doesn't write a second copy. An error there never sinks the reel.

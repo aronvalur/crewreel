@@ -602,3 +602,16 @@
   feature; (c) loudness check was a 1-minute measurement that found a real spec miss.
 - Grade: A (holds). The last 3 s of every unaligned reel — where viewers decide — no longer lose the subject;
   delivered audio meets the platform peak spec. Still no customer footage, still not online. No ElevenLabs credits.
+
+## 2026-12-09 — run 27 (nightly; no push → saved as a project patch, applied by run 28)
+- Self-review (bank: siding, stucco, deck, drive; contact sheets). Weakest: (1) **the Google Business post image
+  was the 9:16 poster** — 540 px wide, mid-reveal with reel text on it; Google shows post photos 4:3, so most of it
+  was cropped away; (2) the method plate keeps the same line across steps 01 and 02 (house wash) — fine by design;
+  (3) everything else on the list still needs real customer footage.
+- Shipped: **Before|after photo** (`render/still.py`, 1080x810 JPEG): aligned = one view split on the proof point;
+  unaligned = the end card's two tile framings. Chips in the end card's style, a size up (30 px). Worker + GitHub
+  render job return it as `photo.jpg`; `/api/files` serves it signed-in only. Job page: the Google Business post
+  card shows the photo with a download; "Before/after photo" button; Copy stays beside the title when the note wraps.
+- Tests: 258 -> 264 pass, 1 skip.
+- Grade: A (holds). The reel is unchanged; every job now also gives a proper photo for its Google post instead of
+  a cropped poster. Still no customer footage, still not online. No ElevenLabs credits spent.
