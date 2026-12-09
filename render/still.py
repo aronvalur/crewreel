@@ -10,7 +10,9 @@ No logo, no CTA, no text beyond the chips: Google already shows the business nam
 
 make_feed: the same comparison as a 4:5 portrait photo (1080x1350, the tallest a Facebook / Instagram feed photo
 shows), stacked: before on top, after below, so each visit gets the full width of a phone screen.
-  aligned   -> one view split across the middle on the proof point (top half before, bottom half after)
+  aligned   -> the same landscape window on the proof point in both halves (the visits are registered, so the two
+               halves frame exactly the same piece of surface). Not one view split across the middle: on a
+               wall that put the clean-up above the divider and the lattice / lawn below it (bank siding)
   unaligned -> two landscape tiles, each on its own framing
 """
 import os
@@ -120,13 +122,11 @@ def make_feed(before, after, dest, aligned, proof=None, proof_before=None, proof
     canvas = np.zeros((FH, FW, 3), np.uint8)
     hh = FH // 2
     if aligned:
-        # one window, both visits: the divider crosses the proof point, the surface carries straight down
+        # one window, both visits: each half shows the same piece of surface around the proof point
         p = proof or {"fx": .5, "fy": .5}
         vw = before.shape[1]
-        b = view(before, p["fx"], p["fy"], vw, vw * FH / FW, FW, FH)
-        a = view(after, p["fx"], p["fy"], vw, vw * FH / FW, FW, FH)
-        canvas[:hh] = b[:hh]
-        canvas[hh:] = a[hh:]
+        for img, y in ((before, 0), (after, hh)):
+            canvas[y:y + hh] = view(img, p["fx"], p["fy"], vw, vw * hh / FW, FW, hh)
     else:
         # two landscape tiles, each on its own framing at its card zoom (matched scale when the visits share one)
         for img, p, y in ((before, proof_before, 0), (after, proof_after, hh)):

@@ -79,12 +79,15 @@ def test_feed_photo_is_4x5_stacked_with_chips(tmp_path):
         assert (roi.mean(2) < 90).mean() > .3 and (roi.min(2) > 200).sum() > 40, (y0, y1)
 
 
-def test_feed_photo_aligned_is_one_continuous_view(tmp_path):
+def test_feed_photo_aligned_frames_the_same_window_twice(tmp_path):
+    # aligned visits: both halves show the same window on the proof point (bank siding: a split across the middle
+    # put the clean siding above the divider and the lattice below it)
     f = scene()
     im = cv2.imread(still.make_feed(f, f, str(tmp_path / "a.jpg"), aligned=True, proof={"fx": .5, "fy": .55}))
-    ref = still.view(cv2.cvtColor(f, cv2.COLOR_RGB2BGR), .5, .55, 1080, 1350, 1080, 1350)
-    for y in (200, 500, 850, 1150):                                    # above and below the divider: one view
-        assert np.abs(im[y, 200:900].astype(int) - ref[y, 200:900].astype(int)).mean() < 4
+    ref = still.view(cv2.cvtColor(f, cv2.COLOR_RGB2BGR), .5, .55, 1080, 675, 1080, 675)
+    for y in (60, 300, 560):
+        for y0 in (0, 675):
+            assert np.abs(im[y0 + y, 300:1000].astype(int) - ref[y, 300:1000].astype(int)).mean() < 4
 
 
 def test_feed_photo_unaligned_tiles_use_their_own_framing(tmp_path):
