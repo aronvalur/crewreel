@@ -103,6 +103,8 @@ input[type=color] { width: 52px; height: 40px; padding: 2px; border: 1px solid v
 .copy { white-space: pre-wrap; font-size: 15px; }
 .photo { display: block; border-radius: 12px; overflow: hidden; line-height: 0; }
 .photo img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.photo.tall { max-width: 300px; }
+.photo.tall img { aspect-ratio: 4 / 5; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .swatch { width: 14px; height: 14px; border-radius: 4px; display: inline-block; vertical-align: -2px; }
 .warn { color: var(--warn); margin-top: 4px; }

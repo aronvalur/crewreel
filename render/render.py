@@ -602,11 +602,14 @@ def main():
         params["closeScale"] = .35
         params.setdefault("closeLabel", "The result")      # a calm wide hold isn't "up close"
         print("close-ups: held wide (" + ("no detail to show" if weak else "low-res after") + ")")
-    # before|after photo for the Google Business post (4:3), from the same frames + framings as the end card
+    # before|after photos: 4:3 for the Google Business post, 4:5 for a feed photo post; same frames + framings as the card
     if b and a and args.frame == "reel":
         try:
-            photo.make(fb, fr, os.path.splitext(args.out)[0] + ".still.jpg", al["ok"], proof=params.get("proof"),
-                       proof_before=params.get("proofBefore"), proof_after=params.get("proofAfter"))
+            kw = dict(proof=params.get("proof"), proof_before=params.get("proofBefore"),
+                      proof_after=params.get("proofAfter"))
+            photo.make(fb, fr, os.path.splitext(args.out)[0] + ".still.jpg", al["ok"], **kw)
+            # and the 4:5 stacked version for a Facebook / Instagram photo post
+            photo.make_feed(fb, fr, os.path.splitext(args.out)[0] + ".still45.jpg", al["ok"], **kw)
         except Exception as e:                        # an extra output never sinks the reel
             print("still: skipped,", e)
     params["activity"] = {k: v.get("activity") for k, v in report.items() if v.get("activity")}

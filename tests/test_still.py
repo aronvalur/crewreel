@@ -66,3 +66,33 @@ def test_view_never_leaves_the_frame():
     assert np.abs(v.astype(int) - ref.astype(int)).mean() < 4
     big = still.view(f, .5, .5, 2000, 3000, 540, 810)                  # bigger than the frame: shrinks, same aspect
     assert big.shape == (810, 540, 3)
+
+
+def test_feed_photo_is_4x5_stacked_with_chips(tmp_path):
+    im = cv2.imread(still.make_feed(scene(), scene(tint=(40, 40, 40)), str(tmp_path / "f.jpg"), aligned=True,
+                                    proof={"fx": .5, "fy": .5}))
+    assert im.shape == (1350, 1080, 3)                                 # 4:5, the tallest feed photo FB / IG show
+    assert (im[673:677, 100:1000] > 235).all()                         # white divider across the middle
+    # chips bottom-left of each half: just above the divider, and at the bottom
+    for y0, y1 in ((610, 660), (1280, 1322)):
+        roi = im[y0:y1, 30:180].astype(int)
+        assert (roi.mean(2) < 90).mean() > .3 and (roi.min(2) > 200).sum() > 40, (y0, y1)
+
+
+def test_feed_photo_aligned_is_one_continuous_view(tmp_path):
+    f = scene()
+    im = cv2.imread(still.make_feed(f, f, str(tmp_path / "a.jpg"), aligned=True, proof={"fx": .5, "fy": .55}))
+    ref = still.view(cv2.cvtColor(f, cv2.COLOR_RGB2BGR), .5, .55, 1080, 1350, 1080, 1350)
+    for y in (200, 500, 850, 1150):                                    # above and below the divider: one view
+        assert np.abs(im[y, 200:900].astype(int) - ref[y, 200:900].astype(int)).mean() < 4
+
+
+def test_feed_photo_unaligned_tiles_use_their_own_framing(tmp_path):
+    f = scene()
+    pb, pa = {"fx": .5, "fy": .3, "zoom": 1.12}, {"fx": .5, "fy": .75, "zoom": 1.3}
+    im = cv2.imread(still.make_feed(f, f, str(tmp_path / "u.jpg"), aligned=False, proof_before=pb, proof_after=pa))
+    bgr = cv2.cvtColor(f, cv2.COLOR_RGB2BGR)
+    for p, y0 in ((pb, 0), (pa, 675)):
+        vw = 1080 / p["zoom"]
+        ref = still.view(bgr, p["fx"], p["fy"], vw, vw * 675 / 1080, 1080, 675)
+        assert np.abs(im[y0 + 40:y0 + 560, 300:1000].astype(int) - ref[40:560, 300:1000].astype(int)).mean() < 5

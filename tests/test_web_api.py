@@ -219,6 +219,7 @@ def test_password_protects_the_app_but_not_the_quote_page(locked):
     assert status("/api/files/20261126-deadbeef/reel.mp4") == 404           # public proof, just no such file
     assert status("/api/files/20261126-deadbeef/feed.mp4") == 401           # everything else needs sign-in
     assert status("/api/files/20261126-deadbeef/photo.jpg") == 401          # the contractor's Google post photo too
+    assert status("/api/files/20261126-deadbeef/photo-feed.jpg") == 401     # and the 4:5 feed photo
     assert status("/", "cr_session=9999999999999.forged") == 307
     js = """
     const { chromium } = require('playwright');
@@ -453,10 +454,14 @@ def test_done_job_offers_the_before_after_photo(server):
         (d / "poster.jpg").write_bytes(b"\xff\xd8" + b"\0" * 50)
         if photo:
             (d / "photo.jpg").write_bytes(b"\xff\xd8" + b"\0" * 80)
+            (d / "photo-feed.jpg").write_bytes(b"\xff\xd8" + b"\0" * 90)
     html = urllib.request.urlopen(base + "/jobs/20261209-ph000001").read().decode()
     assert "Before/after photo" in html and "/api/files/20261209-ph000001/photo.jpg" in html
     assert "this before/after photo" in html
+    assert "/api/files/20261209-ph000001/photo-feed.jpg" in html and "photo post with this before/after" in html
+    r45 = urllib.request.urlopen(base + "/api/files/20261209-ph000001/photo-feed.jpg")
+    assert r45.headers["Content-Type"] == "image/jpeg" and len(r45.read()) == 92
     r = urllib.request.urlopen(base + "/api/files/20261209-ph000001/photo.jpg")
     assert r.headers["Content-Type"] == "image/jpeg" and len(r.read()) == 82
     old = urllib.request.urlopen(base + "/jobs/20261209-ph000002").read().decode()
-    assert "Poster image" in old and "photo.jpg" not in old
+    assert "Poster image" in old and "photo.jpg" not in old and "photo-feed.jpg" not in old

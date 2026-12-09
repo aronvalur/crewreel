@@ -55,8 +55,12 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const text = caption(job, profile);
   // 4:3 before|after photo (render/still.py): Google shows post photos 4:3, so the 9:16 poster lost most of itself
   const photo = existsSync(path.join(jobDir(job.id), "photo.jpg")) ? `/api/files/${job.id}/photo.jpg` : null;
-  const texts: { title: string; note: string; body: string; image?: string }[] = [
-    { title: "Caption", note: "Instagram, Facebook, TikTok.", body: text },
+  // 4:5 stacked before|after: the tallest photo a Facebook / Instagram feed shows, for a photo post of the same job
+  const feedPhoto = existsSync(path.join(jobDir(job.id), "photo-feed.jpg")) ? `/api/files/${job.id}/photo-feed.jpg` : null;
+  const texts: { title: string; note: string; body: string; image?: string; tall?: boolean }[] = [
+    { title: "Caption", body: text, image: feedPhoto || undefined, tall: true,
+      note: feedPhoto ? "Instagram, Facebook, TikTok. Post it with the reel, or as a photo post with this before/after."
+                      : "Instagram, Facebook, TikTok." },
     { title: "Google Business post", body: gbpPost(job, profile), image: photo || undefined,
       note: photo ? "Add it as an update with this before/after photo. Local searches see it."
                   : "Add it as an update with the poster image. Local searches see it." },
@@ -85,8 +89,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               <CopyButton text={t.body} />
             </div>
             {t.image && (
-              <a href={`${t.image}?download`} className="photo" title="Download the photo">
-                <img src={t.image} alt="Before and after" width={1080} height={810} loading="lazy" />
+              <a href={`${t.image}?download`} className={t.tall ? "photo tall" : "photo"} title="Download the photo">
+                <img src={t.image} alt="Before and after" width={1080} height={t.tall ? 1350 : 810} loading="lazy" />
               </a>
             )}
             <p className="copy">{t.body}</p>

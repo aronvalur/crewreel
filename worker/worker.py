@@ -128,8 +128,10 @@ def render(job):
 
     make_poster(out, job["template"], os.path.join(d, "poster.jpg"))
     # before|after photo (4:3, render.py): the Google Business post's image
-    if os.path.exists(os.path.join(d, "reel.still.jpg")):
-        os.replace(os.path.join(d, "reel.still.jpg"), os.path.join(d, "photo.jpg"))
+    # and its 4:5 stacked version for a Facebook / Instagram photo post
+    for src, dst in (("reel.still.jpg", "photo.jpg"), ("reel.still45.jpg", "photo-feed.jpg")):
+        if os.path.exists(os.path.join(d, src)):
+            os.replace(os.path.join(d, src), os.path.join(d, dst))
     if job.get("feed"):
         # 4:5 feed post: same job, text re-flowed for the feed crop. Optional extra; the reel stands on its own.
         update(stage="Making the 4:5 feed version")

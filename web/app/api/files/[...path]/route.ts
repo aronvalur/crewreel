@@ -1,4 +1,4 @@
-// Serves a job's outputs (reel.mp4, poster.jpg, photo.jpg) with HTTP range support so the
+// Serves a job's outputs (reel.mp4, poster.jpg, photo.jpg, photo-feed.jpg) with HTTP range support so the
 // video scrubs in Safari/iOS. Only these whitelisted names are ever served.
 import { promises as fs, createReadStream } from "fs";
 import path from "path";
@@ -6,7 +6,7 @@ import { jobDir } from "@/lib/store";
 
 export const runtime = "nodejs";
 
-const SERVABLE: Record<string, string> = { "reel.mp4": "video/mp4", "feed.mp4": "video/mp4", "poster.jpg": "image/jpeg", "photo.jpg": "image/jpeg" };
+const SERVABLE: Record<string, string> = { "reel.mp4": "video/mp4", "feed.mp4": "video/mp4", "poster.jpg": "image/jpeg", "photo.jpg": "image/jpeg", "photo-feed.jpg": "image/jpeg" };
 
 // Node file stream -> web stream with backpressure. Browsers abort range requests all the time
 // (seeking, switching tabs); cancel() must stop the file stream, or Node throws
