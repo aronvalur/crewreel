@@ -218,6 +218,7 @@ def test_password_protects_the_app_but_not_the_quote_page(locked):
     assert status("/api/files/20261126-deadbeef/poster.jpg") == 404          # public route, just no such file
     assert status("/api/files/20261126-deadbeef/reel.mp4") == 404           # public proof, just no such file
     assert status("/api/files/20261126-deadbeef/feed.mp4") == 401           # everything else needs sign-in
+    assert status("/api/files/20261126-deadbeef/photo.jpg") == 401          # the contractor's Google post photo too
     assert status("/", "cr_session=9999999999999.forged") == 307
     js = """
     const { chromium } = require('playwright');
@@ -437,3 +438,25 @@ def test_monthly_allowance_counts_real_reels_and_stops_at_the_limit(limited):
     assert code == 403 and body["limit"] and "8 reels on Starter" in body["error"] and "Pro" in body["error"]
     u = call(base, "GET", "/api/usage")[1]
     assert u["blocked"] and u["message"] == body["error"]
+
+
+def test_done_job_offers_the_before_after_photo(server):
+    """Google shows post photos 4:3: the job page puts the 4:3 before|after photo (render/still.py) with the
+    Google Business post text, and serves it; older jobs without one keep the poster button."""
+    base, data = server
+    for jid, photo in (("20261209-ph000001", True), ("20261209-ph000002", False)):
+        d = data / "jobs" / jid
+        d.mkdir(parents=True)
+        (d / "job.json").write_text(json.dumps(dict(id=jid, createdAt="2026-12-09T00:00:00Z", template="driveway",
+                                                    title="Drive", status="done", params={}, files={})))
+        (d / "reel.mp4").write_bytes(b"\0" * 100)
+        (d / "poster.jpg").write_bytes(b"\xff\xd8" + b"\0" * 50)
+        if photo:
+            (d / "photo.jpg").write_bytes(b"\xff\xd8" + b"\0" * 80)
+    html = urllib.request.urlopen(base + "/jobs/20261209-ph000001").read().decode()
+    assert "Before/after photo" in html and "/api/files/20261209-ph000001/photo.jpg" in html
+    assert "this before/after photo" in html
+    r = urllib.request.urlopen(base + "/api/files/20261209-ph000001/photo.jpg")
+    assert r.headers["Content-Type"] == "image/jpeg" and len(r.read()) == 82
+    old = urllib.request.urlopen(base + "/jobs/20261209-ph000002").read().decode()
+    assert "Poster image" in old and "photo.jpg" not in old

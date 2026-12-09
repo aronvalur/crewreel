@@ -53,9 +53,13 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   }
 
   const text = caption(job, profile);
-  const texts = [
+  // 4:3 before|after photo (render/still.py): Google shows post photos 4:3, so the 9:16 poster lost most of itself
+  const photo = existsSync(path.join(jobDir(job.id), "photo.jpg")) ? `/api/files/${job.id}/photo.jpg` : null;
+  const texts: { title: string; note: string; body: string; image?: string }[] = [
     { title: "Caption", note: "Instagram, Facebook, TikTok.", body: text },
-    { title: "Google Business post", note: "Add it as an update with the poster image. Local searches see it.", body: gbpPost(job, profile) },
+    { title: "Google Business post", body: gbpPost(job, profile), image: photo || undefined,
+      note: photo ? "Add it as an update with this before/after photo. Local searches see it."
+                  : "Add it as an update with the poster image. Local searches see it." },
     ...(profile.reviewUrl ? [{ title: "Review request", note: "Text it to the customer today, while they're happy.", body: reviewText(job, profile) }] : []),
   ];
   return (
@@ -71,7 +75,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           {existsSync(path.join(jobDir(job.id), "feed.mp4")) && (
             <a className="btn ghost" href={`/api/files/${job.id}/feed.mp4?download`}>4:5 feed version</a>
           )}
-          <a className="btn ghost" href={`/api/files/${job.id}/poster.jpg?download`}>Poster image</a>
+          {photo ? <a className="btn ghost" href={`${photo}?download`}>Before/after photo</a>
+                 : <a className="btn ghost" href={`/api/files/${job.id}/poster.jpg?download`}>Poster image</a>}
         </div>
         {texts.map(t => (
           <div key={t.title} className="card stack">
@@ -79,6 +84,11 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               <div><h2>{t.title}</h2><p className="muted small">{t.note}</p></div>
               <CopyButton text={t.body} />
             </div>
+            {t.image && (
+              <a href={`${t.image}?download`} className="photo" title="Download the photo">
+                <img src={t.image} alt="Before and after" width={1080} height={810} loading="lazy" />
+              </a>
+            )}
             <p className="copy">{t.body}</p>
           </div>
         ))}

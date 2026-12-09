@@ -1,7 +1,7 @@
 // File-based job store. One folder per job under $CREWREEL_DATA/jobs/<id>/:
 //   job.json      the job record (status is advanced by worker/worker.py)
 //   in/<slot>.*   uploaded footage
-//   reel.mp4      finished reel, poster.jpg, footage.json (re-shoot hints)
+//   reel.mp4      finished reel, poster.jpg, photo.jpg (4:3 before|after), footage.json (re-shoot hints)
 // Deliberately boring so it runs anywhere with zero accounts; swap for Postgres + a bucket later.
 import { promises as fs } from "fs";
 import path from "path";
