@@ -36,6 +36,9 @@ def test_worker_renders_a_queued_job(tmp_path):
     assert job["status"] == "done", (d / "render.log").read_text()[-800:]
     assert (d / "reel.mp4").stat().st_size > 10_000
     assert (d / "poster.jpg").stat().st_size > 1_000
+    assert not (d / "reel.still.jpg").exists()       # renamed for the web: the Google Business post photo
+    import cv2
+    assert cv2.imread(str(d / "photo.jpg")).shape == (810, 1080, 3)
     assert json.loads((d / "params.json").read_text())["initials"] == "VE"
     assert job["hints"] == {}                        # placeholder footage is clean, upright, full-res
     wh = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0",

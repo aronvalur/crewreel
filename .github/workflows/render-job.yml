@@ -59,6 +59,7 @@ jobs:
           python render/render.py "templates/${{ inputs.template }}" job/in job/out/reel.mp4 \
             --params job/params.json "${VO[@]}" 2>&1 | tee job/render.log
           python -c "import sys; sys.path.insert(0,'worker'); import worker; worker.make_poster('job/out/reel.mp4', '${{ inputs.template }}', 'job/out/poster.jpg')"
+          if [ -f job/out/reel.still.jpg ]; then mv job/out/reel.still.jpg job/out/photo.jpg; fi
       - name: Feed version (4:5)
         if: inputs.feed
         continue-on-error: true          # the reel stands on its own
@@ -76,6 +77,7 @@ jobs:
         # feed first: the web box treats reel + poster as "done", so they must land last
         run: |
           [ -f job/out/feed.mp4 ] && gh release upload "$TAG" job/out/feed.mp4 --clobber
+          [ -f job/out/photo.jpg ] && gh release upload "$TAG" job/out/photo.jpg --clobber
           gh release upload "$TAG" job/out/reel.footage.json job/out/reel.mp4 job/out/poster.jpg --clobber
       - name: Report failure
         if: failure() && !inputs.selftest

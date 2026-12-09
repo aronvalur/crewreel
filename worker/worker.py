@@ -127,6 +127,9 @@ def render(job):
         return update(status="failed", error=msg, finishedAt=now())
 
     make_poster(out, job["template"], os.path.join(d, "poster.jpg"))
+    # before|after photo (4:3, render.py): the Google Business post's image
+    if os.path.exists(os.path.join(d, "reel.still.jpg")):
+        os.replace(os.path.join(d, "reel.still.jpg"), os.path.join(d, "photo.jpg"))
     if job.get("feed"):
         # 4:5 feed post: same job, text re-flowed for the feed crop. Optional extra; the reel stands on its own.
         update(stage="Making the 4:5 feed version")

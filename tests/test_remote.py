@@ -137,6 +137,7 @@ def test_ship_render_collect_and_clean_up(tmp_path, monkeypatch):
     assert json.loads((d / "job.json").read_text())["status"] == "rendering"
 
     # the workflow finishes: reel, poster and footage report land on the release
+    fake.add_asset(rel["id"], "photo.jpg", b"PHO" * 100)                # lands before reel + poster ("done")
     fake.add_asset(rel["id"], "reel.mp4", b"MP4" * 1000)
     fake.add_asset(rel["id"], "poster.jpg", b"JPG" * 100)
     fake.add_asset(rel["id"], "reel.footage.json",
@@ -145,6 +146,7 @@ def test_ship_render_collect_and_clean_up(tmp_path, monkeypatch):
     job = json.loads((d / "job.json").read_text())
     assert job["status"] == "done"
     assert (d / "reel.mp4").read_bytes() == b"MP4" * 1000 and (d / "poster.jpg").exists()
+    assert (d / "photo.jpg").read_bytes() == b"PHO" * 100                # the Google Business post photo
     assert job["hints"] == {"before": [{"code": "too_dark", "message": "dark"}]}
     assert fake.rel(jid) is None and fake.tags_deleted == [f"job-{jid}"]   # footage gone from GitHub
     assert fake.bad_auth == []                                      # token on API calls only, never on storage
