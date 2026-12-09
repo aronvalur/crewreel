@@ -364,3 +364,15 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - The job page shows it inside the Google Business post card with a download; the row button reads
   "Before/after photo" (poster button kept only for jobs rendered before this run).
 - Reel-only (`--frame reel`): the feed render doesn't write a second copy. An error there never sinks the reel.
+
+## Run 28 (2026-12-09)
+- **4:5 before|after photo per job (`still.make_feed` → `photo-feed.jpg`, 1080x1350)** for a Facebook / Instagram
+  photo post (4:5 = the tallest feed photo both show). Stacked, before above / after below, each half full width
+  (a 2:5 side-by-side tile is too narrow to read at feed size). Aligned = **the same landscape window on the proof
+  point in both halves** — not one view split across the middle: on the siding pair that put the clean-up above
+  the divider and the lattice below it. Unaligned = each visit on its own card framing. Chips bottom-left of each
+  half (same style/size as the 4:3). Private (signed-in), like photo.jpg. Shown in the job page's Caption card
+  ("Post it with the reel, or as a photo post with this before/after"), max 300 px wide.
+- Unaligned reveal chips: `M.chipsAway` reads the lead chip's x from the stylesheet (`getComputedStyle().left`),
+  never `offsetLeft` of a hidden element. Rule: no layout read from an element while it is display:none.
+- No ElevenLabs credits spent this run.

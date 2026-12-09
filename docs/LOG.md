@@ -615,3 +615,30 @@
 - Tests: 258 -> 264 pass, 1 skip.
 - Grade: A (holds). The reel is unchanged; every job now also gives a proper photo for its Google post instead of
   a cropped poster. Still no customer footage, still not online. No ElevenLabs credits spent.
+
+## 2026-12-09 — run 28 (nightly)
+- Push works. Applied run 27's patch from the project first (before|after photo; 6 code commits + docs), tests
+  green, pushed.
+- Self-review (full real bank re-rendered in the background: 10 sets; contact sheets, 4:3 stills, full-res frames
+  of deck/deck2/stucco). Weakest: (1) **BEFORE/AFTER chips flush on the frame's left edge** during the unaligned
+  reveal of every house-wash / roof / deck / windows reel (9 of 10 real pairs) — `M.chipsAway` placed them from
+  `offsetLeft` while they were display:none (= 0). Invisible at contact-sheet size for runs; obvious at full res.
+  (2) No feed-photo output: contractors post before/after photos to Facebook / Instagram every job, and only had a
+  4:3 (Google) photo. (3) Bank-only artefacts (burned-in AFTER labels, still action photos) — not product faults.
+- Shipped:
+  - **Chip fix**: x from the stylesheet (`getComputedStyle().left`); chips sit at the text margin (64 px) again.
+    Test now asserts the margin (fails on the old code: x = 0). Deck2 + stucco re-rendered and checked.
+  - **4:5 before|after photo** (`still.make_feed`, `photo-feed.jpg`, 1080x1350): stacked before/after. First
+    version split one aligned view across the middle — siding put the clean-up above the divider and lattice below
+    it — so aligned now frames the same landscape window on the proof point in both halves (siding courses compare
+    1:1). Worker + GitHub job return it; served signed-in only; job page shows it in the Caption card. Checked the
+    page at iPhone 13 and 1280 px after `next build`.
+- Tests: 264 -> 266 pass, 1 skip (+3 feed photo: 4:5/divider/chips, aligned same window, unaligned framings;
+  worker/remote/web assert photo-feed.jpg; chip margin). One flaky run: the guided-camera web test failed once
+  under full-suite load (ghost timing), passed twice alone; camera code untouched.
+- Self-check notes that changed direction: (a) the photo work went first because NEXT #1–#5 need real footage;
+  (b) looking at the stacked siding still at full size killed the "one view split across the middle" design;
+  (c) pulling full-res frames for the photo check is what exposed the chip bug — now in NEXT #2/#3 as a habit.
+- Grade: A (holds; strong). Every unaligned reel's reveal labels look designed again, and every job now gives
+  ready photos for Google (4:3) and Facebook/Instagram (4:5). Still no customer footage, still not online.
+  No ElevenLabs credits spent.
