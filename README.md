@@ -34,7 +34,7 @@ with `selftest: true` (placeholder footage, reel as an artifact).
 Contractor flow: Business (name, area, quote link, colour, Google review link) → New reel (pick style; film each
 shot with the guided camera — level, upright check, length timer, the before as a ghost for the after — or pick
 clips; clips stay on the phone until sent; optional 4:5 feed version) → job page polls while rendering → reel,
-feed version, poster, caption, Google Business post, review-request text, "For next time" re-shoot tips.
+feed version, poster, 4:3 before|after photo, caption, Google Business post, review-request text, "For next time" re-shoot tips.
 Homeowners land on the public quote page `/q` (the reel's link, `?r=<reel>` in captions) → requests show under
 Quotes with the reel that brought them. Set `CREWREEL_PASSWORD` to require sign-in for everything except `/q`,
 the quote form post and reel posters (unset = open, for local use). `CREWREEL_PUBLIC_HOST` = the host shown on
