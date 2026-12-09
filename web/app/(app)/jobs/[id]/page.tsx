@@ -81,7 +81,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         {texts.map(t => (
           <div key={t.title} className="card stack">
             <div className="row" style={{ justifyContent: "space-between" }}>
-              <div><h2>{t.title}</h2><p className="muted small">{t.note}</p></div>
+              <div style={{ flex: "1 1 0", minWidth: 0 }}><h2>{t.title}</h2><p className="muted small">{t.note}</p></div>
               <CopyButton text={t.body} />
             </div>
             {t.image && (
