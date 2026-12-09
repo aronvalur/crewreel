@@ -1,0 +1,68 @@
+"""Before|after photo (render/still.py): the 4:3 still for the Google Business post."""
+import os, sys
+import cv2
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "render"))
+import still  # noqa: E402
+
+
+def scene(seed=0, tint=(0, 0, 0)):
+    """1080x1920 RGB with structure everywhere (gradients + a grid of marks) so crops are tell-tale."""
+    y, x = np.mgrid[0:1920, 0:1080].astype(np.float32)
+    img = np.stack([x / 1080 * 200, y / 1920 * 200, (x + y) % 97 + 60], -1)
+    img[(x.astype(int) % 120 < 4) | (y.astype(int) % 120 < 4)] = 30
+    return np.clip(img + np.float32(tint), 0, 255).astype(np.uint8)
+
+
+def test_size_divider_and_chips(tmp_path):
+    out = still.make(scene(), scene(tint=(40, 40, 40)), str(tmp_path / "s.jpg"), aligned=True,
+                     proof={"fx": .5, "fy": .5})
+    im = cv2.imread(out)
+    assert im.shape == (810, 1080, 3)                                  # 4:3, what Google shows for post photos
+    assert (im[100:700, 538:542] > 235).all()                          # white divider down the middle
+    # chips: dark plate with white type in both bottom corners
+    for x0, x1 in ((24, 170), (930, 1056)):
+        roi = im[740:786, x0:x1].astype(int)
+        assert (roi.mean(2) < 90).mean() > .4 and (roi.min(2) > 200).sum() > 40
+
+
+def test_colour_order_is_kept(tmp_path):
+    red = np.zeros((1920, 1080, 3), np.uint8); red[..., 0] = 200       # RGB red (Clip.frame is RGB)
+    im = cv2.imread(still.make(red, red, str(tmp_path / "r.jpg"), aligned=True))
+    b, g, r = im[300, 200].astype(int)
+    assert r > 180 and b < 30                                          # still red on disk (was blue in the first try)
+
+
+def test_aligned_split_is_one_continuous_view(tmp_path):
+    # same frame both sides -> the halves join seamlessly: the divider is the only seam
+    f = scene()
+    im = cv2.imread(still.make(f, f, str(tmp_path / "a.jpg"), aligned=True, proof={"fx": .4, "fy": .6}))
+    ref = still.view(cv2.cvtColor(f, cv2.COLOR_RGB2BGR), .4, .6, 1080, 810, 1080, 810)
+    for x in (100, 400, 700, 1000):
+        assert np.abs(im[200:600, x].astype(int) - ref[200:600, x].astype(int)).mean() < 4
+    # centred on the proof point vertically: frame row .6*1920 = 1152 sits on the still's middle row
+    assert np.abs(im[405, 100].astype(int) - ref[405, 100].astype(int)).mean() < 4
+
+
+def test_unaligned_tiles_use_their_own_framing(tmp_path):
+    f = scene()
+    pb, pa = {"fx": .5, "fy": .3, "zoom": 1.12}, {"fx": .5, "fy": .75, "zoom": 1.3}
+    im = cv2.imread(still.make(f, f, str(tmp_path / "u.jpg"), aligned=False, proof_before=pb, proof_after=pa))
+    bgr = cv2.cvtColor(f, cv2.COLOR_RGB2BGR)
+    for p, x0 in ((pb, 0), (pa, 540)):
+        vw = 1080 / p["zoom"]
+        ref = still.view(bgr, p["fx"], p["fy"], vw, vw * 810 / 540, 540, 810)
+        assert np.abs(im[100:600, x0 + 40:x0 + 500].astype(int) - ref[100:600, 40:500].astype(int)).mean() < 5
+    # the two tiles really differ (different heights of the frame), so the framing was used
+    assert np.abs(im[100:600, 40:500].astype(int) - im[100:600, 580:1040].astype(int)).mean() > 10
+
+
+def test_view_never_leaves_the_frame():
+    f = cv2.cvtColor(scene(), cv2.COLOR_RGB2BGR)
+    v = still.view(f, 1.0, 1.0, 900, 1350, 540, 810)                   # asked for a corner: clamped inside
+    ref = cv2.resize(f[1920 - 1350:, 1080 - 900:], (540, 810), interpolation=cv2.INTER_AREA)
+    assert np.abs(v.astype(int) - ref.astype(int)).mean() < 4
+    big = still.view(f, .5, .5, 2000, 3000, 540, 810)                  # bigger than the frame: shrinks, same aspect
+    assert big.shape == (810, 540, 3)
