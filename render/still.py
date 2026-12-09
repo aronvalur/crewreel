@@ -32,14 +32,15 @@ def view(img, fx, fy, vw, vh, out_w, out_h):
     return cv2.warpAffine(img, M, (out_w, out_h), flags=interp, borderMode=cv2.BORDER_REFLECT)
 
 
-def _chip(canvas, text, corner, pad=24):
-    """Frosted plate + tracked caps, bottom-left ('b') or bottom-right ('a') — the reel's .ec-chip at this scale."""
-    font = ImageFont.truetype(FONT, 24)
-    track = 4
+def _chip(canvas, text, corner, pad=28):
+    """Frosted plate + tracked caps, bottom-left ('b') or bottom-right ('a') — the reel's .ec-chip, a size up: in a
+    still the chips carry the whole message, and Google Maps shows the photo ~390 pt wide (24 px type read ~9 pt)."""
+    font = ImageFont.truetype(FONT, 30)
+    track = 5
     widths = [font.getlength(c) for c in text]
     tw = sum(widths) + track * (len(text) - 1)
     asc, desc = font.getmetrics()
-    cw, ch = int(round(tw + 2 * 17)), int(asc + 2 * 11)
+    cw, ch = int(round(tw + 2 * 21)), int(asc + 2 * 13)
     x = pad if corner == "b" else W - pad - cw
     y = H - pad - ch
     # frosted: blur what's under the plate, then darken it to 55 % like rgba(12,14,16,.55)
@@ -47,18 +48,19 @@ def _chip(canvas, text, corner, pad=24):
     frost = cv2.GaussianBlur(roi, (0, 0), 8)
     frost = (frost.astype(np.float32) * .45 + np.float32([16, 14, 12]) * .55)
     mask = np.zeros((ch, cw), np.uint8)
-    cv2.rectangle(mask, (9, 0), (cw - 10, ch - 1), 255, -1)
-    cv2.rectangle(mask, (0, 9), (cw - 1, ch - 10), 255, -1)
-    for cx, cy in ((9, 9), (cw - 10, 9), (9, ch - 10), (cw - 10, ch - 10)):
-        cv2.circle(mask, (cx, cy), 9, 255, -1, lineType=cv2.LINE_AA)
+    r = 11
+    cv2.rectangle(mask, (r, 0), (cw - r - 1, ch - 1), 255, -1)
+    cv2.rectangle(mask, (0, r), (cw - 1, ch - r - 1), 255, -1)
+    for cx, cy in ((r, r), (cw - r - 1, r), (r, ch - r - 1), (cw - r - 1, ch - r - 1)):
+        cv2.circle(mask, (cx, cy), r, 255, -1, lineType=cv2.LINE_AA)
     a = (mask.astype(np.float32) / 255)[..., None]
     canvas[y:y + ch, x:x + cw] = (roi * (1 - a) + frost * a).astype(np.uint8)
     # text in PIL (real OTF hinting + kerning per glyph), composited onto the plate
     im = Image.fromarray(cv2.cvtColor(canvas[y:y + ch, x:x + cw], cv2.COLOR_BGR2RGB))
     d = ImageDraw.Draw(im)
-    cx = 17.0
+    cx = 21.0
     for c, cwid in zip(text, widths):
-        d.text((cx, 11), c, font=font, fill=(255, 255, 255))
+        d.text((cx, 13), c, font=font, fill=(255, 255, 255))
         cx += cwid + track
     canvas[y:y + ch, x:x + cw] = cv2.cvtColor(np.asarray(im), cv2.COLOR_RGB2BGR)
 
