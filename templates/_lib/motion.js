@@ -113,7 +113,10 @@ window.M = (() => {
   // relayout(), after BIG_ZONE is known.
   const chipsAway = (P, ids) => {
     if (P.aligned) return;
-    const lead = $(ids[0]), x0 = lead ? lead.offsetLeft : 64;   // same spot, so the swap reads as one chip flipping
+    // same spot, so the swap reads as one chip flipping. From the stylesheet, not offsetLeft: the chips are
+    // display:none at layout time, where offsetLeft is 0 — every unaligned reel put them flush on the frame's edge
+    const lead = $(ids[0]), l = lead ? parseFloat(getComputedStyle(lead).left) : NaN;
+    const x0 = Number.isFinite(l) && l > 0 ? l : 64;
     for (const id of ids) {
       const e = $(id); if (!e) continue;
       e.style.left = x0 + "px"; e.style.right = "auto";

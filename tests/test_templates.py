@@ -581,3 +581,5 @@ def test_unaligned_chips_swap_in_one_spot(tpl):
     (ax, ay), (bx, by) = json.loads(subprocess.run(["node", "-e", js, json.dumps([f"{ROOT}/templates/{tpl}/index.html"])],
                                                    capture_output=True, text=True, check=True, cwd=ROOT).stdout)
     assert abs(ax - bx) < 2 and abs(ay - by) < 2
+    # inside the text margin, not flush on the frame's edge (they were hidden at layout time -> offsetLeft 0)
+    assert 60 <= ax <= 90, ax
