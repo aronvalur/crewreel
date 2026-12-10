@@ -443,6 +443,64 @@ def _offset(gb, ga, max_x=.35, max_y=.25, scales=SCALES):
     return float(sc), float(dx), float(dy)
 
 
+def _small(still, pw=360):
+    """A _still taken at a larger width, brought down to the analysis width (g, motion, scenery)."""
+    g, asp = still
+    m, s = _still.motion, _still.scenery
+    if g.shape[1] == pw:
+        return (g, asp), m, s
+    size = (pw, max(2, round(pw * g.shape[0] / g.shape[1])))
+    r = lambda a: cv2.resize(np.asarray(a, np.float32), size, interpolation=cv2.INTER_AREA)
+    return (r(g), asp), r(m), r(s)
+
+
+def _sift_homography(gb, ga, k=2.0, min_inliers=40):
+    """after -> before homography between two landscape stills (SIFT + ratio test + RANSAC on the large stills),
+    returned in analysis px (stills / k). None unless it is well supported and mild: a step to the side, not a
+    different wall (local scale .4-2.5x everywhere; whether the split may use it is align.plan_alignment's call)."""
+    u8 = lambda g: np.clip(g, 0, 255).astype(np.uint8)
+    sift = cv2.SIFT_create(4000)
+    kb, db = sift.detectAndCompute(u8(gb), None)
+    ka, da = sift.detectAndCompute(u8(ga), None)
+    if db is None or da is None or len(kb) < min_inliers or len(ka) < min_inliers:
+        return None
+    good = [m for m, n in (p for p in cv2.BFMatcher().knnMatch(da, db, k=2) if len(p) == 2) if m.distance < .75 * n.distance]
+    if len(good) < min_inliers:
+        return None
+    cv2.setRNGSeed(0)
+    Hb, inl = cv2.findHomography(np.float32([ka[m.queryIdx].pt for m in good]),
+                                 np.float32([kb[m.trainIdx].pt for m in good]), cv2.RANSAC, 3.0 * k / 2)
+    if Hb is None or inl is None or int(inl.sum()) < min_inliers or inl.mean() < .3:
+        return None
+    S = np.diag([1 / k, 1 / k, 1.0])
+    Hs = S @ Hb @ np.linalg.inv(S)
+    Hs /= Hs[2, 2]
+    h, w = ga.shape[0] / k, ga.shape[1] / k
+    for x in (0, w / 2, w):
+        for y in (0, h / 2, h):
+            d = Hs[2] @ (x, y, 1)
+            if d <= 0:
+                return None
+            u = Hs[:2] @ (x, y, 1) / d
+            J = (Hs[:2, :2] - np.outer(u, Hs[2, :2])) / d
+            sv = np.linalg.svd(J, compute_uv=False)
+            if sv[0] > 2.5 or sv[1] < .4:
+                return None
+    return Hs
+
+
+def _agreement(gb, ga_w, valid):
+    """Edge-direction agreement of the before and a warped after over their overlap (0..1)."""
+    b1, a1 = cv2.GaussianBlur(gb, (0, 0), 1.5), cv2.GaussianBlur(ga_w, (0, 0), 1.5)
+    bx, by = cv2.Sobel(b1, cv2.CV_32F, 1, 0), cv2.Sobel(b1, cv2.CV_32F, 0, 1)
+    ax, ay = cv2.Sobel(a1, cv2.CV_32F, 1, 0), cv2.Sobel(a1, cv2.CV_32F, 0, 1)
+    num = ((bx * ax + by * ay) * valid).sum()
+    return float(num / ((np.hypot(bx, by) * np.hypot(ax, ay) * valid).sum() + 1e-6))
+
+
+H_BETTER = .05     # edge agreement a homography must add over the camera offset to place the window instead
+
+
 def pair_window(before_src, after_src, max_seconds=None):
     """One 9:16 window for a landscape before/after pair: (xb, xa) window centres as fractions of each clip's width (video or photo),
     or None (not both landscape video, or nothing lines up).
@@ -452,22 +510,42 @@ def pair_window(before_src, after_src, max_seconds=None):
     independent action crops framed the boom twice in two places and the split sliced it. The window sits where
     the two visits show the same structure (gradient directions agree once the camera offset is taken out: a
     cleaned wall keeps its window lines, a boom that moved doesn't) and, among those, where the clean-up shows."""
-    sb = _still(before_src, max_seconds)
-    mb, scb = (_still.motion, _still.scenery) if sb is not None else (None, None)
-    sa = _still(after_src, max_seconds)
-    if sb is None or sa is None:
+    K = 2                                                        # stills at 2x the analysis width: enough SIFT
+    sb = _still(before_src, max_seconds, pw=360 * K)             # matches for a perspective pair (siding: 33 -> 164)
+    if sb is None:
         return None
+    gbL = sb[0]
+    sb, mb, scb = _small(sb)
+    sa = _still(after_src, max_seconds, pw=360 * K)
+    if sa is None:
+        return None
+    gaL = sa[0]
+    sa, mo_a, _ = _small(sa)
     (gb, ab), (ga, aa) = sb, sa
-    mo_a = _still.motion
     h, w = gb.shape
     blur = lambda g, k: cv2.GaussianBlur(g, (0, 0), k)
+    warp = lambda img, M, **kw: (cv2.warpPerspective if np.shape(M) == (3, 3) else cv2.warpAffine)(img, M, (w, h), **kw)
+    ones = np.ones_like(ga)
     off = _offset(gb, ga)                                        # ga at its own aspect (no squash to the before's)
-    if off is None:
+    M = None
+    if off is not None:
+        sc, dx, dy = off
+        M = np.float32([[sc, 0, -dx], [0, sc, -dy]])             # after content -> before coordinates
+    # a step to the side is a perspective change: the offset still finds the wall but slides the window to wherever
+    # its error is smallest (synthetic step aside of the real siding pair: a different stretch of wall, which then
+    # failed alignment). A homography of the stills places the window on the same surface and maps it exactly.
+    Hs = _sift_homography(gbL, gaL, K)
+    if Hs is not None:
+        ag_h = _agreement(gb, warp(ga, Hs, borderMode=cv2.BORDER_REPLICATE), warp(ones, Hs) > .5)
+        ag_m = _agreement(gb, warp(ga, M, borderMode=cv2.BORDER_REPLICATE), warp(ones, M) > .5) if M is not None else 0
+        if os.environ.get("ALIGN_DEBUG"):
+            print("pair window H", round(ag_h, 3), "offset", round(ag_m, 3))
+        if ag_h > ag_m + H_BETTER:
+            M = Hs
+    if M is None:
         return None
-    sc, dx, dy = off
-    M = np.float32([[sc, 0, -dx], [0, sc, -dy]])                 # after content -> before coordinates
-    ga_w = cv2.warpAffine(ga, M, (w, h), borderMode=cv2.BORDER_REPLICATE)
-    valid = cv2.warpAffine(np.ones_like(ga), M, (w, h)) > .5
+    ga_w = warp(ga, M, borderMode=cv2.BORDER_REPLICATE)
+    valid = warp(ones, M) > .5
     b1, a1 = blur(gb, 1.5), blur(ga_w, 1.5)
     bx, by = cv2.Sobel(b1, cv2.CV_32F, 1, 0), cv2.Sobel(b1, cv2.CV_32F, 0, 1)
     ax, ay = cv2.Sobel(a1, cv2.CV_32F, 1, 0), cv2.Sobel(a1, cv2.CV_32F, 0, 1)
@@ -480,17 +558,32 @@ def pair_window(before_src, after_src, max_seconds=None):
     agree = np.clip(N / (D + 1e-6), 0, 1)
     xs = (np.arange(len(N)) + k / 2) / w
     # what moves during either clip (the bucket, the spray, the crew) is never the before/after's subject
-    ma = cv2.warpAffine(mo_a, M, (w, h))
+    ma = warp(mo_a, M)
     Mo = box(cv2.GaussianBlur(mb + ma, (0, 0), 3))
     calm = (1 - Mo / (Mo.max() + 1e-6)) ** 2 if Mo.max() > 1e-3 * h * k else 1
     # lawn and sky agree perfectly between visits and change a little with the light: not the job
     S = box(cv2.resize(scb, (w, h))) / (h * k)
     score = agree * (.5 + .5 * C / (C.max() + 1e-6)) * calm * (1 - .8 * S) * (1 - .3 * np.abs(xs - .5) * 2)
+    if np.shape(M) == (3, 3):
+        # perspective: one side of the after is closer than the other. The split can only line up a window where
+        # the two visits are near the same scale (align caps magnification at 1.3x): real siding pair, the far left
+        # window ~.93x, the big centre window ~.86x and past the cap. Relative to the best spot, so a uniform step
+        # closer changes nothing.
+        Mi = np.linalg.inv(M)
+        def lscale(x):
+            p = Mi @ (x * w, h / 2, 1)
+            u = p[:2] / p[2]
+            J = (M[:2, :2] - np.outer(M[:2] @ (*u, 1) / (M[2] @ (*u, 1)), M[2, :2])) / (M[2] @ (*u, 1))
+            return np.log(np.sqrt(abs(np.linalg.det(J))))
+        L2 = np.array([lscale(x) for x in xs]) ** 2
+        score = score * np.exp(-(L2 - L2.min()) / .004)
     i = int(np.argmax(score))
     if agree[i] < .15:
         return None
     xb = float(xs[i])
-    return xb, float(np.clip((xb * w + dx) / sc / ga.shape[1], 0, 1))
+    Mi = np.linalg.inv(M if np.shape(M) == (3, 3) else np.vstack([M, [0, 0, 1]]))   # before -> after
+    p = Mi @ (xb * w, h / 2, 1)                                  # the window's centre, seen from the after
+    return xb, float(np.clip(p[0] / p[2] / ga.shape[1], 0, 1))
 
 
 def ingest(src, out, max_seconds=None, fixed_x=None):

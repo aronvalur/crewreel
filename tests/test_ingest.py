@@ -248,3 +248,33 @@ def test_landscape_photo_pair_a_step_closer_still_shares_the_window_and_aligns(t
     ingest.ingest(str(tmp_path / "after.jpg"), str(tmp_path / "a.png"), fixed_x=xa)
     rgb = lambda p: cv2.cvtColor(cv2.imread(str(p)), cv2.COLOR_BGR2RGB)
     assert align.plan_alignment(rgb(tmp_path / "b.png"), rgb(tmp_path / "a.png"))["ok"]
+
+
+def test_landscape_pair_a_step_to_the_side_picks_the_window_the_split_can_line_up(tmp_path):
+    """Back on site a step to the side: one side of the after is closer than the other (perspective). The offset
+    search still found the wall but put the window mid-frame, where the after is ~1.4x the before's scale (past
+    align's 1.3x cap): the reel lost its split. A homography of the stills puts the window where the two visits
+    are near the same scale and maps its centre into the after exactly."""
+    from PIL import Image
+    import align
+    rng = np.random.default_rng(5)
+    W_, H_ = 1280, 720
+    g = cv2.resize(rng.random((72, 128)).astype(np.float32), (W_, H_)) * 90 + 80
+    for _ in range(260):
+        x, y = int(rng.integers(0, W_)), int(rng.integers(0, H_))
+        cv2.rectangle(g, (x, y), (x + int(rng.integers(15, 70)), y + int(rng.integers(15, 70))),
+                      float(rng.integers(20, 235)), -1)
+    src = np.float32([[0, 0], [W_, 0], [W_, H_], [0, H_]])
+    P = cv2.getPerspectiveTransform(src, np.float32([[-30, -20], [W_ - 165, 140], [W_ - 145, H_ - 125], [-30, H_ + 25]]))
+    before = g - np.where(np.arange(W_) < W_ * .7, 35, 0)[None, :]            # grime on most of the wall
+    after = cv2.warpPerspective(g, P, (W_, H_), borderMode=cv2.BORDER_REFLECT) * .9 + 20
+    for name, a in (("before.jpg", before), ("after.jpg", after)):
+        Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGB").save(tmp_path / name, quality=95)
+    xb, xa = ingest.pair_window(str(tmp_path / "before.jpg"), str(tmp_path / "after.jpg"))
+    p = P @ (xb * W_, H_ / 2, 1)
+    assert abs(xa - p[0] / p[2] / W_) < .005                                 # the same spot, through the perspective
+    assert xb < .35                                                          # the near-same-scale (left) side
+    ingest.ingest(str(tmp_path / "before.jpg"), str(tmp_path / "b.png"), fixed_x=xb)
+    ingest.ingest(str(tmp_path / "after.jpg"), str(tmp_path / "a.png"), fixed_x=xa)
+    rgb = lambda q: cv2.cvtColor(cv2.imread(str(q)), cv2.COLOR_BGR2RGB)
+    assert align.plan_alignment(rgb(tmp_path / "b.png"), rgb(tmp_path / "a.png"))["ok"]

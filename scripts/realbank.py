@@ -87,6 +87,9 @@ SETS = {
 }
 
 
+SETS["sidestep"] = ("house-wash", {})     # derived from siding in fetch() (sidestep): not downloaded
+
+
 def get(url, path):
     # curl, not urllib: Openverse refuses urllib's default client (403)
     subprocess.run(["curl", "-sfL", "-m", "120", "-o", path, url], check=True)
@@ -104,6 +107,8 @@ def fetch():
     if not os.path.exists(hp):
         get(HOUSTON, hp)
     for name, (_, slots) in SETS.items():
+        if not slots:
+            continue
         d = os.path.join(CC, "bank", name)
         os.makedirs(d, exist_ok=True)
         for slot, (src, split) in slots.items():
@@ -120,7 +125,27 @@ def fetch():
             im = {"top": im[:c - m], "bottom": im[c + m:], "left": im[:, :c - m],
                   "right": im[:, c + m:], "": im}[side]
             cv2.imwrite(os.path.join(d, slot + ".jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    sidestep()
     print("bank ->", os.path.join(CC, "bank"))
+
+
+def sidestep(k=.03):
+    """Synthetic 'sidestep' set: the real siding pair with its after re-shot a step to the side (a mild perspective
+    warp, corners moved up to 3 %). Exercises ingest.pair_window + the homography split on real pixels until a real
+    step-aside landscape pair turns up. Same licence and test-only rule as its source."""
+    import numpy as np
+    d, o = os.path.join(CC, "bank", "siding"), os.path.join(CC, "bank", "sidestep")
+    os.makedirs(o, exist_ok=True)
+    a = cv2.imread(os.path.join(d, "after.jpg"))
+    h, w = a.shape[:2]
+    src = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
+    dst = np.float32([[-k * w, k * h * .6], [w + k * w * .3, -k * h * .4], [w + k * w * .2, h + k * h * .5],
+                      [-k * w * .4, h - k * h * .3]])
+    cv2.imwrite(os.path.join(o, "after.jpg"), cv2.warpPerspective(a, cv2.getPerspectiveTransform(src, dst), (w, h),
+                                                                  borderMode=cv2.BORDER_REFLECT), [cv2.IMWRITE_JPEG_QUALITY, 95])
+    for f in os.listdir(d):
+        if f.startswith(("before", "action")):
+            subprocess.run(["cp", os.path.join(d, f), os.path.join(o, f)], check=True)
 
 
 def render(names):
