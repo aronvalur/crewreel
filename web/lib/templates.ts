@@ -38,7 +38,7 @@ export const TEMPLATES: Template[] = [
     fields: [
       { name: "hook", label: "Opening line", placeholder: "8 years of grime.\n*Gone* in one morning.", max: 60,
         hint: "Wrap one word in *stars* to colour it." },
-      { name: "method", label: "How you cleaned it", placeholder: "Surface clean + soft rinse. No harsh chemicals.", max: 70 },
+      { name: "method", label: "How you cleaned it", placeholder: "Surface clean + soft rinse. An even finish, edge to edge.", max: 70 },
     ],
   },
   {

@@ -100,3 +100,18 @@ def test_muted_vo_line_is_silent_and_the_rest_keep_their_place(tmp_path):
     assert seg(LINES[1]["at"] + .1, LINES[1]["at"] + timing[1]["dur"] - .1) < 1e-4    # the method line: silent
     assert seg(LINES[0]["at"], LINES[0]["at"] + timing[0]["dur"]) > .05                 # the hook line still speaks
     assert seg(LINES[3]["at"], LINES[3]["at"] + timing[3]["dur"]) > .05
+
+
+def test_keep_drops_the_end_of_a_stock_line_in_its_pause():
+    """keep: n plays the line's first n words: the driveway take's method line ends on "No harsh chemicals.", a
+    claim not every crew can make. Cut in the pause after "rinse.", nothing of "No" left, faded."""
+    lines = [dict(l) for l in LINES]
+    lines[1]["keep"] = 6
+    timing, clips = audio.take_timing(TAKE, lines)
+    full_t, full_c = audio.take_timing(TAKE, LINES)
+    assert [w["w"] for w in timing[1]["words"]] == ["Surface", "cleaner,", "then", "a", "soft", "rinse."]
+    words = full_t[1]["words"]
+    cut = len(clips[1]) / audio.SR
+    assert words[5]["t1"] - .05 <= cut <= words[6]["t0"] + .12 and timing[1]["dur"] == round(cut, 3)
+    assert abs(clips[1][-1]) < 1e-3                                         # faded, no click
+    assert len(clips[0]) == len(full_c[0]) and len(clips[3]) == len(full_c[3])   # the other lines untouched

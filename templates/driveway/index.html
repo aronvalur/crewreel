@@ -26,11 +26,12 @@
 const DEF = {
   accent: "#7FD1FF", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
   url: "crewreel.app/q/valur", hook: "8 years of grime.\n*Gone* in one morning.",
-  methodLabel: "The method", method: "Surface clean + soft rinse. No harsh chemicals.",
+  methodLabel: "The method", method: "Surface clean + soft rinse. An even finish, edge to edge.",
   aligned: true,
   vo: [
     { field: "hook", at: 0.35, text: "Eight years of grime on this driveway." },
-    { field: "method", at: 3.1, text: "Surface cleaner, then a soft rinse. No harsh chemicals." },
+    // keep: 6 — the take goes on "No harsh chemicals.", a claim not every crew can make (most post-treat)
+    { field: "method", at: 3.1, text: "Surface cleaner, then a soft rinse. No harsh chemicals.", keep: 6 },
     { at: 7.3, text: "Same morning.", caption: true },   // only line not already on screen
     { at: 12.4, text: "Get your free quote at the link." }
   ]
