@@ -562,7 +562,7 @@ def test_before_after_chips_never_cover_the_result_line(tpl, params):
     assert not hits, hits[:3]
 
 
-@pytest.mark.parametrize("tpl", ["house-wash", "roof", "deck", "windows"])
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "deck", "windows"])
 def test_unaligned_chips_swap_in_one_spot(tpl):
     """Unaligned: BEFORE shows until the cut, AFTER from it. On deck / windows they sat at opposite sides (left/right
     of the old split), so the swap read as two labels jumping across the frame."""
