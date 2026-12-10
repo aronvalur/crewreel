@@ -12,6 +12,7 @@ busy_profile(img)             -> how much visual detail (edges, texture contrast
 """
 import cv2
 import ingest
+import align
 import numpy as np
 
 SW, SH = 270, 480          # analysis size (1080x1920 / 4)
@@ -24,8 +25,7 @@ def to_render_space(img, M=None, zoom=1.0, size=(1080, 1920)):
     if img.shape[1] != W or img.shape[0] != H:
         img = cv2.resize(img, (W, H), interpolation=cv2.INTER_AREA)
     if M is not None:
-        img = cv2.warpAffine(img, np.asarray(M, np.float32), (W, H), flags=cv2.INTER_LINEAR,
-                             borderMode=cv2.BORDER_REFLECT)
+        img = align.warp(img, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     if zoom > 1.0001:
         cw, ch = int(W / zoom), int(H / zoom)
         x0, y0 = (W - cw) // 2, (H - ch) // 2

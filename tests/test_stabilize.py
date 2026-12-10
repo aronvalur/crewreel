@@ -80,3 +80,59 @@ def test_a_viewpoint_change_no_similarity_can_fix_is_not_aligned():
     assert align.tile_agreement(g, other, I) < align.MIN_TILES < .3 < align.tile_agreement(g, g * .8 + 30, I)
     assert not align.plan_alignment(rgb(g), rgb(other))["ok"]
     assert align.plan_alignment(rgb(g), rgb(np.roll(g, 9, 0) * .8 + 30))["ok"]  # same spot, brighter: still fine
+
+
+def _textured(seed):
+    import cv2
+    rng = np.random.default_rng(seed)
+    g = cv2.resize(rng.random((60, 34)).astype(np.float32), (540, 960)) * 120 + 60
+    for _ in range(60):
+        x, y = rng.integers(0, 500), rng.integers(0, 920)
+        cv2.rectangle(g, (int(x), int(y)), (int(x + rng.integers(20, 90)), int(y + rng.integers(20, 90))),
+                      float(rng.integers(0, 255)), -1)
+    return g
+
+
+def test_a_step_to_the_side_lines_up_with_a_homography():
+    """Back on site a step to the side: the same wall in a slightly different perspective. No similarity or gentle
+    affine lines that up (the split would break the wall at the divider), so it used to fall back to the cut; a
+    homography lines it up when it stays mild (crop <= MAX_H_ZOOM, magnification <= MAX_H_MAG)."""
+    import align, cv2
+    g = _textured(3)
+    src = np.float32([[0, 0], [540, 0], [540, 960], [0, 960]])
+    dst = np.float32([[-30, 22], [556, -14], [548, 978], [-12, 946]])        # a step left, phone a touch lower
+    P = cv2.getPerspectiveTransform(src, dst)
+    after = cv2.warpPerspective(g, P, (540, 960), borderMode=cv2.BORDER_REFLECT) * .85 + 25   # and brighter
+    rgb = lambda a: np.repeat(np.clip(a, 0, 255).astype(np.uint8)[..., None], 3, 2)
+    p = align.plan_alignment(rgb(g), rgb(after))
+    assert p["ok"] and p["kind"] == "homography", p.get("kind")
+    assert p["zoom"] <= align.MAX_H_ZOOM
+    # registered: both warped into the shared view, the same scene point lands on the same pixel (< 1.5 px)
+    for x, y in ((100, 150), (440, 200), (270, 480), (90, 800), (450, 850)):
+        pa = P @ (x, y, 1); pa = pa[:2] / pa[2]                                 # where the point is in the after
+        qb = p["before"] @ (x, y, 1); qa = p["after"] @ (*pa, 1)
+        assert np.hypot(*(qb[:2] / qb[2] - qa[:2] / qa[2])) < 1.5
+
+
+def test_homography_halfway_composes_to_the_full_homography():
+    import align
+    H = np.array([[.95, .03, -20], [-.05, 1.08, -30], [-2e-5, 1e-5, 1]])
+    Hb, Ha = align.homography_halfway(H)
+    C = np.linalg.inv(Hb) @ Ha
+    np.testing.assert_allclose(C / C[2, 2], H, atol=1e-6)
+
+
+def test_homography_warps_flow_through_compose_crop_and_render_space():
+    import align, focus
+    H = np.array([[1.02, .01, -8], [-.01, 1.03, -12], [1e-5, 0, 1]])
+    S = np.float32([[1, 0, 3], [0, 1, -2]])
+    C = stabilize.compose(H, S)
+    assert C.shape == (3, 3)
+    p = np.array([100., 200., 1.])
+    q = C @ p; r = H @ np.r_[S @ p, 1]
+    np.testing.assert_allclose(q[:2] / q[2], r[:2] / r[2], atol=1e-6)
+    assert 1.0 < align.crop_zoom_for(H, 1080, 1920) < 1.1
+    np.testing.assert_allclose(align.scale_px(H, 2) @ (200, 400, 1) / (align.scale_px(H, 2) @ (200, 400, 1))[2],
+                               np.r_[2 * (H @ p)[:2] / (H @ p)[2], 1], atol=1e-6)
+    img = np.zeros((1920, 1080, 3), np.uint8)
+    assert focus.to_render_space(img, H, 1.05).shape == (1920, 1080, 3)

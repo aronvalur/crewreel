@@ -74,9 +74,8 @@ class Clip:
             warp = stabilize.compose(warp, S) if warp is not None else S
         if warp is not None:
             if self.k != 1.0:                 # same motion in k x pixel space: translation scales, rotation doesn't
-                warp = np.float32(warp).copy()
-                warp[:, 2] *= self.w / W
-            f = cv2.warpAffine(f, warp, (self.w, self.h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+                warp = align.scale_px(warp, self.w / W)
+            f = align.warp(f, warp, (self.w, self.h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
         if self.zoom > 1.0001:
             cw, ch = int(self.w / self.zoom), int(self.h / self.zoom)
             x0, y0 = (self.w - cw) // 2, (self.h - ch) // 2
@@ -615,7 +614,7 @@ def main():
     params["activity"] = {k: v.get("activity") for k, v in report.items() if v.get("activity")}
     pfile = os.path.join(work, "params.json")
     json.dump(params, open(pfile, "w"))
-    print(f"align: ok={al['ok']} score={al['score']:.2f} zoom={al['zoom']:.3f}")
+    print(f"align: ok={al['ok']} score={al['score']:.2f} zoom={al['zoom']:.3f}" + (" (homography)" if al.get("kind") == "homography" else ""))
     if os.environ.get("CREWREEL_HOMOG") and not al["ok"] and b and a:   # diagnostic only (realbank): would H align it?
         Hh, ht, hc = align.estimate_homography(first_frame(b), first_frame(a))
         print(f"homography: {'would align' if Hh is not None else 'no'} tiles={ht:.2f} cover={hc:.2f}")

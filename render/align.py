@@ -96,10 +96,24 @@ def tile_agreement(gb, ga, M, nx=3, ny=5):
     return float(np.median(out)) if out else 0.0
 
 
-def _warp(img, M, size):
-    """warpAffine for a 2x3 M, warpPerspective for a 3x3 homography."""
+def warp(img, M, size, **kw):
+    """warpAffine for a 2x3 M, warpPerspective for a 3x3 homography (same flags / border either way)."""
     M = np.asarray(M, np.float64)
-    return cv2.warpPerspective(img, M, size) if M.shape == (3, 3) else cv2.warpAffine(img, M, size)
+    return cv2.warpPerspective(img, M, size, **kw) if M.shape == (3, 3) else cv2.warpAffine(img, M, size, **kw)
+
+
+_warp = warp
+
+
+def scale_px(M, k):
+    """The same warp in k x pixel space (a detail reader decodes the upload at k x the canvas)."""
+    M = np.asarray(M, np.float64)
+    if M.shape == (3, 3):
+        S = np.diag([k, k, 1.0])
+        return S @ M @ np.linalg.inv(S)
+    M = M.copy()
+    M[:, 2] *= k
+    return M
 
 
 def estimate_homography(before_rgb, after_rgb, min_inliers=8, min_cover=.75):
@@ -234,9 +248,7 @@ def _sqrt2(L):
 def crop_zoom_for(M, w, h):
     """Smallest centred zoom (>=1) that hides the empty borders created by warping with M."""
     s = 0.25
-    mask = cv2.warpAffine(np.ones((int(h * s), int(w * s)), np.uint8),
-                          np.float32([[M[0, 0], M[0, 1], M[0, 2] * s], [M[1, 0], M[1, 1], M[1, 2] * s]]),
-                          (int(w * s), int(h * s)))
+    mask = warp(np.ones((int(h * s), int(w * s)), np.uint8), scale_px(M, s), (int(w * s), int(h * s)))
     hh, ww = mask.shape
     for z in np.arange(1.0, 1.3, 0.005):
         cw, ch = int(ww / z), int(hh / z)
@@ -256,12 +268,79 @@ def meet_halfway(M):
     return Bh, Ah
 
 
+def homography_halfway(H):
+    """Split an after->before homography into (Hb, Ha), both 3x3, so each clip takes half of the perspective
+    change: Ha = H^(1/2) maps after -> midpoint, Hb = Ha^-1 maps before -> midpoint (Hb . H = Ha). Half the
+    magnification each way (real 'door' pair: 1.28x on the after alone, ~1.13x each when split)."""
+    H = np.asarray(H, np.float64) / H[2, 2]
+    Y, Z = H.copy(), np.eye(3)                  # Denman-Beavers: Y -> H^(1/2) (no scipy on the render boxes)
+    for _ in range(30):
+        Y, Z = (Y + np.linalg.inv(Z)) / 2, (Z + np.linalg.inv(Y)) / 2
+    Ha = Y
+    Ha /= Ha[2, 2]
+    Hb = np.linalg.inv(Ha)
+    return Hb / Hb[2, 2], Ha
+
+
+MAX_H_ZOOM = 1.2         # a homography that needs more crop than this loses too much of the frame: no split
+MAX_H_MAG = 1.3          # nor one that magnifies either clip past this anywhere: a soft, upscaled half next to a
+                         # sharp one reads worse than the zoom-through cut (real 'door' pair, shot from much farther
+                         # back: >= 1.3x whichever way it is split; stays a cut)
+
+
+H_BETTER = .05          # tile agreement a homography must add over the accepted similarity to replace it
+
+
+def _tiles(before_rgb, after_rgb, M):
+    """tile_agreement of a full-res warp, measured at WORK size like estimate()."""
+    h, w = before_rgb.shape[:2]
+    s = WORK / w
+    size = (WORK, int(h * s))
+    g = lambda x: cv2.cvtColor(cv2.resize(x, size, interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY)
+    return tile_agreement(g(before_rgb), g(after_rgb), scale_px(M, s))
+
+
+def _max_mag(M, w, h):
+    """Largest local linear magnification of 3x3 M over a w x h frame (the Jacobian's top singular value)."""
+    M = np.asarray(M, np.float64)
+    out = 0.0
+    for x in np.linspace(0, w, 7):
+        for y in np.linspace(0, h, 9):
+            d = M[2] @ (x, y, 1)
+            u = M[:2] @ (x, y, 1) / d
+            J = (M[:2, :2] - np.outer(u, M[2, :2])) / d
+            out = max(out, float(np.linalg.svd(J, compute_uv=False)[0]))
+    return out
+
+
 def plan_alignment(before_rgb, after_rgb):
-    """-> dict(before=M|None, after=M|None, zoom=float, score=float, ok=bool)"""
+    """-> dict(before=M|None, after=M|None, zoom=float, score=float, ok=bool, kind="similarity"|"homography")
+    M is 2x3 for a similarity / gentle affine, 3x3 when only a homography lines the pair up (filmed a step to
+    the side: same wall, different perspective)."""
     h, w = before_rgb.shape[:2]
     M, score = estimate(before_rgb, after_rgb)
-    if M is None:
-        return dict(before=None, after=None, zoom=1.0, score=score, ok=False)
-    Mb, Ma = meet_halfway(M)
-    z = max(crop_zoom_for(Mb, w, h), crop_zoom_for(Ma, w, h))
-    return dict(before=Mb, after=Ma, zoom=z, score=score, ok=True)
+    sim = None
+    if M is not None:
+        Mb, Ma = meet_halfway(M)
+        z = max(crop_zoom_for(Mb, w, h), crop_zoom_for(Ma, w, h))
+        sim = dict(before=Mb, after=Ma, zoom=z, score=score, ok=True, kind="similarity")
+    # a homography too: a step to the side is a perspective change. The best similarity still "aligns" a mild one
+    # (tiles agree well enough) but leaves the far side of the frame ~4 % off — the wipe visibly breaks the wall
+    # at the divider. Used when it lines up clearly better tile by tile and stays mild.
+    H, tiles, cover = estimate_homography(before_rgb, after_rgb)
+    if H is not None and (sim is None or tiles > _tiles(before_rgb, after_rgb, M) + H_BETTER):
+        # warp the after onto the before, both half-way, or the before onto the after: whichever magnifies least
+        I, Hi = np.eye(3), np.linalg.inv(H)
+        best = None
+        for Bm, Am in ((I, H / H[2, 2]), homography_halfway(H), (Hi / Hi[2, 2], I)):
+            z = max(crop_zoom_for(Bm, w, h), crop_zoom_for(Am, w, h))
+            mag = max(_max_mag(Bm, w, h), _max_mag(Am, w, h)) * z
+            if best is None or mag < best[0]:
+                best = (mag, z, Bm, Am)
+        mag, z, Bm, Am = best
+        if os.environ.get("ALIGN_DEBUG"): print("align H", round(tiles, 2), round(cover, 2), round(z, 3), round(mag, 3))
+        if z <= MAX_H_ZOOM and mag <= MAX_H_MAG and (sim is None or z <= sim["zoom"] + .08):
+            return dict(before=Bm, after=Am, zoom=z, score=max(score, tiles), ok=True, kind="homography")
+    if sim:
+        return sim
+    return dict(before=None, after=None, zoom=1.0, score=score, ok=False, kind=None)

@@ -48,5 +48,9 @@ def track(path, seconds=None, fps=30):
 
 
 def compose(A, B):
-    """A after B, both 2x3 (warpAffine convention)."""
+    """A after B, each 2x3 (warpAffine convention) or 3x3 (a homography); 3x3 if either is."""
+    A, B = np.asarray(A, np.float64), np.asarray(B, np.float64)
+    if A.shape == (3, 3) or B.shape == (3, 3):
+        C = (A if A.shape == (3, 3) else np.vstack([A, [0, 0, 1]])) @ (B if B.shape == (3, 3) else np.vstack([B, [0, 0, 1]]))
+        return C / C[2, 2]
     return (np.vstack([A, [0, 0, 1]]) @ np.vstack([B, [0, 0, 1]]))[:2].astype(np.float32)
