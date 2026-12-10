@@ -583,3 +583,78 @@ def test_unaligned_chips_swap_in_one_spot(tpl):
     assert abs(ax - bx) < 2 and abs(ay - by) < 2
     # inside the text margin, not flush on the frame's edge (they were hidden at layout time -> offsetLeft 0)
     assert 60 <= ax <= 90, ax
+
+
+PURE_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, params] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + tpl);
+  await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+  console.log(JSON.stringify(await p.evaluate(() => {
+    const els = [...document.body.querySelectorAll('[id]')], out = [];
+    const snap = () => els.map(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect();
+      return [s.display, (+s.opacity).toFixed(2), Math.round(r.left), Math.round(r.top), Math.round(r.width)].join(); });
+    for (let t = .5; t < META.duration; t += .1) {
+      seek(t - 1 / 30); seek(t); const a = snap();
+      seek(0); seek(t); const c = snap();
+      els.forEach((e, i) => { if (a[i] !== c[i]) out.push([+t.toFixed(2), e.id, a[i], c[i]]); });
+    }
+    return out;
+  })));
+  await b.close();
+})();"""
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "deck", "windows"])
+@pytest.mark.parametrize("aligned", [False, True])
+def test_seek_depends_only_on_t(tpl, aligned):
+    """seek(t) must give the same frame whatever was seeked before. Measuring an element while it is display:none
+    reads 0 (run 28: chips flush on the frame's edge; run 29: deck / windows aligned BEFORE/AFTER tags measured
+    hidden, so a direct seek showed BEFORE at full opacity over boards the wipe had already cleaned)."""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", {"aligned": aligned}])
+    diffs = json.loads(subprocess.run(["node", "-e", PURE_JS, arg], capture_output=True, text=True, check=True,
+                                      cwd=ROOT).stdout)
+    assert not diffs, diffs[:3]
+
+
+MARGIN_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, params] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + tpl);
+  await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+  console.log(JSON.stringify(await p.evaluate(() => {
+    const op = e => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const s = getComputedStyle(n);
+      if (s.display === 'none' || s.visibility === 'hidden') return 0; o *= +s.opacity; } return o; };
+    const texts = [...document.body.querySelectorAll('*')]
+      .filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()));
+    const out = [];
+    for (let t = 0; t < META.duration; t += .1) { seek(t);
+      for (const e of texts) { if (op(e) < .3) continue; const r = e.getBoundingClientRect();
+        if (r.width && (r.left < 40 || r.right > 1040 || r.top < 40 || r.bottom > 1880))
+          out.push([+t.toFixed(2), e.id || e.className, e.textContent.trim().slice(0, 24), Math.round(r.left), Math.round(r.right)]); } }
+    return out;
+  })));
+  await b.close();
+})();"""
+
+LONGEST = {"business": "Westwood Window & Wall Washing Wizards", "area": "Wolverhampton & West Midlands, Worcester",
+           "url": "westwoodwindowwallwashingwizards.co.uk/q", "cta": "Get your FREE quote this week",
+           "method": "Low-pressure soft wash, then a wood brightener, board by board, sealed",
+           "hook": "Moss & mildew everywhere?\n*Wiped* out.", "result": "Wonderful\nwhite walls, wow."}
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "deck", "windows"])
+@pytest.mark.parametrize("aligned", [False, True])
+def test_text_stays_inside_the_frame_margins_with_the_longest_allowed_copy(tpl, aligned):
+    """Every visible piece of text, at every 0.1 s, keeps 40 px off the frame's edges — with the web form's longest
+    allowed (and widest) business name, area, link, button, method, hook and result lines."""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", dict(LONGEST, aligned=aligned)])
+    hits = json.loads(subprocess.run(["node", "-e", MARGIN_JS, arg], capture_output=True, text=True, check=True,
+                                     cwd=ROOT).stdout)
+    assert not hits, hits[:3]

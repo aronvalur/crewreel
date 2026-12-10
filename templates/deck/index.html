@@ -275,12 +275,14 @@ window.seek = function (t) {
   const tagK = inRev ? outExpo((t - T.action - .15) / .45) : 0;
   // each tag shows only while the board under it agrees with it (after the wipe has passed / before it arrives)
   const fade = P.aligned ? 1 : t >= TC ? 1 : 0;           // unaligned: tags switch on the cut
+  // shown before measuring: a display:none tag measures 0 wide, which put the wipe test at the wrong x on any
+  // frame reached without the previous one (a direct seek): BEFORE/AFTER at full opacity where the wipe disagrees
+  $("tagA").style.display = $("tagB").style.display = inRev ? "block" : "none";
   const aw = $("tagA").offsetWidth, bw = $("tagB").offsetWidth, ty = S.t + $("tagA").offsetHeight / 2;
   const cA = wipeX === null ? -1e3 : cleanBy(t, 64 + aw + 20, ty);
   const cB = wipeX === null ? -1e3 : cleanBy(t, 1080 - 64 - bw - 20, ty);
   $("tagA").style.opacity = tagK * (P.aligned ? clamp(cA / 60) : fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
   $("tagB").style.opacity = tagK * (P.aligned ? clamp(-cB / 60) : 1 - fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
-  $("tagA").style.display = $("tagB").style.display = inRev ? "block" : "none";
 
   M.riseWords(bigWords, t, W1 + .25, { out: T.reveal, outDur: .3 });
   $("big").style.display = inRev ? "block" : "none";
