@@ -128,3 +128,25 @@ def test_homography_diagnostic_lines_up_a_step_to_the_side():
     np.testing.assert_allclose(cv2.perspectiveTransform(pts, Hf), cv2.perspectiveTransform(pts, H), atol=3)
     other = np.full_like(wall, 120); other[::40] = 30                       # stripes: nothing in common
     assert align.estimate_homography(wall, other)[0] is None
+
+
+def test_unlined_pair_gets_a_reshoot_tip_and_a_made_poster(tmp_path):
+    """Visits that can't be lined up cut instead of wiping: the after's report says why and how to get the reveal
+    next time (Film + ghost), and render.py writes the before|after poster. A lined-up pair gets neither."""
+    foot = tmp_path / "foot"
+    subprocess.run([sys.executable, f"{ROOT}/scripts/gen_placeholder.py", "pavers", str(foot)], check=True)
+
+    def run(name):
+        out = tmp_path / f"{name}.mp4"
+        subprocess.run([sys.executable, f"{ROOT}/render/render.py", f"{ROOT}/templates/driveway", str(foot), str(out),
+                        "--seconds", "1"], check=True, capture_output=True)
+        rep = json.loads((tmp_path / f"{name}.footage.json").read_text())
+        return {w["code"] for w in rep["after"].get("warnings", [])}, (tmp_path / f"{name}.poster.jpg").exists()
+
+    assert run("lined") == (set(), False)
+    a = foot / "after.mp4"                                   # an after from somewhere else entirely: mirrored + flipped
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(a), "-vf", "hflip,vflip", "-c:v", "libx264",
+                    "-crf", "18", "-preset", "veryfast", str(tmp_path / "x.mp4")], check=True)
+    os.replace(tmp_path / "x.mp4", a)
+    codes, poster = run("cut")
+    assert "not_lined_up" in codes and poster

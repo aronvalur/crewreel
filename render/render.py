@@ -534,6 +534,12 @@ def main():
     b, a = find_clip(footage, "before"), find_clip(footage, "after")
     al = align.plan_alignment(first_frame(b), first_frame(a)) if b and a else dict(ok=False, zoom=1, score=0)
     params["aligned"] = bool(al["ok"])
+    if b and a and not al["ok"] and "after" in report:
+        # the one re-shoot tip that changes the reel the most: lined-up visits get the wipe / rinse / squeegee reveal
+        report["after"].setdefault("warnings", []).append(dict(code="not_lined_up", message=(
+            "The after wasn't filmed from the same spot as the before, so the reel cuts from one to the other. "
+            "Film the after with the Film button next time: it shows the before as a see-through guide and tells "
+            "you when it's lined up, and the reel gets the split-screen reveal.")))
     # where the clean-up shows most (detail push-ins) and which bands are calm enough for text
     params["busy"] = {}
     for name, path in (("before", b), ("after", a)):
