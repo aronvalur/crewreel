@@ -135,7 +135,7 @@ window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action
   sfx: (TEASE !== null ? [{ at: TZ.at - .05, dur: TZ.dur + .2, kind: "rinse" }] : []).concat([{ at: W0 - .1, dur: W1 - W0 + .3, kind: "rinse" }],
     P.aligned && (P.focus || []).length && P.closeScale === undefined ? [{ at: C0 - .05, dur: C1 - C0 + .2, kind: "rinse" }] : []) };
 // unaligned: no tool sound over a still before; one whoosh into the zoom-through cut
-if (!P.aligned) META.sfx = [{ at: TC - .32, dur: .55, kind: "whoosh" }];
+if (!P.aligned) META.sfx = [{ at: Math.min(1, T.hook * .38) - .08, dur: .45, kind: "peek" }, { at: TC - .32, dur: .55, kind: "whoosh" }];
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;

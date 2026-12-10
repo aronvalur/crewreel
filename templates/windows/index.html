@@ -159,7 +159,7 @@ function closeView() {
 }
 const pushAt = t => 1.02 + .05 * inOutSine(prog(t, W1, T.reveal));
 // unaligned: no tool sound over a still before; one whoosh into the zoom-through cut
-if (!P.aligned) META.sfx = [{ at: TC - .32, dur: .55, kind: "whoosh" }];
+if (!P.aligned) META.sfx = [{ at: Math.min(1, T.hook * .38) - .08, dur: .45, kind: "peek" }, { at: TC - .32, dur: .55, kind: "whoosh" }];
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;

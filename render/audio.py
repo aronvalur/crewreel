@@ -85,7 +85,8 @@ def surface(dur=1.2):
 
 
 SFX = {"squeegee": squeegee, "rinse": rinse, "surface": surface,
-       "whoosh": lambda dur: 1.6 * whoosh(dur)}   # the zoom-through cut on unaligned footage (before -> after)
+       "whoosh": lambda dur: 1.6 * whoosh(dur),   # the zoom-through cut on unaligned footage (before -> after)
+       "peek": lambda dur: .6 * whoosh(dur)}      # the after's card sliding into the unaligned hook: a breath of air
 
 
 def _centre(x):

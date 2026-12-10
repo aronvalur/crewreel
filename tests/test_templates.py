@@ -324,7 +324,7 @@ def test_windows_hook_teaser_pulls_once_across_the_focus_pane():
     for params in ({"aligned": True, "focus": focus}, {"aligned": False, "panes": grid}):
         frames, meta = window_plan(params, [1.3, 2.0])
         assert all([L["src"] for L in fr["layers"] if "box" not in L] == ["before"] and not fr["blades"] for fr in frames)
-        assert all(s["at"] > 2.6 for s in meta["sfx"])
+        assert all(s["at"] > 2.6 for s in meta["sfx"] if s["kind"] != "peek")
 
 
 def test_windows_without_a_grid_keeps_one_full_frame_blade():
@@ -439,7 +439,8 @@ def test_unaligned_reveal_is_a_zoom_through_cut_never_a_crossfade():
 def test_unaligned_reels_whoosh_into_the_cut_instead_of_tool_sounds():
     for tpl in ("driveway", "house-wash", "roof", "windows", "deck"):
         meta = plan_at(tpl, {"aligned": False}, [0])["meta"]
-        assert [s["kind"] for s in meta["sfx"]] == ["whoosh"], (tpl, meta["sfx"])
+        assert [s["kind"] for s in meta["sfx"]] == ["peek", "whoosh"], (tpl, meta["sfx"])
+        assert meta["sfx"][0]["at"] < 1                                       # the hook's peek card, not a tool
         assert any(abs(s["at"] + .32 - c) < .01 for s in meta["sfx"] for c in [meta["cuts"][1] + 1.2, meta["impacts"][0]])
 
 

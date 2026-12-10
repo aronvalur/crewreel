@@ -89,5 +89,6 @@ def test_driveway_hook_teaser_cuts_one_stripe():
     assert fronts[-2] == fronts[-1]
     teaser = r["meta"]["sfx"][0]
     assert teaser["kind"] == "surface" and .9 < teaser["at"] < 1.1         # heard while it moves, not at the cut
-    un = plans({"aligned": False}, [1.5])                                    # no alignment: no stripe, no sound
-    assert [L["src"] for L in un["plans"][0]] == ["before"] and [s["kind"] for s in un["meta"]["sfx"]] == ["whoosh"]   # only the cut
+    un = plans({"aligned": False}, [1.5])                                    # no alignment: no stripe, no tool sound
+    assert [L["src"] for L in un["plans"][0] if "box" not in L] == ["before"]   # (the after only peeks in, boxed)
+    assert [s["kind"] for s in un["meta"]["sfx"]] == ["peek", "whoosh"]          # its card's breath, then the cut
