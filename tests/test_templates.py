@@ -700,9 +700,9 @@ def test_unaligned_hook_peek_shows_the_after_clear_of_all_text(tpl, frame):
         arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", dict(LONGEST, aligned=aligned, frame=frame)])
         r = json.loads(subprocess.run(["node", "-e", PEEK_JS, arg], capture_output=True, text=True, check=True,
                                       cwd=ROOT).stdout)
-        if aligned:
-            assert r["seen"] == 0
-        else:
+        if aligned and tpl not in ("deck", "windows"):
+            assert r["seen"] == 0                     # their in-place teaser runs instead
+        else:                                         # (deck / windows aligned but no seams / grid here: no teaser)
             assert r["seen"] > 10 and not r["hits"], r["hits"][:3]
 
 

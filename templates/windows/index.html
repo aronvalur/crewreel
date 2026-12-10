@@ -96,7 +96,7 @@ window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action
   cuts: [T.hook, T.a1, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [W1 - .05], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
   poster: P.aligned ? (NP > 1 ? W0 + Math.floor(NP / 2) * STAG + BD * .5 : W0 + .55 * SPAN) : T.reveal - .6,
-  sfx: (TEASE !== null ? [{ at: TZ.at, dur: TZ.dur, kind: "squeegee" }] : []).concat(NP > 1 ? PANES.map((_, i) => ({ at: W0 + i * STAG, dur: BD, kind: "squeegee" })).filter((_, i) => i !== TEASE) : [{ at: W0, dur: W1 - W0, kind: "squeegee" }])
+  sfx: (TEASE !== null ? [{ at: TZ.at, dur: TZ.dur, kind: "squeegee" }] : [{ at: Math.min(1, T.hook * .38) - .08, dur: .45, kind: "peek" }]).concat(NP > 1 ? PANES.map((_, i) => ({ at: W0 + i * STAG, dur: BD, kind: "squeegee" })).filter((_, i) => i !== TEASE) : [{ at: W0, dur: W1 - W0, kind: "squeegee" }])
     .concat(P.aligned && (P.focus || []).length && P.closeScale === undefined ? [{ at: CW0, dur: CSPAN, kind: "squeegee" }] : []) };
 // footage cut -> screen fraction under a layer's zoom toward (fx, fy) (same crop as the compositor)
 const view = (z, f) => ({ z, o: clamp(f - .5 / z, 0, 1 - 1 / z) });
@@ -207,7 +207,7 @@ window.relayout();
 
 window.seek = function (t) {
   const L = [];
-  const PK = M.peek(P, t, Math.min(1, T.hook * .38), T.hook, window.HOOK_ZONE);   // unaligned: the after, peeking in
+  const PK = M.peek(P, t, Math.min(1, T.hook * .38), T.hook, window.HOOK_ZONE, TEASE === null);   // no in-place teaser: the after peeks in
   let wipeX = null, blades = [];
   if (t < T.hook) {
     const z = 1.04 + .08 * inOutSine(t / T.hook);

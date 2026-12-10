@@ -98,7 +98,9 @@ window.M = (() => {
   // with an AFTER chip: the promise inside the first two seconds, the full reveal still saved for later.
   // Returns compositor layers (shadow + footage) and drives the HTML ring + chip. zone: 1 = hook text low.
   const PEEK = { w: 340, h: 480, r: 32, margin: 72 };
-  const peek = (P, t, start, end, zone) => {
+  // on: whether this reel gets it — unaligned reels, and aligned ones whose template found nothing to tease in place
+  // (deck without measured seams, windows without a pane grid)
+  const peek = (P, t, start, end, zone, on = !P.aligned) => {
     let ring = $('peekRing'), chip = $('peekChip');
     if (!ring) {
       ring = document.createElement('div'); ring.id = 'peekRing';
@@ -109,7 +111,7 @@ window.M = (() => {
       document.body.append(ring, chip);
     }
     const kin = outExpo(prog(t, start, start + .55)), kout = inOutSine(prog(t, end - .35, end));
-    const k = P.aligned ? 0 : kin * (1 - kout);
+    const k = on ? kin * (1 - kout) : 0;
     ring.style.display = chip.style.display = k > 0 ? 'block' : 'none';
     if (k <= 0) return [];
     const cs = getComputedStyle(document.documentElement);
@@ -121,7 +123,7 @@ window.M = (() => {
     Object.assign(ring.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: r + 'px', opacity: k });
     chip.style.left = (x + 16) + 'px'; chip.style.top = (y + h - 16 - chip.offsetHeight) + 'px';
     chip.style.opacity = k * outExpo(prog(t, start + .25, start + .65));
-    const f = P.proofAfter || { fx: .5, fy: .55, zoom: 1.12 };
+    const f = P.proofAfter || P.proof || { fx: .5, fy: .55, zoom: 1.12 };
     return [{ color: '#000000', alpha: .38 * k, box: [x, y + 16, w, h], radius: r, boxFeather: 36 },
             { src: 'after', t, box, radius: r, zoom: (f.zoom || 1.12) + .04 * prog(t, start, end), fx: f.fx, fy: f.fy,
               feather: 1.5, alpha: k }];

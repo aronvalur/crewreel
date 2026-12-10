@@ -134,7 +134,7 @@ window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action
   cuts: [T.hook, T.a1, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [W1 - .05], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
   poster: P.aligned ? W0 + Math.floor(N / 2) * STAG + BD * .5 : T.reveal - .6,
-  sfx: (TEASE !== null ? [{ at: TZ.at - .05, dur: TZ.dur + .2, kind: "rinse" }] : []).concat([{ at: W0 - .1, dur: W1 - W0 + .3, kind: "rinse" }],
+  sfx: (TEASE !== null ? [{ at: TZ.at - .05, dur: TZ.dur + .2, kind: "rinse" }] : [{ at: Math.min(1, T.hook * .38) - .08, dur: .45, kind: "peek" }]).concat([{ at: W0 - .1, dur: W1 - W0 + .3, kind: "rinse" }],
     P.aligned && (P.focus || []).length && P.closeScale === undefined ? [{ at: C0 - .05, dur: C1 - C0 + .2, kind: "rinse" }] : []) };
 // unaligned: no tool sound over a still before; one whoosh into the zoom-through cut
 if (!P.aligned) META.sfx = [{ at: Math.min(1, T.hook * .38) - .08, dur: .45, kind: "peek" }, { at: TC - .32, dur: .55, kind: "whoosh" }];
@@ -186,7 +186,7 @@ function closeView(t) {
 }
 window.seek = function (t) {
   const L = [];
-  const PK = M.peek(P, t, Math.min(1, T.hook * .38), T.hook, window.HOOK_ZONE);   // unaligned: the after, peeking in
+  const PK = M.peek(P, t, Math.min(1, T.hook * .38), T.hook, window.HOOK_ZONE, TEASE === null);   // no in-place teaser: the after peeks in
   let wipeX = null;
   if (t < T.hook) {
     const z = 1.04 + .08 * inOutSine(t / T.hook);
