@@ -129,12 +129,14 @@ function closeView(t) {
 }
 window.seek = function (t) {
   const layers = [];
+  const PK = M.peek(P, t, Math.min(1, T.hook * .38), T.hook, window.HOOK_ZONE);   // unaligned: the after, peeking in
   // ---- footage plan ----
   if (t < T.hook) {
     const wide = { t, zoom: 1 + 0.08 * inOutSine(t / T.hook), fy: .6 };
     layers.push({ src: "before", ...wide });
     const st = P.aligned ? teaser(t, M.focusAt(P, 0, { fx: .5 }).fx) : null;
     if (st) layers.push({ src: "after", ...wide, passes: { r: TZ.r, feather: TZ.feather, strokes: st } });
+    layers.push(...PK);
   } else if (t < T.action) {
     layers.push({ src: "action1", t: t - T.hook + 0.2, zoom: 1.04 });
   } else if (t < T.reveal) {

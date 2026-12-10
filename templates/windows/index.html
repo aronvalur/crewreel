@@ -204,6 +204,7 @@ window.relayout();
 
 window.seek = function (t) {
   const L = [];
+  const PK = M.peek(P, t, Math.min(1, T.hook * .38), T.hook, window.HOOK_ZONE);   // unaligned: the after, peeking in
   let wipeX = null, blades = [];
   if (t < T.hook) {
     const z = 1.04 + .08 * inOutSine(t / T.hook);
@@ -212,6 +213,7 @@ window.seek = function (t) {
       const pass = panePass(t, TZ.at, TZ.dur, 0, "after", t, z, .5, .5, .06, TEASE);
       L.push(...pass.layers); blades = pass.blades;
     }
+    L.push(...PK);
   } else if (t < T.action) {
     const i = t < T.a1 ? 0 : 1, s = i ? T.a1 : T.hook;
     L.push({ src: "action" + (i + 1), t: t - s + .1, zoom: 1.03 + .04 * prog(t, s, s + 2.4) });

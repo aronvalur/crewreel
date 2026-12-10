@@ -196,7 +196,8 @@ def test_deck_hook_teaser_washes_one_real_board():
 def test_deck_hook_has_no_teaser_without_seams_or_alignment():
     for params in ({"aligned": True}, {"aligned": False, "boards": {"cuts": [0, .2, .4, .6, .8, 1]}}):
         fr = deck_bands(params, [1.3, 2.4])
-        assert all([L["src"] for L in f["layers"]] == ["before"] for f in fr)
+        # (unaligned: the after only peeks in as a boxed card, never as a board wash over the before)
+        assert all([L["src"] for L in f["layers"] if "box" not in L] == ["before"] for f in fr)
 
 
 def test_deck_without_seams_keeps_even_soft_bands():
@@ -322,7 +323,7 @@ def test_windows_hook_teaser_pulls_once_across_the_focus_pane():
     # no grid (one blade would be the whole reveal) or no alignment: the hook stays a plain before
     for params in ({"aligned": True, "focus": focus}, {"aligned": False, "panes": grid}):
         frames, meta = window_plan(params, [1.3, 2.0])
-        assert all([L["src"] for L in fr["layers"]] == ["before"] and not fr["blades"] for fr in frames)
+        assert all([L["src"] for L in fr["layers"] if "box" not in L] == ["before"] and not fr["blades"] for fr in frames)
         assert all(s["at"] > 2.6 for s in meta["sfx"])
 
 
@@ -658,3 +659,47 @@ def test_text_stays_inside_the_frame_margins_with_the_longest_allowed_copy(tpl, 
     hits = json.loads(subprocess.run(["node", "-e", MARGIN_JS, arg], capture_output=True, text=True, check=True,
                                      cwd=ROOT).stdout)
     assert not hits, hits[:3]
+
+
+PEEK_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, params] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + tpl);
+  await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+  console.log(JSON.stringify(await p.evaluate(() => {
+    const op = e => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const s = getComputedStyle(n);
+      if (s.display === 'none' || s.visibility === 'hidden') return 0; o *= +s.opacity; } return o; };
+    const texts = [...document.body.querySelectorAll('*')].filter(e => e.id !== 'peekChip' &&
+      [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()));
+    let seen = 0; const hits = [];
+    for (let t = 0; t < 4; t += .05) { seek(t);
+      const ring = document.getElementById('peekRing');
+      if (!ring || op(ring) < .05) continue; seen++;
+      const R = ring.getBoundingClientRect();
+      if (R.left < 40 || R.right > 1040) hits.push([+t.toFixed(2), 'ring outside margins']);
+      for (const e of texts) { if (op(e) < .05) continue;
+        for (const r of e.getClientRects()) if (r.width && r.left < R.right && r.right > R.left && r.top < R.bottom && r.bottom > R.top)
+          hits.push([+t.toFixed(2), e.id || e.className, e.textContent.trim().slice(0, 20)]); } }
+    return { seen, hits };
+  })));
+  await b.close();
+})();"""
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "deck", "windows"])
+@pytest.mark.parametrize("frame", ["reel", "feed"])
+def test_unaligned_hook_peek_shows_the_after_clear_of_all_text(tpl, frame):
+    """Unaligned hooks used to hold a still dirty surface for ~2.5 s (the lane / stripe / pane teasers need the
+    visits registered). The after now peeks in as a small card with an AFTER chip during the hook — never over the
+    hook, byline or captions, with the longest allowed copy, reel and feed; aligned reels keep their teaser."""
+    for aligned in (False, True):
+        arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", dict(LONGEST, aligned=aligned, frame=frame)])
+        r = json.loads(subprocess.run(["node", "-e", PEEK_JS, arg], capture_output=True, text=True, check=True,
+                                      cwd=ROOT).stdout)
+        if aligned:
+            assert r["seen"] == 0
+        else:
+            assert r["seen"] > 10 and not r["hits"], r["hits"][:3]

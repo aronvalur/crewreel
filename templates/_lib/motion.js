@@ -92,6 +92,40 @@ window.M = (() => {
     const pre = t < tc, u = pre ? prog(t, tc - d, tc) : 1 - prog(t, tc, tc + d * 1.6), e = u * u * u;
     return { src: pre ? 'before' : 'after', ...base, zoom: (base.zoom || 1) * (1 + .3 * e), blur: 36 * e };
   };
+  // Unaligned hook "peek": the visits weren't filmed from one spot, so there's no lane / stripe / pane to clean
+  // in place, and the hook used to be ~2.8 s of a still dirty surface. Instead the after slides in as a small
+  // rounded card (the end card's language, own framing = P.proofAfter) in the corner away from the hook text,
+  // with an AFTER chip: the promise inside the first two seconds, the full reveal still saved for later.
+  // Returns compositor layers (shadow + footage) and drives the HTML ring + chip. zone: 1 = hook text low.
+  const PEEK = { w: 340, h: 480, r: 32, margin: 72 };
+  const peek = (P, t, start, end, zone) => {
+    let ring = $('peekRing'), chip = $('peekChip');
+    if (!ring) {
+      ring = document.createElement('div'); ring.id = 'peekRing';
+      Object.assign(ring.style, { position: 'absolute', borderRadius: PEEK.r + 'px', opacity: 0,
+        boxShadow: 'inset 0 0 0 2px rgba(255,255,255,.34)' });
+      chip = document.createElement('div'); chip.id = 'peekChip'; chip.className = 'tag'; chip.textContent = 'After';
+      Object.assign(chip.style, { fontSize: '24px', letterSpacing: '4px', padding: '11px 16px 10px', borderRadius: '10px', opacity: 0 });
+      document.body.append(ring, chip);
+    }
+    const kin = outExpo(prog(t, start, start + .55)), kout = inOutSine(prog(t, end - .35, end));
+    const k = P.aligned ? 0 : kin * (1 - kout);
+    ring.style.display = chip.style.display = k > 0 ? 'block' : 'none';
+    if (k <= 0) return [];
+    const cs = getComputedStyle(document.documentElement);
+    const st = parseFloat(cs.getPropertyValue('--st')) || 330, sb = parseFloat(cs.getPropertyValue('--sb')) || 600;
+    const s = .92 + .08 * kin, w = PEEK.w * s, h = PEEK.h * s;
+    const x = 1080 - PEEK.margin - PEEK.w + (PEEK.w - w) / 2;
+    const y = (zone === 1 ? st : 1920 - sb - PEEK.h) + (PEEK.h - h) / 2 + 36 * (1 - kin) + 18 * kout;
+    const box = [x, y, w, h], r = PEEK.r * s;
+    Object.assign(ring.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: r + 'px', opacity: k });
+    chip.style.left = (x + 16) + 'px'; chip.style.top = (y + h - 16 - chip.offsetHeight) + 'px';
+    chip.style.opacity = k * outExpo(prog(t, start + .25, start + .65));
+    const f = P.proofAfter || { fx: .5, fy: .55, zoom: 1.12 };
+    return [{ color: '#000000', alpha: .38 * k, box: [x, y + 16, w, h], radius: r, boxFeather: 36 },
+            { src: 'after', t, box, radius: r, zoom: (f.zoom || 1.12) + .04 * prog(t, start, end), fx: f.fx, fy: f.fy,
+              feather: 1.5, alpha: k }];
+  };
   // Seconds a viewer needs to read a line: 0.9 s + 0.28 s per word, at least 2.2 s.
   const readTime = text => Math.max(2.2, .9 + .28 * String(text).trim().split(/\s+/).length);
   // Text safe zones per output frame. 'reel' (9:16): clear of the IG/TikTok UI. 'feed' (4:5): the renderer
@@ -124,5 +158,5 @@ window.M = (() => {
       else { e.style.top = "auto"; e.style.bottom = "var(--sb)"; }
     }
   };
-  return { chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

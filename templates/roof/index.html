@@ -117,6 +117,7 @@ function closeView(t) {
 }
 window.seek = function (t) {
   const L = [];
+  const PK = M.peek(P, t, Math.min(1, T.hook * .38), T.hook, window.HOOK_ZONE);   // unaligned: the after, peeking in
   let wipeY = null;
   if (t < T.hook) {
     // slow tilt down from the ridge: the streaks reveal themselves as the shot settles
@@ -125,6 +126,7 @@ window.seek = function (t) {
     L.push({ src: "before", ...wide });
     const lane = TEASE !== null ? M.rinseLane(t, TZ.at, TZ.dur, TEASE, LANE, wide.zoom) : null;
     if (lane) L.push({ src: "after", ...wide, ...lane });   // one lane rinsed ridge-down: the promise, not the payoff
+    L.push(...PK);
   } else if (t < T.action) {
     const i = t < T.a1 ? 0 : 1, s = i ? T.a1 : T.hook;
     L.push({ src: "action" + (i + 1), t: t - s + .15, zoom: 1.03 + .04 * prog(t, s, s + 2.6) });

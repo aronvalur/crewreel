@@ -117,12 +117,14 @@ window.relayout();
 
 window.seek = function (t) {
   const L = [];
+  const PK = M.peek(P, t, Math.min(1, T.hook * .38), T.hook, window.HOOK_ZONE);   // unaligned: the after, peeking in
   let wipeY = null;
   if (t < T.hook) {
     const wide = { t, zoom: 1.12 - .08 * inOutSine(t / T.hook), fy: .45 };
     L.push({ src: "before", ...wide });     // slow pull-out: shows the whole wall
     const lane = TEASE !== null ? M.rinseLane(t, TZ.at, TZ.dur, TEASE, LANE, wide.zoom) : null;
     if (lane) L.push({ src: "after", ...wide, ...lane });
+    L.push(...PK);
   } else if (t < T.action) {
     const i = t < T.a1 ? 0 : t < T.a2 ? 1 : 2, s = [T.hook, T.a1, T.a2][i];
     L.push({ src: "action" + (i + 1), t: t - s, zoom: 1.03 + .03 * prog(t, s, s + 2.2) });
