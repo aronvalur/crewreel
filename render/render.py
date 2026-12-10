@@ -609,6 +609,11 @@ def main():
             photo.make(fb, fr, os.path.splitext(args.out)[0] + ".still.jpg", al["ok"], **kw)
             # and the 4:5 side-by-side version for a Facebook / Instagram photo post
             photo.make_feed(fb, fr, os.path.splitext(args.out)[0] + ".still45.jpg", al["ok"], **kw)
+            made = os.path.splitext(args.out)[0] + ".poster.jpg"
+            if not al["ok"]:   # no frame of an unaligned reel shows both visits: its poster is made, not grabbed
+                photo.make_poster(fb, fr, made, proof_before=kw["proof_before"], proof_after=kw["proof_after"])
+            elif os.path.exists(made):                    # a re-render that now aligns: the reel's own frame again
+                os.remove(made)
         except Exception as e:                        # an extra output never sinks the reel
             print("still: skipped,", e)
     params["activity"] = {k: v.get("activity") for k, v in report.items() if v.get("activity")}

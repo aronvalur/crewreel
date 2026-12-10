@@ -98,3 +98,17 @@ def test_feed_photo_unaligned_tiles_keep_most_of_each_shot(tmp_path):
         assert np.abs(im[40:1250, x0 + 40:x0 + 500].astype(int) - ref[40:1250, 40:500].astype(int)).mean() < 5
     # the before tile spans the whole height of the shot: x .3 clamps the 768-px window to the frame's left edge
     assert np.abs(im[:, 40:500].astype(int) - cv2.resize(bgr[:, :768], (540, 1350), interpolation=cv2.INTER_AREA)[:, 40:500]).mean() < 5
+
+
+def test_unaligned_poster_is_9x16_stacked_with_big_chips(tmp_path):
+    f = scene()
+    pb, pa = {"fx": .5, "fy": .3, "zoom": 1.12}, {"fx": .5, "fy": .75, "zoom": 1.12}
+    im = cv2.imread(still.make_poster(f, scene(tint=(40, 40, 40)), str(tmp_path / "p.jpg"), pb, pa))
+    assert im.shape == (1920, 1080, 3)
+    assert (im[958:962, 100:1000] > 225).all()                         # white divider across the middle
+    bgr = cv2.cvtColor(f, cv2.COLOR_RGB2BGR)
+    ref = still.view(bgr, .5, .3, 1080, 960, 1080, 960)                 # before: whole width on its framing
+    assert np.abs(im[60:800, 400:1000].astype(int) - ref[60:800, 400:1000].astype(int)).mean() < 5
+    for y0, y1 in ((840, 930), (1800, 1880)):                          # chips bottom-left of each half, a size up
+        roi = im[y0:y1, 44:300].astype(int)
+        assert (roi.mean(2) < 90).mean() > .3 and (roi.min(2) > 200).sum() > 150, (y0, y1)

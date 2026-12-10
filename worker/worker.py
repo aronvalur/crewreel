@@ -146,7 +146,12 @@ def render(job):
 def make_poster(out, template, dest):
     """Poster for the reels grid, the job page and the Google Business post, at the moment that sells the job
     (mid-reveal). The template's own META.poster (written next to the reel by render.py) wins: it knows the pane /
-    board count and whether the reveal is a split or a crossfade; POSTER_AT is the fallback for older renders."""
+    board count and whether the reveal is a split or a crossfade; POSTER_AT is the fallback for older renders.
+    An unaligned reel has no frame with both visits, so render.py makes its poster (stacked before|after)."""
+    made = os.path.splitext(out)[0] + ".poster.jpg"      # unaligned: render.py's before|after poster
+    if os.path.exists(made):
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", made, "-vf", "scale=540:-2", "-q:v", "3", dest])
+        return
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out],
                                capture_output=True, text=True).stdout or 0)
     at = (read(os.path.splitext(out)[0] + ".meta.json", {}) or {}).get("posterAt")

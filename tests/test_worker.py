@@ -91,3 +91,20 @@ def test_poster_uses_the_templates_own_moment(tmp_path):
     (tmp_path / "reel.meta.json").unlink()
     worker.make_poster(str(out), "windows", str(tmp_path / "p.jpg"))      # no sidecar: fixed fallback, clamped
     assert (tmp_path / "p.jpg").stat().st_size > 100
+
+
+def test_unaligned_poster_is_the_made_before_after_not_a_reel_frame(tmp_path):
+    """An unaligned reel cuts from before to after: no frame shows both, so render.py writes reel.poster.jpg
+    (stacked before|after) and the worker uses it, scaled to the grid's 540 px."""
+    sys.path.insert(0, os.path.join(ROOT, "worker"))
+    import worker
+    import cv2
+    import numpy as np
+    out = tmp_path / "reel.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:s=108x192:d=2:r=30",
+                    "-pix_fmt", "yuv420p", str(out)], check=True)
+    made = np.zeros((1920, 1080, 3), np.uint8); made[:960] = (40, 200, 40)
+    cv2.imwrite(str(tmp_path / "reel.poster.jpg"), made)
+    worker.make_poster(str(out), "roof", str(tmp_path / "p.jpg"))
+    p = cv2.imread(str(tmp_path / "p.jpg"))
+    assert p.shape[:2] == (960, 540) and p[200, 270, 1] > 150 and p[700, 270].max() < 30

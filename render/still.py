@@ -40,15 +40,17 @@ def view(img, fx, fy, vw, vh, out_w, out_h):
     return cv2.warpAffine(img, M, (out_w, out_h), flags=interp, borderMode=cv2.BORDER_REFLECT)
 
 
-def _chip(canvas, text, corner, pad=28, bottom=None):
+def _chip(canvas, text, corner, pad=28, bottom=None, size=30):
     """Frosted plate + tracked caps, bottom-left ('b') or bottom-right ('a') — the reel's .ec-chip, a size up: in a
     still the chips carry the whole message, and Google Maps shows the photo ~390 pt wide (24 px type read ~9 pt)."""
-    font = ImageFont.truetype(FONT, 30)
-    track = 5
+    font = ImageFont.truetype(FONT, size)
+    k = size / 30
+    track = 5 * k
     widths = [font.getlength(c) for c in text]
     tw = sum(widths) + track * (len(text) - 1)
     asc, desc = font.getmetrics()
-    cw, ch = int(round(tw + 2 * 21)), int(asc + 2 * 13)
+    px, py = 21 * k, 13 * k
+    cw, ch = int(round(tw + 2 * px)), int(asc + 2 * py)
     H, W = canvas.shape[:2]
     x = pad if corner == "b" else W - pad - cw
     y = (H if bottom is None else bottom) - pad - ch
@@ -57,7 +59,7 @@ def _chip(canvas, text, corner, pad=28, bottom=None):
     frost = cv2.GaussianBlur(roi, (0, 0), 8)
     frost = (frost.astype(np.float32) * .45 + np.float32([16, 14, 12]) * .55)
     mask = np.zeros((ch, cw), np.uint8)
-    r = 11
+    r = int(round(11 * k))
     cv2.rectangle(mask, (r, 0), (cw - r - 1, ch - 1), 255, -1)
     cv2.rectangle(mask, (0, r), (cw - 1, ch - r - 1), 255, -1)
     for cx, cy in ((r, r), (cw - r - 1, r), (r, ch - r - 1), (cw - r - 1, ch - r - 1)):
@@ -67,9 +69,9 @@ def _chip(canvas, text, corner, pad=28, bottom=None):
     # text in PIL (real OTF hinting + kerning per glyph), composited onto the plate
     im = Image.fromarray(cv2.cvtColor(canvas[y:y + ch, x:x + cw], cv2.COLOR_BGR2RGB))
     d = ImageDraw.Draw(im)
-    cx = 21.0
+    cx = px
     for c, cwid in zip(text, widths):
-        d.text((cx, 13), c, font=font, fill=(255, 255, 255))
+        d.text((cx, py), c, font=font, fill=(255, 255, 255))
         cx += cwid + track
     canvas[y:y + ch, x:x + cw] = cv2.cvtColor(np.asarray(im), cv2.COLOR_RGB2BGR)
 
@@ -142,5 +144,28 @@ def make_feed(before, after, dest, aligned, proof=None, proof_before=None, proof
     _divider(canvas, hw)
     _chip(canvas, "BEFORE", "b")
     _chip(canvas, "AFTER", "a")
+    cv2.imwrite(dest, canvas, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    return dest
+
+
+PW, PH = 1080, 1920                  # 9:16 poster (the reels grid, the job page, the quote page's recent work)
+
+
+def make_poster(before, after, dest, proof_before=None, proof_after=None, zoom=1.12):
+    """9:16 before|after poster for an unaligned job, stacked: before on top, after below, each half on its own
+    framing (the card's), chips bottom-left of each half. An aligned job's poster is the reel's own half-clean
+    split frame; an unaligned reel has no frame with both visits (it cuts), so its poster was the after alone —
+    the quote page's "recent work" showed homeowners a clean wall with nothing to compare it to."""
+    before, after = (cv2.cvtColor(np.ascontiguousarray(x), cv2.COLOR_RGB2BGR) for x in (before, after))
+    canvas = np.zeros((PH, PW, 3), np.uint8)
+    hh = PH // 2
+    pb, pa = (p or {"fx": .5, "fy": .5, "zoom": zoom} for p in (proof_before, proof_after))
+    z0 = min(pb.get("zoom", zoom), pa.get("zoom", zoom))
+    for img, p, y in ((before, pb, 0), (after, pa, hh)):
+        vw = img.shape[1] / (p.get("zoom", zoom) / z0)
+        canvas[y:y + hh] = view(img, p["fx"], p["fy"], vw, vw * hh / PW, PW, hh)
+    _divider(canvas, hh, horizontal=True)
+    _chip(canvas, "BEFORE", "b", pad=44, bottom=hh - DIV // 2, size=46)   # a grid thumbnail is ~1/8 of this
+    _chip(canvas, "AFTER", "b", pad=44, size=46)
     cv2.imwrite(dest, canvas, [cv2.IMWRITE_JPEG_QUALITY, 92])
     return dest
