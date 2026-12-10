@@ -673,7 +673,7 @@
   shots to ~30 % (a chimney became a brick corner); (3) a landscape pair shot a step aside lost its window.
   Found mid-run, worse than all three: (4) **the stock VO could contradict the crew** — a rewritten method still
   heard "Surface cleaner, then a soft rinse. No harsh chemicals."
-- Shipped (12 commits):
+- Shipped (15 commits):
   - **Honest stock VO**: VO lines carry `field`; a rewritten hook / method / result mutes that line (uncaptioned).
     Driveway's take now stops after "soft rinse." (`keep`), windows' skips "Pure water," (`skip`) — both cut in
     the take's own pauses, no credits. Defaults on screen match ("An even finish, edge to edge."; "Hand scrub,
@@ -685,8 +685,11 @@
   - **Pair window through a homography** for landscape pairs a step aside (sidestep set: cut -> aligned split);
     realbank gains the derived `sidestep` set.
   - Driveway unaligned chips in one spot; quote page play button off the poster's divider.
-- Tests: 273 + 18 web skipped -> **312 pass, 1 skip** (web built and run; +peek x10, honest VO x5, keep / skip /
-  mute audio x3, poster x2, pair window, feed / 4:3 stills, driveway chips).
+  - **Re-shoot tip** when the visits can't be lined up ("For next time": film the after with Film to get the
+    split-screen reveal) — the one tip that changes the reel the most.
+  - Peek also on aligned deck / windows reels with no seams / pane grid (their hooks were still too).
+- Tests: 273 + 18 web skipped -> **313 pass, 1 skip** (web built and run; +peek x10, honest VO x5, keep / skip /
+  mute audio x3, poster x2, pair window, feed / 4:3 stills, driveway chips, re-shoot tip).
 - Self-check notes that changed direction: (a) comparing stacked vs side-by-side 4:5 at feed size killed run 28's
   "too narrow" argument; (b) the pair-window homography first slid the window to the centre where the after is
   1.34x — past align's cap — so the window now prefers equal local scale; (c) reading build_params while looking

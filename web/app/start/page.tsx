@@ -23,7 +23,7 @@ const PLANS = [
 ] as const;
 
 const TIMELINE = [
-  { t: "0.0", k: "Hook", v: "The worst of the before, with your name under it" },
+  { t: "0.0", k: "Hook", v: "The worst of the before, a first glimpse of the after, your name under it" },
   { t: "2.5", k: "The work", v: "Your crew's action clips, steadied, with the method on screen" },
   { t: "9.0", k: "The reveal", v: "Before wipes to after, timed to the music" },
   { t: "14", k: "Up close", v: "Push-ins where the change is biggest" },

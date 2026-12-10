@@ -409,6 +409,10 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Unaligned poster = made 9:16 stacked before|after** (`still.make_poster`, chips 46 px) — the reels grid and
   the quote page's recent work showed the after alone. Aligned keeps the reel's half-clean frame.
 - Driveway unaligned chips share one spot (top-left), like the other four.
+- Peek rule: any hook without an in-place teaser gets the peek (unaligned reels; aligned deck without seams,
+  aligned windows without a pane grid). Framing: proofAfter, else the aligned proof point.
+- **Unlined visits get a re-shoot tip** on the after (`not_lined_up`, job page "For next time"): film the after
+  with Film (ghost + line-up hint) to get the split reveal.
 - **Honest stock VO** (`M.honestVo`): VO lines carry `field` (hook / method / result); if the crew rewrote that
   field the line is muted + uncaptioned (whitespace / *accent* changes don't count). The take still splits over
   all lines. Form text tells crews.
