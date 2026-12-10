@@ -663,3 +663,35 @@
   `ingest.pair_window` is the next weak link (NEXT #3).
 - Grade: A (holds). Aligned reveals register ~3x tighter on the one real aligned pair, and step-aside pairs can now
   get the split instead of the cut. Still no customer footage, still not online. No ElevenLabs credits spent.
+
+## 2026-12-10 — run 30 (nightly; push worked — run 29's patch applied first)
+- Self-review (tests 273 pass + web 17 after `next build`; real bank drive / stucco / deck2 / roof / deck / siding /
+  highrise / fence; full-res frames, stills, posters, loudness −14.2 LUFS; web pages at iPhone 13). Weakest:
+  (1) **unaligned reels — the main path for real customers — get the least**: a ~2.5 s still dirty hook (the
+  teasers need registered visits), a poster of the after alone (the quote page's "recent work" showed a clean wall
+  with nothing to compare), driveway's chips jumping edge to edge; (2) the **4:5 feed photo** cropped upright
+  shots to ~30 % (a chimney became a brick corner); (3) a landscape pair shot a step aside lost its window.
+  Found mid-run, worse than all three: (4) **the stock VO could contradict the crew** — a rewritten method still
+  heard "Surface cleaner, then a soft rinse. No harsh chemicals."
+- Shipped (12 commits):
+  - **Honest stock VO**: VO lines carry `field`; a rewritten hook / method / result mutes that line (uncaptioned).
+    Driveway's take now stops after "soft rinse." (`keep`), windows' skips "Pure water," (`skip`) — both cut in
+    the take's own pauses, no credits. Defaults on screen match ("An even finish, edge to edge."; "Hand scrub,
+    then the squeegee.").
+  - **Unaligned hook peek**: the after slides in as a rounded card + AFTER chip in the corner away from the hook
+    text, soft 'peek' air. All five templates, reel + feed; never over text (tested with the longest copy).
+  - **Unaligned poster** = made 9:16 stacked before|after with big chips (worker prefers it, local + GitHub).
+  - **4:5 feed photo side by side** (reverses run 28's stacked); 4:3 unaligned tiles show their whole width too.
+  - **Pair window through a homography** for landscape pairs a step aside (sidestep set: cut -> aligned split);
+    realbank gains the derived `sidestep` set.
+  - Driveway unaligned chips in one spot; quote page play button off the poster's divider.
+- Tests: 273 + 18 web skipped -> **312 pass, 1 skip** (web built and run; +peek x10, honest VO x5, keep / skip /
+  mute audio x3, poster x2, pair window, feed / 4:3 stills, driveway chips).
+- Self-check notes that changed direction: (a) comparing stacked vs side-by-side 4:5 at feed size killed run 28's
+  "too narrow" argument; (b) the pair-window homography first slid the window to the centre where the after is
+  1.34x — past align's cap — so the window now prefers equal local scale; (c) reading build_params while looking
+  for the poster path is what exposed the VO/text contradiction — moved it ahead of everything else;
+  (d) ElevenLabs had 5,872 chars left (< 8,000 floor): trimmed the existing takes instead of re-recording.
+- Grade: A (holds; strong). The unaligned path — what most real jobs will hit — now has a hook that shows the
+  result in the first second, a poster that compares, and photos that show the whole subject; and the voice
+  never says something the crew didn't do. Still no customer footage, still not online. 0 ElevenLabs credits.
