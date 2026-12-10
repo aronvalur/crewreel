@@ -52,7 +52,7 @@ def test_unaligned_tiles_use_their_own_framing(tmp_path):
     im = cv2.imread(still.make(f, f, str(tmp_path / "u.jpg"), aligned=False, proof_before=pb, proof_after=pa))
     bgr = cv2.cvtColor(f, cv2.COLOR_RGB2BGR)
     for p, x0 in ((pb, 0), (pa, 540)):
-        vw = 1080 / p["zoom"]
+        vw = 1080 / (p["zoom"] / 1.12)                                  # relative zoom: the wider visit at 1
         ref = still.view(bgr, p["fx"], p["fy"], vw, vw * 810 / 540, 540, 810)
         assert np.abs(im[100:600, x0 + 40:x0 + 500].astype(int) - ref[100:600, 40:500].astype(int)).mean() < 5
     # the two tiles really differ (different heights of the frame), so the framing was used

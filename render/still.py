@@ -104,10 +104,12 @@ def make(before, after, dest, aligned, proof=None, proof_before=None, proof_afte
         canvas[:, :hw] = b[:, :hw]
         canvas[:, hw:] = a[:, hw:]
     else:
-        # two framings can't share a divider: each tile shows its own whole-width view at its card zoom
-        for img, p, x in ((before, proof_before, 0), (after, proof_after, hw)):
-            p = p or {"fx": .5, "fy": .5, "zoom": zoom}
-            vw = img.shape[1] / p.get("zoom", zoom)
+        # two framings can't share a divider: each tile shows its own whole-width view; the card zooms only keep
+        # their ratio (as make_feed), so the wider visit shows its whole width (~84 % of the shot's height)
+        pb, pa = (p or {"fx": .5, "fy": .5, "zoom": zoom} for p in (proof_before, proof_after))
+        z0 = min(pb.get("zoom", zoom), pa.get("zoom", zoom))
+        for img, p, x in ((before, pb, 0), (after, pa, hw)):
+            vw = img.shape[1] / (p.get("zoom", zoom) / z0)
             canvas[:, x:x + hw] = view(img, p["fx"], p["fy"], vw, vw * H / hw, hw, H)
     _divider(canvas, hw)
     _chip(canvas, "BEFORE", "b")
