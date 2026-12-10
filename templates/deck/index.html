@@ -39,7 +39,7 @@
 // 7.4–11.8 board-by-board reveal: each board wipes clean in a cascade, the way a deck is washed — boards across
 //   the frame wipe left to right, top board first; boards running away from the camera wipe top to bottom, left first
 // 11.8–13.4 up-close wipe where the change is biggest · 13.4–16.4 end card
-const P = Object.assign({
+const DEF = {
   accent: "#F2B880", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
   url: "crewreel.app/q/valur", hook: "Grey deck?\nIt's *not* old.",
   methodLabel: "The method", method: "Low-pressure wash, board by board, then a wood brightener.",
@@ -47,12 +47,14 @@ const P = Object.assign({
   result: "Back to\nthe real colour.",
   closeLabel: "Up close",
   vo: [
-    { at: 0.2, text: "Grey, slippery deck? It's not old, it's dirty." },
-    { at: 4.0, text: "We wash it board by board, then brighten the wood." },   // line 1 runs 3.6 s
-    { at: 9.5, text: "Back to the colour it was built with." },
+    { field: "hook", at: 0.2, text: "Grey, slippery deck? It's not old, it's dirty." },
+    { field: "method", at: 4.0, text: "We wash it board by board, then brighten the wood." },   // line 1 runs 3.6 s
+    { field: "result", at: 9.5, text: "Back to the colour it was built with." },
     { at: 13.7, text: "Get a free quote at the link." }
   ]
-}, window.PARAMS || {});
+};
+const P = Object.assign({}, DEF, window.PARAMS || {});
+M.honestVo(P, DEF);   // a stock VO line never contradicts text the crew rewrote
 const T = { hook: 2.6, a1: 5.0, action: 7.4, reveal: 11.8, close: 13.4, total: 16.4 };
 // Close-up held wide (nothing to punch into, or a low-res after): a separate close-up would be the same still after
 // again at nearly the reveal's framing (real roof: the after held 10.3 -> 15 s). The end card grows straight out of

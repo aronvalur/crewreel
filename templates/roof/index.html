@@ -26,7 +26,7 @@
 // 0–2.8 hook over the streaked roof (slow tilt down from the ridge; one lane rinses clean at ~1 s) · 2.8–8 two action clips + method plate
 // 8–13 top-to-bottom rinse wipe before→after (the way a roof is actually rinsed) + result line
 // 13–15 up-close wipe where the change is biggest · 15–18 end card
-const P = Object.assign({
+const DEF = {
   accent: "#FFC86B", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
   url: "crewreel.app/q/valur", hook: "Black streaks?\nThat's *algae.*",
   steps: ["Soft wash", "Rinse"],
@@ -34,12 +34,14 @@ const P = Object.assign({
   result: "Ridge to gutter.\nStreak-free.",
   closeLabel: "Up close",
   vo: [
-    { at: 0.3, text: "Those black streaks on your roof? That's algae." },
-    { at: 3.2, text: "We soft wash it. Low pressure, so the shingles stay safe." },
-    { at: 10.6, text: "Ridge to gutter, streak-free." },
+    { field: "hook", at: 0.3, text: "Those black streaks on your roof? That's algae." },
+    { field: "method", at: 3.2, text: "We soft wash it. Low pressure, so the shingles stay safe." },
+    { field: "result", at: 10.6, text: "Ridge to gutter, streak-free." },
     { at: 15.3, text: "Get a free quote at the link." }
   ]
-}, window.PARAMS || {});
+};
+const P = Object.assign({}, DEF, window.PARAMS || {});
+M.honestVo(P, DEF);   // a stock VO line never contradicts text the crew rewrote
 const T = { hook: 2.8, a1: 5.4, action: 8.0, reveal: 13.0, close: 15.0, total: 18.0 };
 // Close-up held wide (nothing to punch into, or a low-res after): a separate close-up would be the same still after
 // again at nearly the reveal's framing (real roof: the after held 10.3 -> 15 s). The end card grows straight out of

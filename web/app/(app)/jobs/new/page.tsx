@@ -159,7 +159,7 @@ export default function NewReel() {
 
       <section className="section">
         <h2>3. Words</h2>
-        <p className="muted small">Optional. Leave blank to use the suggestions.</p>
+        <p className="muted small">Optional. Leave blank to use the suggestions. The voiceover reads the suggested lines, so a line you rewrite shows on screen and the voice stays quiet there.</p>
         <div className="stack">
           <label className="field"><span>Job name</span>
             <input type="text" value={title} maxLength={60} placeholder="Driveway, Kópavogur"

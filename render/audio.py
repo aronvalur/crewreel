@@ -308,10 +308,14 @@ def mix_stems(meta, work, vo_clips=None):
     vo = np.zeros(len(music))
     if vo_clips:                                   # pre-rendered take, already split per line
         for line, clip in zip(meta.get("vo", []), vo_clips):
+            if line.get("mute"):                   # the crew rewrote what this line says (motion.js honestVo)
+                continue
             fade = np.minimum(1, np.minimum(np.arange(len(clip)), np.arange(len(clip))[::-1]) / (.012 * SR))
             add(vo, clip * fade, line["at"])
     else:
         for i, line in enumerate(meta.get("vo", [])):
+            if line.get("mute"):
+                continue
             p = os.path.join(work, f"vo{i}.mp3")
             try:
                 if tts(line["text"], p):

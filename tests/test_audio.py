@@ -87,3 +87,16 @@ def test_whooshes_travel_across_the_stereo_field(tmp_path):
     assert e(2.70, 2.85, 1) > e(2.70, 2.85, 0)                                       # second: right -> left
     _, fx2, _ = audio.mix_stems({"duration": 3.0, "cuts": [], "impacts": [1.0], "vo": []}, str(tmp_path))
     assert np.allclose(fx2[:, 0], fx2[:, 1])
+
+
+def test_muted_vo_line_is_silent_and_the_rest_keep_their_place(tmp_path):
+    """motion.js honestVo mutes a stock line whose text the crew rewrote; the take is still split over every line
+    (so the others keep their words), the muted one just isn't mixed."""
+    timing, clips = audio.take_timing(TAKE, LINES)
+    meta = dict(META, vo=[dict(l, mute=(i == 1)) for i, l in enumerate(LINES)])
+    _, _, vo = audio.mix_stems(meta, str(tmp_path), clips)
+    sr = audio.SR
+    seg = lambda a, b: np.abs(vo[int(a * sr):int(b * sr)]).max()
+    assert seg(LINES[1]["at"] + .1, LINES[1]["at"] + timing[1]["dur"] - .1) < 1e-4    # the method line: silent
+    assert seg(LINES[0]["at"], LINES[0]["at"] + timing[0]["dur"]) > .05                 # the hook line still speaks
+    assert seg(LINES[3]["at"], LINES[3]["at"] + timing[3]["dur"]) > .05

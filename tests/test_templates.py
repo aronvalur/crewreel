@@ -704,3 +704,18 @@ def test_unaligned_hook_peek_shows_the_after_clear_of_all_text(tpl, frame):
             assert r["seen"] == 0
         else:
             assert r["seen"] > 10 and not r["hits"], r["hits"][:3]
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "deck", "windows"])
+def test_stock_vo_never_contradicts_rewritten_text(tpl):
+    """The stock take says the template's default hook / method / result. A crew that rewrote one (their own
+    method) must not hear the voice claim the default ("No harsh chemicals") over it: that line is muted and
+    uncaptioned. Untouched fields (or only *accent* / spacing changes) keep the voice."""
+    base = plan_at(tpl, {}, [0])["meta"]["vo"]
+    assert not any(l.get("mute") for l in base) and [l.get("field") for l in base][:2] == ["hook", "method"]
+    meta = plan_at(tpl, {"method": "Hot water and a degreaser, then sealed."}, [0])["meta"]["vo"]
+    assert [bool(l.get("mute")) for l in meta] == [l.get("field") == "method" for l in base]
+    assert not any(l.get("caption") for l in meta if l.get("mute"))
+    if tpl == "driveway":                                     # same words, accent moved / spacing: still theirs
+        same = plan_at(tpl, {"hook": "*8 years* of grime.  Gone in one morning."}, [0])["meta"]["vo"]
+        assert not any(l.get("mute") for l in same)

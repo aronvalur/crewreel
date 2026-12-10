@@ -37,7 +37,7 @@
 //   grid (P.panes: mullions/transoms), panes in reading order, each blade the height of its pane and stopping at
 //   the bars; else one blade across the whole frame
 // 11.8–13.4 up-close wipe where the change is biggest · 13.4–16.4 end card
-const P = Object.assign({
+const DEF = {
   accent: "#8FE3E0", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
   url: "crewreel.app/q/valur", hook: "Can't see out?\n*Now* you can.",
   methodLabel: "The method", method: "Pure water, scrub, squeegee. Frames and sills detailed.",
@@ -45,12 +45,14 @@ const P = Object.assign({
   result: "Crystal clear.\nInside and out.",
   closeLabel: "Up close",
   vo: [
-    { at: 0.3, text: "Can't see out of your windows anymore?" },
-    { at: 2.95, text: "Pure water, a scrub, then the squeegee, frames and sills included." },
-    { at: 9.4, text: "Crystal clear, inside and out." },
+    { field: "hook", at: 0.3, text: "Can't see out of your windows anymore?" },
+    { field: "method", at: 2.95, text: "Pure water, a scrub, then the squeegee, frames and sills included." },
+    { field: "result", at: 9.4, text: "Crystal clear, inside and out." },
     { at: 13.7, text: "Get a free quote at the link." }
   ]
-}, window.PARAMS || {});
+};
+const P = Object.assign({}, DEF, window.PARAMS || {});
+M.honestVo(P, DEF);   // a stock VO line never contradicts text the crew rewrote
 const T = { hook: 2.6, a1: 5.0, action: 7.4, reveal: 11.8, close: 13.4, total: 16.4 };
 // Close-up held wide (nothing to punch into, or a low-res after): a separate close-up would be the same still after
 // again at nearly the reveal's framing (real roof: the after held 10.3 -> 15 s). The end card grows straight out of

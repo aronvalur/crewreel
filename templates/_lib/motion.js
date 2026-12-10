@@ -126,6 +126,15 @@ window.M = (() => {
             { src: 'after', t, box, radius: r, zoom: (f.zoom || 1.12) + .04 * prog(t, start, end), fx: f.fx, fy: f.fy,
               feather: 1.5, alpha: k }];
   };
+  // The stock VO take says each template's default hook / method / result. When the crew rewrote one of those
+  // (their own method, their own opening line), the voice saying the default would contradict the screen — or
+  // claim a method they didn't use ("No harsh chemicals"). That line is muted (and never captioned); the music
+  // carries it. Lines with no field (the CTA, "Same morning.") always play.
+  const norm = s => String(s || '').replace(/[*\s]+/g, ' ').trim().toLowerCase();
+  const honestVo = (P, DEF) => {
+    P.vo = (P.vo || []).map(l => l.field && norm(P[l.field]) !== norm(DEF[l.field])
+      ? Object.assign({}, l, { mute: true, caption: false }) : l);
+  };
   // Seconds a viewer needs to read a line: 0.9 s + 0.28 s per word, at least 2.2 s.
   const readTime = text => Math.max(2.2, .9 + .28 * String(text).trim().split(/\s+/).length);
   // Text safe zones per output frame. 'reel' (9:16): clear of the IG/TikTok UI. 'feed' (4:5): the renderer
@@ -158,5 +167,5 @@ window.M = (() => {
       else { e.style.top = "auto"; e.style.bottom = "var(--sb)"; }
     }
   };
-  return { peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

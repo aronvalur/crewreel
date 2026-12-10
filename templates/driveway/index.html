@@ -23,18 +23,20 @@
 // Template 1 — "Driveway Before/After" (9:16, 15 s)
 // 0–2.8 s hook over before (push-in; one surface-cleaner stripe cuts through at ~1 s) · 2.8–6.8 s action clip + method plate · 6.8–10.4 s split reveal ·
 // 10.4–12 s up-close wipe where the clean-up shows most · 12–15 s end card
-const P = Object.assign({
+const DEF = {
   accent: "#7FD1FF", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
   url: "crewreel.app/q/valur", hook: "8 years of grime.\n*Gone* in one morning.",
   methodLabel: "The method", method: "Surface clean + soft rinse. No harsh chemicals.",
   aligned: true,
   vo: [
-    { at: 0.35, text: "Eight years of grime on this driveway." },
-    { at: 3.1, text: "Surface cleaner, then a soft rinse. No harsh chemicals." },
+    { field: "hook", at: 0.35, text: "Eight years of grime on this driveway." },
+    { field: "method", at: 3.1, text: "Surface cleaner, then a soft rinse. No harsh chemicals." },
     { at: 7.3, text: "Same morning.", caption: true },   // only line not already on screen
     { at: 12.4, text: "Get your free quote at the link." }
   ]
-}, window.PARAMS || {});
+};
+const P = Object.assign({}, DEF, window.PARAMS || {});
+M.honestVo(P, DEF);   // a stock VO line never contradicts text the crew rewrote
 const T = { hook: 2.8, action: 6.8, reveal: 10.4, close: 12.0, total: 15.0 };
 // Close-up held wide on unaligned footage (blank surface, or a low-res after): a separate "The result" shot would be
 // the same after again at nearly the reveal's framing (real driveway bank reel: the after held 8 -> 12 s with a
