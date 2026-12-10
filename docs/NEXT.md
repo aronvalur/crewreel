@@ -1,24 +1,22 @@
 # Next (ranked)
-1. Real footage from Aron or a contractor (NEEDS_ARON #1): guided camera on a real phone (does the line-up hint
-   settle in ~5 s? battery at ~3 checks/s?), then all five templates + `scripts/cutaudit.py`; count aligned vs not.
-   Watch real video for motion problems bank stills can't show; judge the one-move end card on 1080p+ footage.
-2. Real-footage bank every run (`python scripts/realbank.py fetch`, then `nohup python scripts/realbank.py render &`
-   — the full bank takes ~25 min, past one shell call): contact sheets **and a few full-res frames per reel**
-   (run 28's chip bug was invisible at contact-sheet size for many runs), stills (.still / .still45), loudness.
-   Still wanted: a windows pair, a driveway pair truly from the same spot, any moving driveway clip.
-3. Layout audit for hidden-at-layout elements: any `offsetLeft/offsetWidth/offsetHeight` read while the element
-   is display:none returns 0 (run 28: chips flush on the edge). deck's aligned tag widths read in seek() on the
-   first reveal frame are the remaining case; add a generic test (every visible chip/label inside 48 px margins).
-4. Homography alignment for "a step aside" pairs (door .13 -> .62 with SIFT+RANSAC; `align.estimate_homography`
-   is a diagnostic). Needs warpPerspective through Clip / stabilize / focus / crop_zoom_for; cap the crop
-   (<= 1.2x) and fall back. Would also unlock colour matching for those pairs.
-5. Unaligned exposure jump at the cut (high-rise 85 -> 116): if real pairs show it, a softer cut (a short luma
-   ease across the zoom-through) rather than any grade — never change how clean the after looks.
-6. Photos on real pairs (4:3 Google + 4:5 feed): check the proof point framing; on unaligned landscape tiles the
-   card's fy (chosen for 2:3 tiles) may sit off the subject — if so, a per-format focus pick.
+1. Real footage from Aron or a contractor (NEEDS_ARON #1): guided camera on a real phone, then all five templates +
+   `scripts/cutaudit.py`; count aligned (similarity vs homography) vs cut. Judge the homography split on 1080p+
+   video: watch the divider during the wipe, and the tripod lock composed with a 3x3 warp over a whole clip.
+2. Real-footage bank every run (`python scripts/realbank.py fetch`, then `nohup python scripts/realbank.py render &`,
+   ~25 min): contact sheets **and a few full-res frames per reel**, stills, loudness. Still wanted: a windows pair,
+   a driveway pair truly from the same spot, any moving driveway clip.
+3. `ingest.pair_window` for perspective pairs: it picks the landscape 9:16 window with a similarity offset, so a
+   landscape after shot a step aside (synthetic `sidestep`: siding after warped ~5 %) lost the pair before
+   alignment. Use the SIFT homography to map the before window's centre into the after.
+4. Homography magnification: the 1.3x cap is a guess. With real 4K video, the detail reader (k > 1) could feed the
+   aligned reveal from the upload so a 1.3–1.45x warp stays sharp (would let 'door'-like pairs split).
+5. Unaligned exposure jump at the cut (high-rise 85 -> 116): if real pairs show it, a short luma ease across the
+   zoom-through — never change how clean the after looks.
+6. Photos on real pairs (4:3 Google + 4:5 feed): proof-point framing; per-format focus pick if the card's fy sits
+   off the subject on landscape tiles.
 7. Landing showcase: empty until real reels exist; then hero phone with a real reel, OG image, LCP < 2.5 s.
 8. Deck seams vs railing balusters (Maplewood deck: 9 balusters taken as boards; aligned decks only).
-9. Go online once a bucket exists (NEEDS_ARON #2): storage adapter, resumable chunks -> S3 multipart, Render free web
-   + `worker --remote github`; measure render-to-ready time and match the FAQ.
+9. Go online once a bucket exists (NEEDS_ARON #2): storage adapter, resumable chunks -> S3 multipart, Render free
+   web + `worker --remote github`; measure render-to-ready time and match the FAQ.
 10. First ad creative (docs/ADS.md concept A/B) once (1) exists; quote + sign-up email alerts once a Resend domain
     exists; music by ear (Aron's one listen); accounts + Stripe.

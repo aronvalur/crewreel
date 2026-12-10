@@ -1,7 +1,7 @@
 # Needs Aron
 Only things that physically need you (accounts, money, publishing, messaging). Everything else is decided in DECISIONS.md.
 
-0. (Intermittent) nightly runs sometimes lose push access (runs 15, 17, 19, 21, 23, 25 and 27; runs 18, 20, 22, 24, 26 and 28 were fine — each good run applies the previous run's patch; run 28 applied run 27's): the scheduled task's run isn't given aronvalur/crewreel.
+0. (Intermittent) nightly runs sometimes lose push access (runs 15, 17, 19, 21, 23, 25, 27 and 29; runs 18, 20, 22, 24, 26 and 28 were fine — each good run applies the previous run's patch; run 29's is waiting in the project): the scheduled task's run isn't given aronvalur/crewreel.
    Fix once: in a new claude.ai chat, ask Claude to add the aronvalur/crewreel repository (with push) and to replace
    this nightly scheduled task with a new one created in that chat. Until then I save each run as a patch in the
    project and apply it the next time push works.

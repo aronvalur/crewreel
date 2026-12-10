@@ -376,3 +376,18 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - Unaligned reveal chips: `M.chipsAway` reads the lead chip's x from the stylesheet (`getComputedStyle().left`),
   never `offsetLeft` of a hidden element. Rule: no layout read from an element while it is display:none.
 - No ElevenLabs credits spent this run.
+
+## Run 29 (2026-12-10)
+- Templates: `seek(t)` must give the same frame whatever was seeked before (tested on all five templates, aligned
+  and not). Deck / windows aligned BEFORE/AFTER tags are made visible before they are measured.
+- Text keeps 40 px off every frame edge at every 0.1 s with the web form's longest allowed copy (tested).
+- **Homography alignment**: tried when no similarity aligns the pair, and also when the similarity is accepted but
+  a homography agrees clearly better tile by tile (+.05). Split: after-only, half-way (matrix square root,
+  Denman–Beavers — no scipy on the render boxes) or before-only, whichever magnifies least; accepted only at
+  crop <= 1.2x, peak magnification (crop included) <= 1.3x, and no more than .08 extra crop over the similarity.
+  Real siding pair now goes through it: SIFT-match residual median 4.1 -> 1.2 px, p90 7.7 -> 3.6 px at 1080;
+  crop 1.165 -> 1.18. Real 'door' pair (shot from much farther back) needs >= 1.44x either way: stays the cut —
+  a soft upscaled half beside a sharp one is worse than the zoom-through.
+- Known gap: landscape pairs pick their 9:16 window with a similarity offset (`ingest.pair_window`), so a
+  perspective-shifted landscape after can lose the pair before alignment sees it (synthetic 'sidestep' set).
+- No ElevenLabs credits spent this run.

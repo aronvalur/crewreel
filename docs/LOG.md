@@ -642,3 +642,24 @@
 - Grade: A (holds; strong). Every unaligned reel's reveal labels look designed again, and every job now gives
   ready photos for Google (4:3) and Facebook/Instagram (4:5). Still no customer footage, still not online.
   No ElevenLabs credits spent.
+
+## 2026-12-10 — run 29 (nightly; no push → saved as a project patch)
+- Self-review (deck, siding, roof from the real bank; contact sheets; stress overlays with the longest allowed copy;
+  a seek-order probe over every template). Weakest: (1) **the only real aligned pair (siding) was registered by a
+  similarity** with ~4 px median / 8 px p90 error — on a perspective-shifted pair that is where the wipe breaks
+  lines at the divider; (2) deck / windows aligned BEFORE/AFTER tags were measured while hidden (NEXT #3's last
+  case) — wrong opacity on any frame reached by a direct seek; (3) still no customer footage.
+- Shipped:
+  - **Homography alignment** (`align.plan_alignment`): pairs filmed a step to the side line up in perspective;
+    replaces a similarity when it agrees clearly better. Least-magnifying split, capped (1.2x crop, 1.3x mag).
+    3x3 warps flow through Clip, detail readers, tripod lock, crop zoom, render space and stills. Siding reel
+    re-rendered: homography, residual 4.1 -> 1.2 px median; synthetic step-aside: 21 px -> 0.2 px (at 540 w).
+  - **Tag fix + two generic template guards**: seek(t) is a pure function of t (fails on the old deck/windows);
+    text stays 40 px inside the frame with the longest allowed business / area / link / button / method / hook.
+- Tests: 266 -> 273 pass (+18 skipped: web tests need `next build`, not run tonight; +20 template, +3 alignment).
+- Self-check notes that changed direction: (a) the first homography test failed because a similarity "aligned" the
+  mild step aside — measuring it showed a 4 % error, which turned a fallback into a preference; (b) the door pair
+  needs 1.44x magnification at best, so it stays a cut; (c) a synthetic landscape step-aside showed
+  `ingest.pair_window` is the next weak link (NEXT #3).
+- Grade: A (holds). Aligned reveals register ~3x tighter on the one real aligned pair, and step-aside pairs can now
+  get the split instead of the cut. Still no customer footage, still not online. No ElevenLabs credits spent.
