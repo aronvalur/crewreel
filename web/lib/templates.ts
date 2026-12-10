@@ -98,7 +98,7 @@ export const TEMPLATES: Template[] = [
     fields: [
       { name: "hook", label: "Opening line", placeholder: "Can't see out?\n*Now* you can.", max: 40,
         hint: "Wrap one word in *stars* to colour it." },
-      { name: "method", label: "How you cleaned it", placeholder: "Pure water, scrub, squeegee. Frames and sills detailed.", max: 70 },
+      { name: "method", label: "How you cleaned it", placeholder: "Hand scrub, then the squeegee. Frames and sills detailed.", max: 70 },
       { name: "result", label: "Result line", placeholder: "Crystal clear.\nInside and out.", max: 32 },
     ],
   },

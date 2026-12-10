@@ -244,19 +244,37 @@ def take_timing(take_path, lines):
         words = word_times(clip, line["text"])
         if line.get("keep") and 0 < int(line["keep"]) < len(words):
             clip, words = _keep_words(clip, words, int(line["keep"]))
+        if line.get("skip") and 0 < int(line["skip"]) < len(words):
+            clip, words = _skip_words(clip, words, int(line["skip"]))
         clips.append(clip)
         timing.append(dict(at=line["at"], dur=round(len(clip) / SR, 3), words=words))
     return timing, clips
+
+
+def _pause(clip, words, n):
+    """Sample index of the quietest 20 ms between word n-1's end and word n's start (the take's pause there)."""
+    lo, hi = int((words[n - 1]["t1"] - .05) * SR), int((words[n]["t0"] + .12) * SR)
+    hop = int(.02 * SR)
+    e = [np.sqrt(np.mean(clip[i:i + hop] ** 2)) for i in range(lo, max(lo + hop, hi - hop), hop // 2)]
+    return min(len(clip), lo + int(np.argmin(e)) * (hop // 2) + hop // 2)
+
+
+def _skip_words(clip, words, n):
+    """The line from word n on (windows: "Pure water," dropped — pure water is the water-fed pole's method, not
+    the squeegee's): cut in the pause before word n, 30 ms fade in, word times shifted to the new start."""
+    cut = _pause(clip, words, n)
+    out = clip[cut:].copy()
+    f = min(len(out), int(.03 * SR))
+    out[:f] *= np.linspace(0, 1, f)
+    d = cut / SR
+    return out, [dict(w, t0=round(max(0.0, w["t0"] - d), 3), t1=round(w["t1"] - d, 3)) for w in words[n:]]
 
 
 def _keep_words(clip, words, n):
     """The line's first n words only: cut in the quietest 20 ms between word n and n+1 (a sentence pause in the
     stock take), 30 ms fade out. Lets a template drop a claim the stock take makes ("No harsh chemicals.") that
     not every crew can stand behind, without paying for a new take."""
-    lo, hi = int((words[n - 1]["t1"] - .05) * SR), int((words[n]["t0"] + .12) * SR)
-    hop = int(.02 * SR)
-    e = [np.sqrt(np.mean(clip[i:i + hop] ** 2)) for i in range(lo, max(lo + hop, hi - hop), hop // 2)]
-    cut = min(len(clip), lo + int(np.argmin(e)) * (hop // 2) + hop // 2)
+    cut = _pause(clip, words, n)
     out = clip[:cut].copy()
     f = min(len(out), int(.03 * SR))
     out[len(out) - f:] *= np.linspace(1, 0, f)

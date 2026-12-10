@@ -149,8 +149,8 @@ def test_hook_teaser_rinses_one_lane_down_through_the_focus():
         meta = roof_plan_meta(params, tpl)
         assert meta["sfx"][0]["kind"] == "rinse" and .9 < meta["sfx"][0]["at"] < 1.1
         un = {"aligned": False}
-        assert [L["src"] for L in roof_plan(un, [1.6], tpl)[0]] == ["before"]
-        assert all(s["at"] > hook for s in roof_plan_meta(un, tpl)["sfx"])
+        assert [L["src"] for L in roof_plan(un, [1.6], tpl)[0] if "box" not in L] == ["before"]   # (the after only peeks, boxed)
+        assert all(s["at"] > hook for s in roof_plan_meta(un, tpl)["sfx"] if s["kind"] != "peek")
 
 
 def roof_plan_meta(params, tpl="house-wash"):

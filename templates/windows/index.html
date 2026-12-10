@@ -40,13 +40,14 @@
 const DEF = {
   accent: "#8FE3E0", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
   url: "crewreel.app/q/valur", hook: "Can't see out?\n*Now* you can.",
-  methodLabel: "The method", method: "Pure water, scrub, squeegee. Frames and sills detailed.",
+  methodLabel: "The method", method: "Hand scrub, then the squeegee. Frames and sills detailed.",
   steps: ["Scrub", "Squeegee"],
   result: "Crystal clear.\nInside and out.",
   closeLabel: "Up close",
   vo: [
     { field: "hook", at: 0.3, text: "Can't see out of your windows anymore?" },
-    { field: "method", at: 2.95, text: "Pure water, a scrub, then the squeegee, frames and sills included." },
+    // skip: 2 — "Pure water" is the water-fed pole's method; this reel's reveal is a squeegee pull (traditional)
+    { field: "method", at: 2.95, text: "Pure water, a scrub, then the squeegee, frames and sills included.", skip: 2 },
     { field: "result", at: 9.4, text: "Crystal clear, inside and out." },
     { at: 13.7, text: "Get a free quote at the link." }
   ]

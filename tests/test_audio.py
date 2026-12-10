@@ -115,3 +115,20 @@ def test_keep_drops_the_end_of_a_stock_line_in_its_pause():
     assert words[5]["t1"] - .05 <= cut <= words[6]["t0"] + .12 and timing[1]["dur"] == round(cut, 3)
     assert abs(clips[1][-1]) < 1e-3                                         # faded, no click
     assert len(clips[0]) == len(full_c[0]) and len(clips[3]) == len(full_c[3])   # the other lines untouched
+
+
+def test_skip_drops_the_start_of_a_stock_line_in_its_pause():
+    """skip: n plays the line from word n on (windows: "Pure water," is the water-fed pole's method, the reel's
+    reveal is a squeegee): cut in the pause after "water,", faded in, word times shifted to the new start."""
+    take = os.path.join(ROOT, "assets/vo/windows_blain.mp3")
+    lines = [{"at": .3, "text": "Can't see out of your windows anymore?"},
+             {"at": 2.95, "text": "Pure water, a scrub, then the squeegee, frames and sills included."},
+             {"at": 9.4, "text": "Crystal clear, inside and out."}, {"at": 13.7, "text": "Get a free quote at the link."}]
+    full_t, full_c = audio.take_timing(take, lines)
+    timing, clips = audio.take_timing(take, [dict(l, skip=2) if i == 1 else l for i, l in enumerate(lines)])
+    w = timing[1]["words"]
+    assert w[0]["w"] == "a" and 0 <= w[0]["t0"] < .2                       # speech starts right away
+    d = (len(full_c[1]) - len(clips[1])) / audio.SR
+    fw = full_t[1]["words"]
+    assert fw[1]["t1"] - .05 <= d <= fw[2]["t0"] + .12
+    assert abs(clips[1][0]) < 1e-3 and abs(w[-1]["t1"] - (fw[-1]["t1"] - d)) < .01

@@ -415,6 +415,8 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - Quote page play button top-right (it sat on the poster's divider).
 - **Default copy makes no claim a crew may not stand behind.** Driveway's stock VO method line is cut after
   "soft rinse." (`keep: 6`, cut in the take's pause) — "No harsh chemicals" is false for most crews (post-treat).
-  On-screen default: "Surface clean + soft rinse. An even finish, edge to edge." Windows' "Pure water ... then the
-  squeegee" mixes two methods (water-fed pole vs traditional): re-record when the credit rule allows (NEXT).
+  On-screen default: "Surface clean + soft rinse. An even finish, edge to edge." Windows' stock line started
+  "Pure water, ..." then the squeegee — two methods (water-fed pole vs traditional); the reel's reveal is a
+  squeegee pull, so the take skips its first two words (`skip: 2`): "A scrub, then the squeegee, frames and sills
+  included." On-screen default: "Hand scrub, then the squeegee. Frames and sills detailed."
 - No ElevenLabs credits spent: the account had 5,872 characters left (< the 8,000 floor), so no new takes.
