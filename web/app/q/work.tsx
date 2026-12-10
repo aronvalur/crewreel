@@ -1,5 +1,5 @@
 "use client";
-// Recent work strip: posters (mid-reveal frames); tap one to watch the reel.
+// Recent work strip: posters (before|after: a mid-reveal frame, or a made stacked pair); tap one to watch the reel.
 import { useState } from "react";
 
 export default function Work({ items }: { items: { id: string; title: string }[] }) {
