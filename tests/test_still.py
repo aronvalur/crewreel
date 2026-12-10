@@ -68,34 +68,33 @@ def test_view_never_leaves_the_frame():
     assert big.shape == (810, 540, 3)
 
 
-def test_feed_photo_is_4x5_stacked_with_chips(tmp_path):
+def test_feed_photo_is_4x5_side_by_side_with_chips(tmp_path):
     im = cv2.imread(still.make_feed(scene(), scene(tint=(40, 40, 40)), str(tmp_path / "f.jpg"), aligned=True,
                                     proof={"fx": .5, "fy": .5}))
     assert im.shape == (1350, 1080, 3)                                 # 4:5, the tallest feed photo FB / IG show
-    assert (im[673:677, 100:1000] > 235).all()                         # white divider across the middle
-    # chips bottom-left of each half: just above the divider, and at the bottom
-    for y0, y1 in ((610, 660), (1280, 1322)):
-        roi = im[y0:y1, 30:180].astype(int)
-        assert (roi.mean(2) < 90).mean() > .3 and (roi.min(2) > 200).sum() > 40, (y0, y1)
+    assert (im[100:1250, 538:542] > 235).all()                         # white divider down the middle
+    for x0, x1 in ((24, 170), (930, 1056)):                            # chips in both bottom corners
+        roi = im[1280:1322, x0:x1].astype(int)
+        assert (roi.mean(2) < 90).mean() > .3 and (roi.min(2) > 200).sum() > 40, (x0, x1)
 
 
-def test_feed_photo_aligned_frames_the_same_window_twice(tmp_path):
-    # aligned visits: both halves show the same window on the proof point (bank siding: a split across the middle
-    # put the clean siding above the divider and the lattice below it)
+def test_feed_photo_aligned_is_one_continuous_view(tmp_path):
     f = scene()
-    im = cv2.imread(still.make_feed(f, f, str(tmp_path / "a.jpg"), aligned=True, proof={"fx": .5, "fy": .55}))
-    ref = still.view(cv2.cvtColor(f, cv2.COLOR_RGB2BGR), .5, .55, 1080, 675, 1080, 675)
-    for y in (60, 300, 560):
-        for y0 in (0, 675):
-            assert np.abs(im[y0 + y, 300:1000].astype(int) - ref[y, 300:1000].astype(int)).mean() < 4
+    im = cv2.imread(still.make_feed(f, f, str(tmp_path / "a.jpg"), aligned=True, proof={"fx": .4, "fy": .55}))
+    ref = still.view(cv2.cvtColor(f, cv2.COLOR_RGB2BGR), .4, .55, 1080, 1350, 1080, 1350)
+    for x in (100, 400, 700, 1000):
+        assert np.abs(im[100:1200, x].astype(int) - ref[100:1200, x].astype(int)).mean() < 4
 
 
-def test_feed_photo_unaligned_tiles_use_their_own_framing(tmp_path):
+def test_feed_photo_unaligned_tiles_keep_most_of_each_shot(tmp_path):
+    """Upright phone footage: each tile shows the shot's full height (the stacked landscape tiles kept ~30 % of
+    it: a chimney became a brick corner). Relative card zoom kept: the after at 1.3 vs 1.12 zooms in by 1.16."""
     f = scene()
-    pb, pa = {"fx": .5, "fy": .3, "zoom": 1.12}, {"fx": .5, "fy": .75, "zoom": 1.3}
+    pb, pa = {"fx": .3, "fy": .3, "zoom": 1.12}, {"fx": .7, "fy": .75, "zoom": 1.3}
     im = cv2.imread(still.make_feed(f, f, str(tmp_path / "u.jpg"), aligned=False, proof_before=pb, proof_after=pa))
     bgr = cv2.cvtColor(f, cv2.COLOR_RGB2BGR)
-    for p, y0 in ((pb, 0), (pa, 675)):
-        vw = 1080 / p["zoom"]
-        ref = still.view(bgr, p["fx"], p["fy"], vw, vw * 675 / 1080, 1080, 675)
-        assert np.abs(im[y0 + 40:y0 + 560, 300:1000].astype(int) - ref[40:560, 300:1000].astype(int)).mean() < 5
+    for p, x0, vh in ((pb, 0, 1920), (pa, 540, 1920 / (1.3 / 1.12))):
+        ref = still.view(bgr, p["fx"], p["fy"], vh * 540 / 1350, vh, 540, 1350)
+        assert np.abs(im[40:1250, x0 + 40:x0 + 500].astype(int) - ref[40:1250, 40:500].astype(int)).mean() < 5
+    # the before tile spans the whole height of the shot: x .3 clamps the 768-px window to the frame's left edge
+    assert np.abs(im[:, 40:500].astype(int) - cv2.resize(bgr[:, :768], (540, 1350), interpolation=cv2.INTER_AREA)[:, 40:500]).mean() < 5

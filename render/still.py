@@ -9,11 +9,12 @@ Chips (BEFORE / AFTER) in the end card's style (Inter Display SemiBold, tracked 
 No logo, no CTA, no text beyond the chips: Google already shows the business name on the post.
 
 make_feed: the same comparison as a 4:5 portrait photo (1080x1350, the tallest a Facebook / Instagram feed photo
-shows), stacked: before on top, after below, so each visit gets the full width of a phone screen.
-  aligned   -> the same landscape window on the proof point in both halves (the visits are registered, so the two
-               halves frame exactly the same piece of surface). Not one view split across the middle: on a
-               wall that put the clean-up above the divider and the lattice / lawn below it (bank siding)
-  unaligned -> two landscape tiles, each on its own framing
+shows), side by side like the 4:3: before left, after right, each tile the full height of the frame.
+  aligned   -> one 4:5 view on the proof point, split down the middle (the 4:3's layout, taller)
+  unaligned -> two 540x1350 tiles, each on its own framing, as wide as the visits' relative scale allows
+  Run 28 stacked two landscape tiles instead (before above, after below): from upright phone footage each tile kept
+  ~30 % of the shot and became an anonymous crop (bank chimney: a brick corner above, a brick face below; stucco:
+  two textures). Side by side keeps ~70 % of each shot: the whole chimney, the path with the house beside it.
 """
 import os
 import cv2
@@ -117,24 +118,29 @@ FW, FH = 1080, 1350                  # 4:5 feed photo
 
 
 def make_feed(before, after, dest, aligned, proof=None, proof_before=None, proof_after=None, zoom=1.12):
-    """4:5 stacked before|after (see the module doc). Same inputs as make(); writes a 1080x1350 JPEG."""
+    """4:5 side-by-side before|after (see the module doc). Same inputs as make(); writes a 1080x1350 JPEG."""
     before, after = (cv2.cvtColor(np.ascontiguousarray(x), cv2.COLOR_RGB2BGR) for x in (before, after))
     canvas = np.zeros((FH, FW, 3), np.uint8)
-    hh = FH // 2
+    hw = FW // 2
     if aligned:
-        # one window, both visits: each half shows the same piece of surface around the proof point
+        # one window, both visits: the divider lands on the proof point, the surface carries straight across
         p = proof or {"fx": .5, "fy": .5}
         vw = before.shape[1]
-        for img, y in ((before, 0), (after, hh)):
-            canvas[y:y + hh] = view(img, p["fx"], p["fy"], vw, vw * hh / FW, FW, hh)
+        b = view(before, p["fx"], p["fy"], vw, vw * FH / FW, FW, FH)
+        a = view(after, p["fx"], p["fy"], vw, vw * FH / FW, FW, FH)
+        canvas[:, :hw] = b[:, :hw]
+        canvas[:, hw:] = a[:, hw:]
     else:
-        # two landscape tiles, each on its own framing at its card zoom (matched scale when the visits share one)
-        for img, p, y in ((before, proof_before, 0), (after, proof_after, hh)):
-            p = p or {"fx": .5, "fy": .5, "zoom": zoom}
-            vw = img.shape[1] / p.get("zoom", zoom)
-            canvas[y:y + hh] = view(img, p["fx"], p["fy"], vw, vw * hh / FW, FW, hh)
-    _divider(canvas, hh, horizontal=True)
-    _chip(canvas, "BEFORE", "b", bottom=hh - DIV // 2)
-    _chip(canvas, "AFTER", "b")
+        # each visit on its own framing, as much of the shot as the tile holds. The card zooms only keep their
+        # ratio (they match the two visits' scale when the crew stood closer for one): the wider one shows its
+        # whole height, the other zooms in by the difference.
+        pb, pa = (p or {"fx": .5, "fy": .5, "zoom": zoom} for p in (proof_before, proof_after))
+        z0 = min(pb.get("zoom", zoom), pa.get("zoom", zoom))
+        for img, p, x in ((before, pb, 0), (after, pa, hw)):
+            vh = img.shape[0] / (p.get("zoom", zoom) / z0)
+            canvas[:, x:x + hw] = view(img, p["fx"], p["fy"], vh * hw / FH, vh, hw, FH)
+    _divider(canvas, hw)
+    _chip(canvas, "BEFORE", "b")
+    _chip(canvas, "AFTER", "a")
     cv2.imwrite(dest, canvas, [cv2.IMWRITE_JPEG_QUALITY, 92])
     return dest

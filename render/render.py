@@ -607,7 +607,7 @@ def main():
             kw = dict(proof=params.get("proof"), proof_before=params.get("proofBefore"),
                       proof_after=params.get("proofAfter"))
             photo.make(fb, fr, os.path.splitext(args.out)[0] + ".still.jpg", al["ok"], **kw)
-            # and the 4:5 stacked version for a Facebook / Instagram photo post
+            # and the 4:5 side-by-side version for a Facebook / Instagram photo post
             photo.make_feed(fb, fr, os.path.splitext(args.out)[0] + ".still45.jpg", al["ok"], **kw)
         except Exception as e:                        # an extra output never sinks the reel
             print("still: skipped,", e)

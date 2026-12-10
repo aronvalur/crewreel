@@ -55,7 +55,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const text = caption(job, profile);
   // 4:3 before|after photo (render/still.py): Google shows post photos 4:3, so the 9:16 poster lost most of itself
   const photo = existsSync(path.join(jobDir(job.id), "photo.jpg")) ? `/api/files/${job.id}/photo.jpg` : null;
-  // 4:5 stacked before|after: the tallest photo a Facebook / Instagram feed shows, for a photo post of the same job
+  // 4:5 side-by-side before|after: the tallest photo a Facebook / Instagram feed shows, for a photo post of the same job
   const feedPhoto = existsSync(path.join(jobDir(job.id), "photo-feed.jpg")) ? `/api/files/${job.id}/photo-feed.jpg` : null;
   const texts: { title: string; note: string; body: string; image?: string; tall?: boolean }[] = [
     { title: "Caption", body: text, image: feedPhoto || undefined, tall: true,

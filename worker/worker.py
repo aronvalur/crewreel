@@ -128,7 +128,7 @@ def render(job):
 
     make_poster(out, job["template"], os.path.join(d, "poster.jpg"))
     # before|after photo (4:3, render.py): the Google Business post's image
-    # and its 4:5 stacked version for a Facebook / Instagram photo post
+    # and its 4:5 side-by-side version for a Facebook / Instagram photo post
     for src, dst in (("reel.still.jpg", "photo.jpg"), ("reel.still45.jpg", "photo-feed.jpg")):
         if os.path.exists(os.path.join(d, src)):
             os.replace(os.path.join(d, src), os.path.join(d, dst))
