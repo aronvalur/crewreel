@@ -391,3 +391,30 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - Known gap: landscape pairs pick their 9:16 window with a similarity offset (`ingest.pair_window`), so a
   perspective-shifted landscape after can lose the pair before alignment sees it (synthetic 'sidestep' set).
 - No ElevenLabs credits spent this run.
+
+## Run 30 (2026-12-10)
+- Push worked; run 29's patch applied first (git am from the project copy), then pushed.
+- **Landscape pair window through a homography** (`ingest.pair_window`): SIFT on 2x stills (720 px wide; 33 -> 164
+  inliers on the siding pair); used over the camera offset when its edge agreement is > .05 better. With a
+  perspective warp, windows are weighted toward where the two visits are at the same local scale
+  (exp(-(log s)^2 diff / .004)) — align caps magnification at 1.3x, so that's where the split can line up. The
+  window's centre maps into the after through the warp. Degenerate guard only (.4–2.5x local scale).
+- **4:5 feed photo = side by side** (before left, after right, full height), reversing run 28's stacked layout:
+  from upright footage the stacked landscape tiles kept ~30 % of each shot (chimney -> brick corner); side by side
+  keeps ~70 %. The run-28 worry ("2:5 tile too narrow") didn't hold when compared at feed size. Unaligned tiles —
+  4:3 and 4:5 — keep only the ratio of the card zooms (wider visit at 1x).
+- **Unaligned hook peek** (`M.peek`): the after slides in as a 340x480 rounded card + AFTER chip (own framing =
+  proofAfter) in the corner away from the hook text, from min(1, .38·hook) s to the hook's end; soft 'peek' sfx
+  (.6x whoosh). Never over text (tested, longest copy, reel + feed). Aligned reels keep their in-place teasers.
+- **Unaligned poster = made 9:16 stacked before|after** (`still.make_poster`, chips 46 px) — the reels grid and
+  the quote page's recent work showed the after alone. Aligned keeps the reel's half-clean frame.
+- Driveway unaligned chips share one spot (top-left), like the other four.
+- **Honest stock VO** (`M.honestVo`): VO lines carry `field` (hook / method / result); if the crew rewrote that
+  field the line is muted + uncaptioned (whitespace / *accent* changes don't count). The take still splits over
+  all lines. Form text tells crews.
+- Quote page play button top-right (it sat on the poster's divider).
+- **Default copy makes no claim a crew may not stand behind.** Driveway's stock VO method line is cut after
+  "soft rinse." (`keep: 6`, cut in the take's pause) — "No harsh chemicals" is false for most crews (post-treat).
+  On-screen default: "Surface clean + soft rinse. An even finish, edge to edge." Windows' "Pure water ... then the
+  squeegee" mixes two methods (water-fed pole vs traditional): re-record when the credit rule allows (NEXT).
+- No ElevenLabs credits spent: the account had 5,872 characters left (< the 8,000 floor), so no new takes.
