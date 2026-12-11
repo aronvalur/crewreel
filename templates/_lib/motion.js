@@ -75,6 +75,9 @@ window.M = (() => {
   const scrimFit = P => {
     const el = $('scrim'), light = Object.values(P.light || {});
     if (!el) return;
+    // feed (4:5): the renderer keeps y FEED_Y0..FEED_Y1 only, so the scrim's dark edges must sit on that band's edges
+    // (anchored to the 9:16 page they were cropped off and the hook sat on the faded middle)
+    Object.assign(el.style, P.frame === 'feed' ? { top: FEED_Y0 + 'px', bottom: 1920 - FEED_Y1 + 'px' } : { top: '', bottom: '' });
     const cs = getComputedStyle(document.documentElement);
     const st = parseFloat(cs.getPropertyValue('--st')) || 330, sb = parseFloat(cs.getPropertyValue('--sb')) || 600;
     const zone = (y0, y1) => light.reduce((L, p) => {

@@ -789,3 +789,27 @@ def test_scrim_deepens_only_where_the_text_ground_is_pale(tpl):
     r = scrim_depth(tpl, {"before": [.3] * BINS, "after": [.35] * BINS})
     assert r["t"] == 0 and r["b"] == 0
     assert scrim_depth(tpl, {"before": [.35] * 14 + [.9] * 10})["b"] == 1
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "windows", "deck"])
+def test_feed_scrim_sits_on_the_feed_band(tpl):
+    """4:5 feed posts keep y 285..1635 of the page: a scrim anchored to the 9:16 page lost its dark edges to the crop
+    and the feed hook sat on its faded middle (real 'pool' feed)."""
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      const out = [];
+      for (const frame of ['feed', 'reel']) {
+        await p.addInitScript(x => { window.PARAMS = x; }, { frame });
+        await p.goto('file://' + tpl);
+        await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+        out.push(await p.evaluate(() => { seek(1.5); const r = document.getElementById('scrim').getBoundingClientRect();
+          return [r.top, r.bottom]; }));
+      }
+      console.log(JSON.stringify(out)); await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html"])
+    feed, reel = json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    assert feed == [285, 1635] and reel == [0, 1920]
