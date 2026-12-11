@@ -285,6 +285,10 @@ VO_DB = -18.0          # speech RMS before final loudness normalisation
 BED_DB = -26.0         # music RMS when nobody is talking
 DUCK_DB = -8.0         # extra music reduction under the voice (-> ~16 dB below VO)
 FX_PEAK_DB = -14.0     # whoosh / thump peaks (momentary ~6 dB under the voice: felt, not heard)
+LIFT_DB = 3.0          # music lift where a stock line is muted (the crew rewrote it): the on-screen copy reads
+                       # over a fuller bed instead of a dip in the voice track; measured: the span lands level with the
+                       # spoken lines around it (-17 vs -17 / -14 dB RMS); 5 dB made the music louder than the voice
+LIFT_RAMP = .3         # raised-cosine ramp in/out of the lift (no pumping, no audible step)
 
 
 def _db(x):
@@ -315,6 +319,25 @@ def _envelope(x, attack=.06, release=.35):
     return np.pad(full, (0, max(0, len(x) - len(full))), mode="edge")[: len(x)]
 
 
+def _lift(n, spans, db=None, ramp=None):
+    """Gain curve (n samples): 1 outside spans, LIFT_DB inside, raised-cosine ramps that stay inside each span
+    (so the lift never runs under a neighbouring spoken line)."""
+    db = LIFT_DB if db is None else db
+    ramp = LIFT_RAMP if ramp is None else ramp
+    g = np.zeros(n)
+    for a, b in spans:
+        i0, i1 = max(0, int(a * SR)), min(n, int(b * SR))
+        if i1 - i0 < 2:
+            continue
+        r = min(int(ramp * SR), (i1 - i0) // 2)
+        w = np.ones(i1 - i0)
+        if r > 0:
+            up = .5 - .5 * np.cos(np.linspace(0, np.pi, r))
+            w[:r], w[-r:] = up, up[::-1]
+        g[i0:i1] = np.maximum(g[i0:i1], w)
+    return 10 ** (db * g / 20)
+
+
 def _echo(x):
     """Tiny room on the music bed only. Never on the voice."""
     y = x.copy()
@@ -341,15 +364,20 @@ def mix_stems(meta, work, vo_clips=None):
         if e.get("kind") in SFX and 0 <= e["at"] < dur:
             add(fx, _sweep(.55 * SFX[e["kind"]](max(.3, float(e.get("dur", 1.2)))), 1, .35), e["at"])
     vo = np.zeros(len(music))
+    muted = []                                     # (start, end) s of lines the crew rewrote: lift the bed there
+    lines = meta.get("vo", [])
     if vo_clips:                                   # pre-rendered take, already split per line
         for line, clip in zip(meta.get("vo", []), vo_clips):
             if line.get("mute"):                   # the crew rewrote what this line says (motion.js honestVo)
+                muted.append((line["at"], line["at"] + len(clip) / SR))
                 continue
             fade = np.minimum(1, np.minimum(np.arange(len(clip)), np.arange(len(clip))[::-1]) / (.012 * SR))
             add(vo, clip * fade, line["at"])
     else:
-        for i, line in enumerate(meta.get("vo", [])):
+        for i, line in enumerate(lines):
             if line.get("mute"):
+                nxt = lines[i + 1]["at"] if i + 1 < len(lines) else dur
+                muted.append((line["at"], min(nxt - .2, line["at"] + 3.0)))
                 continue
             p = os.path.join(work, f"vo{i}.mp3")
             try:
@@ -363,6 +391,7 @@ def mix_stems(meta, work, vo_clips=None):
     music = _echo(_gain(music, _db(music), BED_DB if has_vo else BED_DB + 6))
     if has_vo:
         music = music * (1 - (1 - 10 ** (DUCK_DB / 20)) * _envelope(vo))[:, None]
+        music = music * _lift(len(music), muted)[:, None]
     if np.abs(fx).max() > 0:
         fx = _echo(fx * 10 ** (FX_PEAK_DB / 20) / np.abs(fx).max())
     return music, fx, vo

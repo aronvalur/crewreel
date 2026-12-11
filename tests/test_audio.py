@@ -102,6 +102,28 @@ def test_muted_vo_line_is_silent_and_the_rest_keep_their_place(tmp_path):
     assert seg(LINES[3]["at"], LINES[3]["at"] + timing[3]["dur"]) > .05
 
 
+def test_muted_line_lifts_the_bed_there_and_only_there(tmp_path):
+    """A muted stock line left ~3 s of quiet bed under the crew's own copy: the music lifts by LIFT_DB inside that
+    line's span (smooth ramps, no step), stays put elsewhere, and never runs under the next spoken line."""
+    timing, clips = audio.take_timing(TAKE, LINES)
+    plain, _, _ = audio.mix_stems(META, str(tmp_path), clips)
+    meta = dict(META, vo=[dict(l, mute=(i == 1)) for i, l in enumerate(LINES)])
+    music, _, vo = audio.mix_stems(meta, str(tmp_path), clips)
+    sr = audio.SR
+    a, b = LINES[1]["at"], LINES[1]["at"] + timing[1]["dur"]
+    db = lambda x, s, e: audio._db(x[int(s * sr):int(e * sr)])
+    bed = db(plain, a + .5, b - .5)                                  # in the plain mix the voice ducked this span
+    assert db(music, a + .5, b - .5) - bed > audio.LIFT_DB + 3      # un-ducked and lifted: a full bed under the copy
+    g = audio._lift(len(music), [(a, b)])
+    assert abs(20 * np.log10(g[int((a + b) / 2 * sr)]) - audio.LIFT_DB) < 1e-6
+    assert g[int((a - .01) * sr)] == 1 and g[int(LINES[2]["at"] * sr)] == 1      # nothing outside the span
+    assert np.abs(np.diff(20 * np.log10(g))).max() < .01                         # ramps, no step
+    c, d = LINES[2]["at"], LINES[2]["at"] + timing[2]["dur"]
+    assert abs(db(music, c, d) - db(plain, c, d)) < .5              # the next spoken line's bed is untouched
+    speaking = audio._envelope(vo) > .5
+    assert audio._active_db(vo) - audio._db(music[speaking]) > 12    # voice still clearly on top
+
+
 def test_keep_drops_the_end_of_a_stock_line_in_its_pause():
     """keep: n plays the line's first n words: the driveway take's method line ends on "No harsh chemicals.", a
     claim not every crew can make. Cut in the pause after "rinse.", nothing of "No" left, faded."""
