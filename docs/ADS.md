@@ -20,7 +20,12 @@ Audience: owners of pressure-washing / soft-wash businesses, 1–10 staff.
 - VO: "You did the work. Crewreel makes it look like it. Film the job on your phone, get back a finished reel with
   your name on it, and see which reels bring in quotes. Seven days free."
 
-## B — "Filming takes 60 seconds" (campaign `guided-camera`)
+## B — "Filming takes 60 seconds" (campaign `guided-camera`) — BUILT (run 32)
+Capture: `python scripts/capture_film.py <before> <after> capture.mp4` (needs `next build`; the real Film UI over the
+customer's clips through Chrome's fake camera, 1080x1920). Then
+`python scripts/make_ad.py <reel.mp4> ad-b.mp4 --job roof --capture capture.mp4` (same template, concept B: capture at
+1.8x under "Your crew already has the camera." / "It tells them what to film and lines up the after.", cut into the
+reel 2 s before its poster frame with "You get this back.", offer card).
 Objection handled: "we're not content people".
 - 0–2 s  Hook: "Your crew already has the camera."
 - 2–8 s  Screen capture of the guided camera: shot list, before-ghost lining up the after, length ring turning green.

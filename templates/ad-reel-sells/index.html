@@ -56,10 +56,21 @@ const DEF = {
   reelFrom: 0,                      // seconds into the reel the phone starts (the reel's own hook by default)
   vo: []
 };
-const P = Object.assign({}, DEF, window.PARAMS || {});
+// Concept B ("Filming takes 60 seconds"): PARAMS.concept = "B" + a `capture` clip (scripts/capture_film.py: the guided
+// camera filming the job's before, then the after over the before's ghost). The phone plays the capture fast
+// (1.8x) under the hook and the first line, then cuts to the reel from `reelFrom` (its reveal). No alert.
+const B = (window.PARAMS || {}).concept === "B";
+const DEF_B = {
+  hook: "Your crew\nalready has\nthe *camera*.",
+  mid: "It tells them what to film and lines up the after.",
+  noteLine: "You get this back.",
+};
+const P = Object.assign({}, DEF, B ? DEF_B : {}, window.PARAMS || {});
 const T = { hook: 2.4, note: 9.4, end: 13.0, total: 16.5 };
-window.META = { fps: 30, duration: T.total, sources: ["reel"], cuts: [T.end], impacts: [], vo: P.vo,
-  poster: T.note + 1.2, sfx: [{ at: T.note - .05, dur: .5, kind: "peek" }, { at: T.end - .3, dur: .55, kind: "whoosh" }] };
+const CAP = 1.8;                    // capture playback speed (B): ~17 s of capture fits 9 s with no slow-down
+window.META = { fps: 30, duration: T.total, sources: B ? ["capture", "reel"] : ["reel"], cuts: [T.end].concat(B ? [T.note] : []),
+  impacts: [], vo: P.vo, poster: T.note + 1.2,
+  sfx: [{ at: T.note - .05, dur: .5, kind: B ? "whoosh" : "peek" }, { at: T.end - .3, dur: .55, kind: "whoosh" }] };
 const S = M.safe(P);
 const { $, prog, outExpo, inOutCubic, clamp, show } = M;
 const hookWords = M.words($("hook"), P.hook);
@@ -77,20 +88,22 @@ function phone(t) {
   const out = inOutCubic(prog(t, T.end - .45, T.end + .1)); // drops away for the offer
   return [(1080 - w) / 2, yy + 1300 * out, w, h];
 }
-const reelT = t => Math.max(0, P.reelFrom + t - .4);
+const reelT = t => Math.max(0, P.reelFrom + (B ? t - T.note : t - .4));
+// what the phone shows at t: B = the capture until the note beat, then the reel; A = the reel throughout
+const screen = t => B && t < T.note ? { src: "capture", t: Math.max(0, (t - .4) * CAP) } : { src: "reel", t: reelT(t) };
 const lines = () => [[0, T.hook, null], [T.hook + .1, T.note - .1, P.mid], [T.note + .5, T.end - .3, P.noteLine]];
 let curLine = null;
 window.seek = function (t) {
   const layers = [];
   // backdrop: the same reel, blurred hard and toned dark, so the phone sits in its own colour
-  if (t < T.end + .5) layers.push({ src: "reel", t: reelT(t), zoom: 1.25, blur: 70, tone: { luma: 30, sat: 1.25, fall: .45 } });
+  if (t < T.end + .5) layers.push({ ...screen(t), zoom: 1.25, blur: 70, tone: { luma: 30, sat: 1.25, fall: .45 } });
   const endK = outExpo(prog(t, T.end - .2, T.end + .5));
   if (endK > 0) layers.push({ color: "#0e1012", alpha: .92 * endK });
   const box = phone(t), r = 64 * box[2] / PW;
   const on = t < T.end + .12;
   if (on) {
     layers.push({ color: "#000000", alpha: .5, box: [box[0] - 10, box[1] + 26, box[2] + 20, box[3] + 10], radius: r + 10, boxFeather: 60 });
-    layers.push({ src: "reel", t: reelT(t), box, radius: r, zoom: 1.0, feather: 1.5 });
+    layers.push({ ...screen(t), box, radius: r, zoom: 1.0, feather: 1.5 });
   }
   window.__plan = { layers };
   Object.assign($("bezel").style, { left: box[0] + "px", top: box[1] + "px", width: box[2] + "px", height: box[3] + "px",
@@ -103,7 +116,7 @@ window.seek = function (t) {
   const k = L ? outExpo(prog(t, L[0], L[0] + .45)) * (1 - prog(t, L[1] - .25, L[1])) : 0;
   show($("line"), k, 30);
   // the alert drops onto the top of the phone screen, the way a real push notification does
-  const nk = outExpo(prog(t, T.note, T.note + .55)) * (1 - prog(t, T.end - .5, T.end - .2));
+  const nk = B ? 0 : outExpo(prog(t, T.note, T.note + .55)) * (1 - prog(t, T.end - .5, T.end - .2));
   const nw = box[2] - 40;
   Object.assign($("note").style, { left: box[0] + 20 + "px", top: box[1] + 24 + (1 - nk) * -60 + "px", width: nw + "px",
     opacity: nk, transform: `scale(${(.94 + .06 * nk) * box[2] / (PW * 1.08)})`, transformOrigin: "50% 0" });

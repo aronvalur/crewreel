@@ -1,5 +1,5 @@
 """Web API contract (needs a production build: cd web && npx next build). Starts its own server."""
-import json, os, socket, subprocess, time, urllib.request, urllib.error
+import json, os, socket, subprocess, sys, time, urllib.request, urllib.error
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -507,3 +507,20 @@ def test_quote_page_starts_with_the_reels_service_picked(server):
     picked = lambda html: re.findall(r'<input type="checkbox"[^>]*checked=""[^>]*/?><span>([^<]+)</span>', html)
     assert [x.strip() for x in picked(page("?r=" + jid))] == ["Roof"]
     assert picked(page("")) == [] and picked(page("?r=nope")) == []
+
+
+def test_film_flow_capture_for_ad_b(tmp_path):
+    """Ad B footage: the guided camera filming a before, then the after over its ghost, captured at 1080x1920."""
+    import numpy as np, cv2
+    for n, v in (("b", 90), ("a", 170)):
+        img = np.full((1280, 720, 3), v, np.uint8); cv2.rectangle(img, (200, 300), (520, 900), (40, 60, 80), -1)
+        cv2.imwrite(str(tmp_path / f"{n}.jpg"), img)
+    out = tmp_path / "cap.mp4"
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "capture_film.py"), str(tmp_path / "b.jpg"),
+                        str(tmp_path / "a.jpg"), str(out)], capture_output=True, text=True, timeout=240)
+    assert r.returncode == 0, r.stderr[-1500:]
+    info = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height:format=duration", "-of", "json",
+                           str(out)], capture_output=True, text=True).stdout
+    j = json.loads(info)
+    assert (j["streams"][0]["width"], j["streams"][0]["height"]) == (1080, 1920)
+    assert 12 < float(j["format"]["duration"]) < 25          # before + review + after with ghost + review

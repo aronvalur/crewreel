@@ -833,24 +833,28 @@ def test_accent_word_keeps_trailing_punctuation_white():
     assert '<span class="acc">one,</span></span>' in html     # punctuation inside the stars stays accented
 
 
-def test_ad_template_layout():
+@pytest.mark.parametrize("concept", ["A", "B"])
+def test_ad_template_layout(concept):
     """Crewreel's own ad (docs/ADS.md A): every text block inside the frame at every 0.1 s, the alert sits on the
     phone screen, the offer card is centred and on screen at the end, and seek(t) is a pure function of t."""
     js = """
     const { chromium } = require('playwright');
     (async () => {
+      const [html, concept] = JSON.parse(process.argv.at(-1));
       const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
-      await p.goto('file://' + process.argv.at(-1));
+      await p.addInitScript(x => { window.PARAMS = { concept: x }; }, concept);
+      await p.goto('file://' + html);
       await p.evaluate(async () => { await document.fonts.ready; window.relayout(); });
       const r = await p.evaluate(() => {
-        const out = { bad: [], note: null, end: null, pure: true };
+        const out = { bad: [], note: null, end: null, pure: true, cap: 0, srcs: META.sources };
         const vis = id => { const e = document.getElementById(id); return +getComputedStyle(e).opacity > .01 ? e.getBoundingClientRect() : null; };
         for (let i = 0; i <= META.duration * 10; i++) {
           const t = i / 10; seek(t);
           ['hook', 'line', 'note', 'end'].forEach(id => { const r = vis(id);
             if (r && r.width && (r.left < 39 || r.right > 1041 || r.top < 39 || r.bottom > 1881)) out.bad.push([id, t]); });
+          __plan.layers.forEach(L => { if (L.src === 'capture') out.cap = Math.max(out.cap, L.t); });
           if (Math.abs(t - 11) < 1e-6) { const s = __plan.layers.find(L => L.src === 'reel' && L.box).box, n = vis('note');
-            out.note = n && n.left >= s[0] && n.right <= s[0] + s[2] && n.top >= s[1] && n.bottom <= s[1] + s[3]; }
+            out.note = n ? n.left >= s[0] && n.right <= s[0] + s[2] && n.top >= s[1] && n.bottom <= s[1] + s[3] : 'none'; }
           if (Math.abs(t - 16) < 1e-6) { const e = vis('end'); out.end = e && Math.abs((e.top + e.bottom) / 2 - 880) < 60;
             out.late = __plan.layers.filter(L => L.src).length; }
         }
@@ -859,7 +863,11 @@ def test_ad_template_layout():
       });
       console.log(JSON.stringify(r)); await b.close();
     })();"""
-    r = json.loads(subprocess.run(["node", "-e", js, f"{ROOT}/templates/ad-reel-sells/index.html"], capture_output=True,
-                                  text=True, check=True, cwd=ROOT).stdout)
-    assert r["bad"] == [] and r["note"] and r["end"] and r["pure"]
+    arg = json.dumps([f"{ROOT}/templates/ad-reel-sells/index.html", concept])
+    r = json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    assert r["bad"] == [] and r["end"] and r["pure"]
+    if concept == "A":
+        assert r["note"] is True and r["srcs"] == ["reel"] and r["cap"] == 0
+    else:                       # B: the guided-camera capture first (fits a ~17 s capture without slow-down), no alert
+        assert r["note"] == "none" and r["srcs"] == ["capture", "reel"] and 15 < r["cap"] <= 16.5
     assert r["late"] == 0          # no reel time asked after the phone leaves (it would slow the reel to fill)

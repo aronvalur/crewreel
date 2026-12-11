@@ -440,6 +440,10 @@ Every run reads this file and follows it. Reverse a decision only with a written
   "7 days free · then $49/month"). Hook default makes no number claim ("Your best job this week. Now it's a reel.").
   Only a real customer's reel, with their OK, ever goes in (test renders use the CC bank, never published).
   No VO yet (credit floor). Not in the worker's template list.
+- **Ad B = same template, `concept: "B"`** + `scripts/capture_film.py`: DevTools screencast (crisp JPEG frames,
+  held until the next change, stitched at 30 fps) instead of Playwright recordVideo (soft VP8). Viewport 405x720
+  at 8/3 dpr = exactly 1080x1920, so the phone screen needs no crop. Capture plays at 1.8x (a ~17 s capture fits
+  the 9 s slot with no slow-down); the reel enters 2 s before its poster frame.
 - **Job page hints grouped** by message, filming order, "Every clip" when all; line-up tip first. Reels list counts
   distinct tips.
 - **Quote page preselects the reel's service** (?r=<roof reel> -> Roof).
