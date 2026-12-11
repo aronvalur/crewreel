@@ -424,3 +424,30 @@ Every run reads this file and follows it. Reverse a decision only with a written
   squeegee pull, so the take skips its first two words (`skip: 2`): "A scrub, then the squeegee, frames and sills
   included." On-screen default: "Hand scrub, then the squeegee. Frames and sills detailed."
 - No ElevenLabs credits spent: the account had 5,872 characters left (< the 8,000 floor), so no new takes.
+
+## Run 32 (2026-12-11)
+- Push worked; run 31's patch (music lift under muted VO lines) applied first with `git am`, then pushed.
+- **Text over pale ground is measured, not guessed.** `focus.light_profile` (85th-pct luma per band, text column) per
+  clip (first + middle frame) -> `P.light`. Captions get a soft dark radial pool behind the words (strength 0 at
+  luma .45 -> .5 at .75; brightest clip under the caption counts). The scrim deepens top / bottom independently
+  (`M.scrimFit`, extra gradient fades in from luma .6 -> .85 in that text zone). Dark footage is unchanged. Real
+  'pool' caption read grey-on-grey; real deck hook over pale sky: sky behind the text 133 -> 98.
+- **Feed (4:5) scrim sits on the feed band** (285..1635): its dark edges were being cropped off.
+- Hook peek card: 3 px .58 white edge + wider, deeper shadow (.55) — concrete-on-concrete cards vanished.
+- **`*word*.` accents work with trailing punctuation** (stars showed in "a *reel*."): applies to crews' hooks too.
+- **Ad A is a template** (`templates/ad-reel-sells`, `scripts/make_ad.py`): customer reel in a phone over its own
+  blurred colour, quote-request alert on its screen, offer card ("Film the job. Get the reel." / Start free trial /
+  "7 days free · then $49/month"). Hook default makes no number claim ("Your best job this week. Now it's a reel.").
+  Only a real customer's reel, with their OK, ever goes in (test renders use the CC bank, never published).
+  No VO yet (credit floor). Not in the worker's template list.
+- **Job page hints grouped** by message, filming order, "Every clip" when all; line-up tip first. Reels list counts
+  distinct tips.
+- **Quote page preselects the reel's service** (?r=<roof reel> -> Roof).
+- **Natural sound (the crew's spray) under process shots.** Where an action clip fills the frame at 1x, its own
+  audio from the clip time shown plays under the music: band-limited 180 Hz–10 kHz, gated by spectral flatness
+  (300 Hz–8 kHz; keep .15 -> .30) so only noise-like sound passes — the real houston clip measures intro music
+  .07–.12 vs washing .41–.44 — levelled to −30 dB RMS (under the −26 bed), ducked a further 12 dB under the voice,
+  peaks ≤ −12 dBFS, 120 ms fades. None for slowed clips, photos, or clips under 20 % noise-like (talk / radio).
+  Reason: pressure-washing content lives on that sound; a radio or crew chatter must never reach a reel (copyright
+  mutes, swearing). realbank keeps houston's audio now.
+- ElevenLabs: 5,628 characters left (< 8,000 floor; resets 2026-12-13 17:09 UTC) — no spend.

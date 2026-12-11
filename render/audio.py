@@ -394,7 +394,78 @@ def mix_stems(meta, work, vo_clips=None):
         music = music * _lift(len(music), muted)[:, None]
     if np.abs(fx).max() > 0:
         fx = _echo(fx * 10 ** (FX_PEAK_DB / 20) / np.abs(fx).max())
+    # natural sound under the process shots (meta['nat'] = [{at, dur, path, from}], render.py), dry, centred
+    nat = np.zeros(len(music))
+    for seg in meta.get("nat", []):
+        c = nat_clip(seg["path"], seg["from"], seg["dur"])
+        if c is not None and 0 <= seg["at"] < dur:
+            add(nat, c, seg["at"])
+    if np.abs(nat).max() > 0:
+        if has_vo:
+            nat = nat * (1 - (1 - 10 ** (NAT_DUCK_DB / 20)) * _envelope(vo))
+        fx = fx + nat[:, None]
     return music, fx, vo
+
+
+# ---------- natural sound: the crew's own spray / surface-cleaner hiss under the process shots ----------
+# Pressure-washing content lives on that sound. Only noise-like sound is kept: spectral flatness per frame in
+# 300 Hz–8 kHz (spray, surface cleaner, rinse ~.3–.6; speech, a truck radio, music < .12 — measured on the real
+# houston clip: intro music .07–.12, washing .41–.44), so crew chatter or a radio never reaches the reel.
+NAT_DB = -30.0          # RMS of the kept spray: under the music bed (-26), felt more than heard
+NAT_DUCK_DB = -12.0     # further down under the voice (broadband hiss masks speech more than music does)
+NAT_FLAT = (.15, .30)   # flatness -> gate 0..1
+NAT_PEAK = 10 ** (-12 / 20)
+
+
+def _flatness_gain(x, n=2048):
+    """Per-sample gate 0..1 from the spectral flatness of n-sample frames (half overlap), smoothed ~80 ms."""
+    if len(x) < n:
+        return np.zeros(len(x))
+    f = np.fft.rfftfreq(n, 1 / SR)
+    band = (f > 300) & (f < 8000)
+    win, hop = np.hanning(n), n // 2
+    g = []
+    for i in range(0, len(x) - n + 1, hop):
+        P = np.abs(np.fft.rfft(x[i:i + n] * win))[band] ** 2 + 1e-12
+        fl = np.exp(np.mean(np.log(P))) / np.mean(P)
+        g.append(np.clip((fl - NAT_FLAT[0]) / (NAT_FLAT[1] - NAT_FLAT[0]), 0, 1))
+    g = np.repeat(np.array(g), hop)
+    g = np.pad(g, (n // 4, max(0, len(x) - len(g) - n // 4)), mode="edge")[: len(x)]
+    k = int(.08 * SR)
+    return np.convolve(np.pad(g, (k // 2, k - k // 2 - 1), mode="edge"), np.ones(k) / k, mode="valid")
+
+
+def _band_limit(x, lo=180.0, hi=10000.0):
+    """Wind rumble and handling thumps out below lo, harsh fizz above hi (soft FFT mask)."""
+    F = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    m = np.clip((f - lo * .6) / (lo * .4), 0, 1) * np.clip((hi * 1.4 - f) / (hi * .4), 0, 1)
+    return np.fft.irfft(F * m, len(x))
+
+
+def nat_clip(path, start, dur):
+    """The gated, levelled natural sound of `path` from `start` for `dur` s, or None (no audio / nothing noise-like)."""
+    try:
+        raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{max(0, start):.3f}", "-t", f"{dur:.3f}", "-i", path,
+                              "-vn", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True).stdout
+    except OSError:
+        return None
+    x = np.frombuffer(raw, np.float32).astype(np.float64)
+    if len(x) < .3 * SR or np.abs(x).max() < 1e-4:
+        return None
+    x = _band_limit(x)
+    g = _flatness_gain(x)
+    kept = g > .5
+    if kept.mean() < .2:                       # mostly talk / music / silence: leave the shot to the music
+        return None
+    x = x * g * 10 ** ((NAT_DB - _db(x[kept])) / 20)
+    pk = np.abs(x).max()
+    if pk > NAT_PEAK:
+        x *= NAT_PEAK / pk
+    r = min(int(.12 * SR), len(x) // 2)
+    ramp = .5 - .5 * np.cos(np.linspace(0, np.pi, r))
+    x[:r] *= ramp; x[-r:] *= ramp[::-1]
+    return x
 
 
 def _stereo16(x):

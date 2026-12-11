@@ -154,9 +154,39 @@ def test_unlined_pair_gets_a_reshoot_tip_and_a_made_poster(tmp_path):
 
 def test_light_profile_reads_ground_brightness_per_band():
     import numpy as np
-    from render import focus
+    import focus
     img = np.zeros((1920, 1080, 3), np.uint8)
     img[960:] = 230                                   # pale concrete in the lower half, dark above
     p = focus.light_profile(img)
     assert len(p) == focus.BINS
     assert max(p[:focus.BINS // 2 - 1]) < .05 and min(p[focus.BINS // 2 + 1:]) > .85
+
+
+def test_nat_segments_follow_full_frame_process_clips():
+    """The spray sound plays where a process clip fills the frame at its own speed, from the clip time shown:
+    not under a boxed layer (the hook peek, the end card proof), not for slowed clips or photos."""
+    import render as R
+    fps = 30
+    class C:                                                  # stand-in for render.Clip
+        def __init__(self, speed=1.0): self.speed = speed
+    frames = []
+    for i in range(150):                                      # 0–5 s
+        t = i / fps
+        if t < 1:   L = [{"src": "before", "t": t}, {"src": "action1", "t": t, "box": [0, 0, 100, 100]}]
+        elif t < 3: L = [{"src": "action1", "t": .5 + t - 1}]                     # full frame, 1:1 from .5 s
+        elif t < 4: L = [{"src": "action2", "t": t - 3}]                          # slowed clip
+        else:       L = [{"src": "action3", "t": t - 4}]                          # a photo
+        frames.append({"layers": L})
+    clips = {"before": C(), "action1": C(), "action2": C(.7), "action3": C()}
+    report = {"action1": {"kind": "video", "src": "/x/a1.mp4"}, "action2": {"kind": "video", "src": "/x/a2.mp4"},
+              "action3": {"kind": "image", "src": "/x/a3.jpg"}, "before": {"kind": "video", "src": "/x/b.mp4"}}
+    segs = R.nat_segments({"frames": frames}, clips, report, fps)
+    assert segs == [{"at": 1.0, "dur": 2.0, "path": "/x/a1.mp4", "from": .5}]
+
+
+def test_ad_alert_names_the_reels_job():
+    """A roof reel in the ad must not get 'from your driveway reel'."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import make_ad
+    assert make_ad.ad_params("roof")["noteP"] == "Roof · from your roof reel"
+    assert make_ad.ad_params("house-wash", {"hook": "x"}) == {"noteP": "House wash · from your house wash reel", "hook": "x"}

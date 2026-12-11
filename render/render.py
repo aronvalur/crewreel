@@ -470,6 +470,31 @@ def template_meta(html, pfile):
     return json.loads(out.stdout)
 
 
+def nat_segments(plan, clips, report, fps):
+    """Where a process clip (action*) fills the frame at its own speed: [{at, dur, path, from}] for audio.nat_clip.
+    The full-frame base layer of each frame decides; consecutive frames that walk through the clip 1:1 form one
+    segment. Slowed clips get none (stretched spray sounds wrong), nor photos, nor clips without their source."""
+    segs, cur = [], None
+    for i, fp in enumerate(plan["frames"]):
+        L = next((L for L in fp["layers"] if L.get("src") and not L.get("box")), None)
+        name = (L or {}).get("src", "")
+        name = name.split("@")[0]
+        ok = (name.startswith("action") and name in clips and clips[name].speed > .99
+              and (report.get(name) or {}).get("kind") == "video" and (report.get(name) or {}).get("src"))
+        s = float(L.get("t", 0)) if ok else None
+        if ok and cur and cur["name"] == name and abs(s - cur["last"] - 1 / fps) < .5 / fps:
+            cur["last"], cur["n"] = s, cur["n"] + 1
+            continue
+        if cur and cur["n"] / fps >= .4:
+            segs.append(dict(at=round(cur["i"] / fps, 3), dur=round(cur["n"] / fps, 3), path=report[cur["name"]]["src"],
+                             **{"from": round(cur["s"], 3)}))
+        cur = dict(name=name, i=i, s=s, last=s, n=1) if ok else None
+    if cur and cur["n"] / fps >= .4:
+        segs.append(dict(at=round(cur["i"] / fps, 3), dur=round(cur["n"] / fps, 3), path=report[cur["name"]]["src"],
+                         **{"from": round(cur["s"], 3)}))
+    return segs
+
+
 def grab_frame(path, frac):
     """One 1080x1920 RGB frame at `frac` of a video's length (fast seek), or None."""
     try:
@@ -736,6 +761,10 @@ def main():
     # 4. audio
     wav = os.path.join(work, "mix.wav")
     plan["meta"]["seed"] = str(params.get("musicSeed", ""))       # per-job music variation, same for reel + feed
+    plan["meta"]["nat"] = nat_segments(plan, clips, report, fps)    # the crew's own spray sound under process shots
+    if plan["meta"]["nat"]:
+        print("nat: " + ", ".join(f"{os.path.basename(n['path'])}@{n['from']:.1f}s -> {n['at']:.1f}+{n['dur']:.1f}s"
+                                  for n in plan["meta"]["nat"]))
     audio.build_mix(plan["meta"], wav, work, vo_clips=vo_clips)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", args.out], check=True)

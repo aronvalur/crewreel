@@ -114,7 +114,8 @@ def fetch():
         for slot, (src, split) in slots.items():
             if src.startswith("houston@"):
                 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", src.split("@")[1], "-t", "6", "-i", hp,
-                                "-an", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+                                "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-c:a", "aac", "-b:a", "160k",   # keep the
+                                # clip's own sound: real phone clips have it, and the reel keeps the spray (audio.nat_clip)
                                 os.path.join(d, slot + ".mp4")], check=True)
                 continue
             im = cv2.imread(os.path.join(raw, src + ".jpg"))
@@ -158,7 +159,7 @@ def render(names):
                             "--vo-take", os.path.join(ROOT, "assets", "vo", tpl + "_blain.mp3")],
                            capture_output=True, text=True, env=dict(os.environ, CREWREEL_HOMOG="1"))
         keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
-                                                                    "panes", "colour", "close-ups", "homography", "card", "still"))]
+                                                                    "panes", "colour", "close-ups", "homography", "card", "still", "nat"))]
         print(f"== {name} ({tpl}) rc={r.returncode}", *keep, sep="\n  ")
         if not r.returncode:   # one contact sheet per reel (1 frame/s, two rows): what to look at first
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(out, name + ".mp4"), "-vf",

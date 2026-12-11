@@ -7,7 +7,7 @@ compositions (same pipeline as the reels) + ElevenLabs VO. **Needs one real cust
 footage in any ad (DECISIONS).
 
 ## A — "The reel did the selling" (campaign `reel-sells`) — BUILT (run 32)
-Render: `python scripts/make_ad.py <customer-reel.mp4> ad-a.mp4 [--params ad.json]` (templates/ad-reel-sells, 16.5 s,
+Render: `python scripts/make_ad.py <customer-reel.mp4> ad-a.mp4 --job roof [--params ad.json]` (templates/ad-reel-sells, 16.5 s,
 −14 LUFS, music bed + sfx, every line on screen so it works muted). Copy in params: `noteP` should name the job
 ("Roof · from your roof reel"). No VO yet (credit floor); add one take when the budget allows. Draft below kept for the
 VO / variant B, C.

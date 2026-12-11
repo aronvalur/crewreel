@@ -154,3 +154,52 @@ def test_skip_drops_the_start_of_a_stock_line_in_its_pause():
     fw = full_t[1]["words"]
     assert fw[1]["t1"] - .05 <= d <= fw[2]["t0"] + .12
     assert abs(clips[1][0]) < 1e-3 and abs(w[-1]["t1"] - (fw[-1]["t1"] - d)) < .01
+
+
+def _wav(path, x, sr=audio.SR):
+    import wave
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
+    return str(path)
+
+
+def _music(n, sr=audio.SR):
+    t = np.arange(n) / sr
+    return .2 * sum(np.sin(2 * np.pi * f * t) for f in (220, 277.2, 329.6, 440)) / 4
+
+
+def test_nat_sound_keeps_the_spray_and_drops_talk_or_music(tmp_path):
+    """Pressure-washing reels live on the spray's hiss: a process clip's own sound plays under the music, but only
+    the noise-like part (spray, surface cleaner) — a truck radio or crew chatter (tonal) never reaches the reel."""
+    sr, rng = audio.SR, np.random.default_rng(1)
+    spray = rng.standard_normal(3 * sr) * .25
+    c = audio.nat_clip(_wav(tmp_path / "spray.wav", spray), 0, 3)
+    assert c is not None and abs(audio._db(c[int(.3 * sr):-int(.3 * sr)]) - audio.NAT_DB) < 1.5
+    assert np.abs(c).max() <= audio.NAT_PEAK + 1e-9 and abs(c[0]) < 1e-3 and abs(c[-1]) < 1e-3   # faded in/out
+    assert audio.nat_clip(_wav(tmp_path / "radio.wav", _music(3 * sr)), 0, 3) is None            # music only: none
+    both = np.concatenate([spray[:int(1.5 * sr)], _music(int(1.5 * sr)) * 1.5])                  # spray, then radio
+    c = audio.nat_clip(_wav(tmp_path / "both.wav", both), 0, 3)
+    assert audio._db(c[int(.2 * sr):int(1.2 * sr)]) - audio._db(c[int(1.8 * sr):int(2.8 * sr)]) > 20
+    assert audio.nat_clip(_wav(tmp_path / "quiet.wav", np.zeros(3 * sr)), 0, 3) is None
+    # from: reads the clip from that point (the template's own clip time)
+    late = audio.nat_clip(_wav(tmp_path / "late.wav", np.concatenate([_music(2 * sr), spray])), 2, 2)
+    assert late is not None
+
+
+def test_nat_sound_sits_in_the_mix_and_ducks_under_the_voice(tmp_path):
+    sr = audio.SR
+    p = _wav(tmp_path / "spray.wav", np.random.default_rng(2).standard_normal(6 * sr) * .25)
+    timing, clips = audio.take_timing(TAKE, LINES)
+    audio.rng = np.random.default_rng(3)                  # whooshes draw noise: same draws for both mixes
+    base_music, base_fx, vo = audio.mix_stems(META, str(tmp_path), clips)
+    meta = dict(META, nat=[{"at": 3.0, "dur": 5.0, "path": p, "from": 0.0}])
+    audio.rng = np.random.default_rng(3)
+    music, fx, vo2 = audio.mix_stems(meta, str(tmp_path), clips)
+    nat = (fx - base_fx)[:, 0]
+    assert np.allclose(music, base_music) and np.allclose(vo, vo2)
+    assert np.abs(nat[:int(2.9 * sr)]).max() < 1e-9 and np.abs(nat[int(8.1 * sr):]).max() < 1e-9   # only in its span
+    speaking, between = audio._envelope(vo) > .5, audio._envelope(vo) < .1
+    span = np.zeros(len(nat), bool); span[int(3.15 * sr):int(7.85 * sr)] = True
+    assert audio._db(nat[span & between]) - audio._db(nat[span & speaking]) > 8                    # ducked under VO
+    assert audio._active_db(vo) - audio._db(nat[span & speaking]) > 20                              # voice far on top
