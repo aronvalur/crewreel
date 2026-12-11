@@ -698,3 +698,41 @@
 - Grade: A (holds; strong). The unaligned path — what most real jobs will hit — now has a hook that shows the
   result in the first second, a poster that compares, and photos that show the whole subject; and the voice
   never says something the crew didn't do. Still no customer footage, still not online. 0 ElevenLabs credits.
+
+## 2026-12-11 — run 31 (nightly; no push → saved as a project patch; applied by run 32)
+- Self-review (real bank highrise + stucco). Weakest: (1) a muted stock VO line left a dip where the crew's own
+  copy plays; (2) unaligned exposure jump at the cut on highrise (source, left alone); (3) no customer footage.
+- Shipped: music lift under muted VO lines (`audio._lift`, LIFT_DB 3, 0.3 s ramps inside the span); driveway take:
+  muted span −18.9 -> −16.8 dB RMS, level with the hook. +1 audio test. Grade: A (holds). 0 ElevenLabs credits.
+
+## 2026-12-11 — run 32 (nightly; push worked — run 31's patch applied first)
+- Self-review (tests 297 + 18 web skipped; real bank drive / pool / door / deck / roof / highrise; full-res frames;
+  web at iPhone 13 incl. a worker-rendered job page, the quote page and the guided camera on a fake feed). Weakest:
+  (1) **white text on pale ground**: the caption ("Same morning") sits ~2/3 down where the bottom scrim is gone —
+  grey-on-grey on pale concrete; hooks / result lines over pale sky read soft; the feed scrim was anchored to the
+  9:16 page so its dark edges were cropped off; (2) the hook peek card vanished on similar ground (concrete on
+  concrete); (3) the reel had **no natural sound** — and the guided camera recorded none — though pressure-washing
+  content lives on the spray's hiss. Plus the job page showed five identical "low resolution" cards.
+- Shipped (12 commits):
+  - **Measured text ground** (`focus.light_profile` -> `P.light`): caption pool behind the words and a deeper scrim
+    top / bottom, only where the ground is pale; feed scrim on the feed band. Real deck: sky behind the hook
+    133 -> 98; dark roof footage nearly unchanged.
+  - Peek card edge + shadow; `*word*.` accents with trailing punctuation.
+  - **Natural sound**: process clips' own spray under the music, gated by spectral flatness so talk / radio never
+    pass (houston: music .07–.12 vs washing .41–.44), −30 dB RMS, ducked under the voice. **Guided camera now
+    records sound on process shots** (noise suppression off) — found while checking where clips come from.
+  - **Ads A, B, C built** (`templates/ad-reel-sells`, `scripts/make_ad.py`, `scripts/capture_film.py`): reel in a
+    phone + quote alert (A), real Film UI captured over the job's clips (B), two reels back to back (C). Ready for
+    the first real reel.
+  - Job page hints grouped ("Every clip", line-up tip first; "2 tips" not "6"); quote page preselects the reel's
+    service.
+- Tests: 297 + 18 skipped -> **337 pass, 1 skip** (web built; the worker render test was OOM-killed once in the
+  full run while other renders ran, passes alone) (+caption pool, scrim x5, feed scrim x5, accent, ad A/B/C,
+  nat x3, light profile, hints, quote preselect, camera sound, capture).
+- Self-check notes that changed direction: (a) reading camera.tsx to plan ad B showed `audio: false` — the nat
+  sound would have reached almost no reel; fixed before anything else; (b) the first ad render played the reel to
+  its end card inside the phone (ad C too) — tests now assert no reel time is asked after the phone leaves;
+  (c) chose not to start the GitHub-as-storage idea (big, untestable in one run) — written up as NEXT #5.
+- Grade: A (holds; strong). Text reads on any ground, reels get their real sound, and every ad concept is a single
+  command away once a real reel exists. Still no customer footage, still not online. 0 ElevenLabs credits
+  (5,628 left; resets 2026-12-13).

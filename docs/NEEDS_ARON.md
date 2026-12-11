@@ -1,7 +1,7 @@
 # Needs Aron
 Only things that physically need you (accounts, money, publishing, messaging). Everything else is decided in DECISIONS.md.
 
-0. (Intermittent) nightly runs sometimes lose push access (runs 15, 17, 19, 21, 23, 25, 27 and 29; runs 18, 20, 22, 24, 26, 28 and 30 were fine — each good run applies the previous run's patch; run 30 applied run 29's): the scheduled task's run isn't given aronvalur/crewreel.
+0. (Intermittent) nightly runs sometimes lose push access (runs 15, 17, 19, 21, 23, 25, 27, 29 and 31; runs 18, 20, 22, 24, 26, 28, 30 and 32 were fine — each good run applies the previous run's patch; run 32 applied run 31's): the scheduled task's run isn't given aronvalur/crewreel.
    Fix once: in a new claude.ai chat, ask Claude to add the aronvalur/crewreel repository (with push) and to replace
    this nightly scheduled task with a new one created in that chat. Until then I save each run as a patch in the
    project and apply it the next time push works.
@@ -9,7 +9,9 @@ Only things that physically need you (accounts, money, publishing, messaging). E
    upright, same spot before and after, 5–10 s each. Easiest now: open the app's New reel → "Film" on each shot
    (it guides you, shows the before as a ghost, and now says "aim a little left / step back" until it's lined
    up). Still the biggest lever: run 20 found a few openly licensed contractor photos + one archive.org clip and
-   they exposed real problems at once (fixed) — but no real phone video of a whole job yet.
+   they exposed real problems at once (fixed) — but no real phone video of a whole job yet. Leave the sound on for
+   the cleaning shot (the reel now plays the spray under the music). With one real reel + the customer's OK, all
+   three ads (docs/ADS.md A/B/C) render in one command each — they're built and waiting for real footage.
 2. To go online (when you want a beta): a Cloudflare R2 bucket (free tier, but Cloudflare asks for a card) —
    without durable storage the free web host loses uploads when it sleeps. Plus a fine-grained GitHub token
    for aronvalur/crewreel with Contents + Actions write (the web box uses it to send jobs to the free render
