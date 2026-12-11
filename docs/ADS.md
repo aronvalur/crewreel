@@ -34,7 +34,9 @@ Objection handled: "we're not content people".
 - VO: "Before. The work. After. Crewreel tells your crew exactly what to film and lines up the after with the before.
   You get back a reel that looks like an agency made it."
 
-## C — "Not AI. Your work." (campaign `real-footage`)
+## C — "Not AI. Your work." (campaign `real-footage`) — BUILT (run 32)
+`python scripts/make_ad.py <reel.mp4> ad-c.mp4 --job driveway --reel2 <roof reel.mp4>` (two different jobs; the
+first plays the 9 s ending just past its poster frame, the second from 2.5 s before its poster frame).
 For people tired of AI-video tools.
 - 0–2 s  Hook: "No AI video. Just your work, edited properly."
 - 2–12 s Two real reels back to back (different job types), each cut to its reveal.

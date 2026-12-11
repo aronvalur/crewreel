@@ -833,7 +833,7 @@ def test_accent_word_keeps_trailing_punctuation_white():
     assert '<span class="acc">one,</span></span>' in html     # punctuation inside the stars stays accented
 
 
-@pytest.mark.parametrize("concept", ["A", "B"])
+@pytest.mark.parametrize("concept", ["A", "B", "C"])
 def test_ad_template_layout(concept):
     """Crewreel's own ad (docs/ADS.md A): every text block inside the frame at every 0.1 s, the alert sits on the
     phone screen, the offer card is centred and on screen at the end, and seek(t) is a pure function of t."""
@@ -853,7 +853,7 @@ def test_ad_template_layout(concept):
           ['hook', 'line', 'note', 'end'].forEach(id => { const r = vis(id);
             if (r && r.width && (r.left < 39 || r.right > 1041 || r.top < 39 || r.bottom > 1881)) out.bad.push([id, t]); });
           __plan.layers.forEach(L => { if (L.src === 'capture') out.cap = Math.max(out.cap, L.t); });
-          if (Math.abs(t - 11) < 1e-6) { const s = __plan.layers.find(L => L.src === 'reel' && L.box).box, n = vis('note');
+          if (Math.abs(t - 11) < 1e-6) { const s = __plan.layers.find(L => L.src && L.box).box, n = vis('note');
             out.note = n ? n.left >= s[0] && n.right <= s[0] + s[2] && n.top >= s[1] && n.bottom <= s[1] + s[3] : 'none'; }
           if (Math.abs(t - 16) < 1e-6) { const e = vis('end'); out.end = e && Math.abs((e.top + e.bottom) / 2 - 880) < 60;
             out.late = __plan.layers.filter(L => L.src).length; }
@@ -868,6 +868,8 @@ def test_ad_template_layout(concept):
     assert r["bad"] == [] and r["end"] and r["pure"]
     if concept == "A":
         assert r["note"] is True and r["srcs"] == ["reel"] and r["cap"] == 0
-    else:                       # B: the guided-camera capture first (fits a ~17 s capture without slow-down), no alert
+    elif concept == "B":        # the guided-camera capture first (fits a ~17 s capture without slow-down), no alert
         assert r["note"] == "none" and r["srcs"] == ["capture", "reel"] and 15 < r["cap"] <= 16.5
+    else:                       # C: two customer reels back to back, no alert
+        assert r["note"] == "none" and r["srcs"] == ["reel", "reel2"]
     assert r["late"] == 0          # no reel time asked after the phone leaves (it would slow the reel to fill)

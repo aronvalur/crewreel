@@ -2,6 +2,7 @@
 
   python scripts/make_ad.py <reel.mp4> <out.mp4> --job roof [--params ad.json]                  # concept A
   python scripts/make_ad.py <reel.mp4> <out.mp4> --job roof --capture capture.mp4               # concept B
+  python scripts/make_ad.py <reel.mp4> <out.mp4> --job roof --reel2 <other job's reel.mp4>     # concept C
 (capture.mp4 from scripts/capture_film.py with the same job's before + after clips)
 
 The reel must be a real customer's (with their OK) — never test / CC footage in anything published (DECISIONS).
@@ -34,6 +35,7 @@ def main():
     ap.add_argument("reel"); ap.add_argument("out"); ap.add_argument("--params", default=None)
     ap.add_argument("--job", required=True, choices=sorted(JOBS), help="the template the reel was made with")
     ap.add_argument("--capture", default=None, help="concept B: the guided-camera capture (scripts/capture_film.py)")
+    ap.add_argument("--reel2", default=None, help="concept C: a second customer reel (a different job)")
     a = ap.parse_args()
     d = tempfile.mkdtemp(prefix="crewreel-ad-")
     try:
@@ -44,6 +46,11 @@ def main():
         if a.capture:
             shutil.copy(a.capture, os.path.join(d, "in", "capture" + os.path.splitext(a.capture)[1].lower()))
             extra = {"concept": "B", "reelFrom": reveal_at(a.reel), **extra}
+        elif a.reel2:
+            shutil.copy(a.reel2, os.path.join(d, "in", "reel2" + os.path.splitext(a.reel2)[1].lower()))
+            # first reel: the 9 s ending just past its poster frame (never into its end card); second: its reveal
+            extra = {"concept": "C", "reelFrom": max(0.0, reveal_at(a.reel) - 6.6),   # ends .4 s past its poster
+                     "reel2From": max(0.0, reveal_at(a.reel2) - .5), **extra}
         json.dump(ad_params(a.job, extra), open(pf, "w"))
         cmd = [sys.executable, os.path.join(ROOT, "render", "render.py"), os.path.join(ROOT, "templates", "ad-reel-sells"),
                os.path.join(d, "in"), a.out, "--params", pf]
