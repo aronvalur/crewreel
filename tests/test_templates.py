@@ -813,3 +813,53 @@ def test_feed_scrim_sits_on_the_feed_band(tpl):
     arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html"])
     feed, reel = json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
     assert feed == [285, 1635] and reel == [0, 1920]
+
+
+def test_accent_word_keeps_trailing_punctuation_white():
+    """'Now it's a *reel*.' showed the stars: *word* only matched with nothing after the closing star."""
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const b = await chromium.launch(); const p = await b.newPage();
+      await p.goto('file://' + process.argv.at(-1));
+      const r = await p.evaluate(() => { const el = document.createElement('div');
+        M.words(el, "Now it's a *reel*. *Gone* in *one,* morning"); return el.innerHTML; });
+      console.log(JSON.stringify(r)); await b.close();
+    })();"""
+    html = json.loads(subprocess.run(["node", "-e", js, f"{ROOT}/templates/driveway/index.html"], capture_output=True,
+                                     text=True, check=True, cwd=ROOT).stdout)
+    assert "*" not in html
+    assert '<span class="acc">reel</span>.</span>' in html and '<span class="acc">Gone</span></span>' in html
+    assert '<span class="acc">one,</span></span>' in html     # punctuation inside the stars stays accented
+
+
+def test_ad_template_layout():
+    """Crewreel's own ad (docs/ADS.md A): every text block inside the frame at every 0.1 s, the alert sits on the
+    phone screen, the offer card is centred and on screen at the end, and seek(t) is a pure function of t."""
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.goto('file://' + process.argv.at(-1));
+      await p.evaluate(async () => { await document.fonts.ready; window.relayout(); });
+      const r = await p.evaluate(() => {
+        const out = { bad: [], note: null, end: null, pure: true };
+        const vis = id => { const e = document.getElementById(id); return +getComputedStyle(e).opacity > .01 ? e.getBoundingClientRect() : null; };
+        for (let i = 0; i <= META.duration * 10; i++) {
+          const t = i / 10; seek(t);
+          ['hook', 'line', 'note', 'end'].forEach(id => { const r = vis(id);
+            if (r && r.width && (r.left < 39 || r.right > 1041 || r.top < 39 || r.bottom > 1881)) out.bad.push([id, t]); });
+          if (Math.abs(t - 11) < 1e-6) { const s = __plan.layers.find(L => L.src === 'reel' && L.box).box, n = vis('note');
+            out.note = n && n.left >= s[0] && n.right <= s[0] + s[2] && n.top >= s[1] && n.bottom <= s[1] + s[3]; }
+          if (Math.abs(t - 16) < 1e-6) { const e = vis('end'); out.end = e && Math.abs((e.top + e.bottom) / 2 - 880) < 60;
+            out.late = __plan.layers.filter(L => L.src).length; }
+        }
+        seek(12); const a = JSON.stringify(__plan); seek(3); seek(12); out.pure = a === JSON.stringify(__plan);
+        return out;
+      });
+      console.log(JSON.stringify(r)); await b.close();
+    })();"""
+    r = json.loads(subprocess.run(["node", "-e", js, f"{ROOT}/templates/ad-reel-sells/index.html"], capture_output=True,
+                                  text=True, check=True, cwd=ROOT).stdout)
+    assert r["bad"] == [] and r["note"] and r["end"] and r["pure"]
+    assert r["late"] == 0          # no reel time asked after the phone leaves (it would slow the reel to fill)

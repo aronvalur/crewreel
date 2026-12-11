@@ -6,7 +6,11 @@ Format: 9:16, 15–20 s, captions burned in, first frame readable with sound off
 compositions (same pipeline as the reels) + ElevenLabs VO. **Needs one real customer reel first** — no placeholder
 footage in any ad (DECISIONS).
 
-## A — "The reel did the selling" (campaign `reel-sells`)
+## A — "The reel did the selling" (campaign `reel-sells`) — BUILT (run 32)
+Render: `python scripts/make_ad.py <customer-reel.mp4> ad-a.mp4 [--params ad.json]` (templates/ad-reel-sells, 16.5 s,
+−14 LUFS, music bed + sfx, every line on screen so it works muted). Copy in params: `noteP` should name the job
+("Roof · from your roof reel"). No VO yet (credit floor); add one take when the budget allows. Draft below kept for the
+VO / variant B, C.
 Audience: owners of pressure-washing / soft-wash businesses, 1–10 staff.
 - 0–2 s  Hook on screen: "This 20-second reel got 4 quote requests." (only with real numbers from a real customer;
   otherwise "Your best job of the week. Posted in 5 minutes.")

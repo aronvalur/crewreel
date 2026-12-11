@@ -1,0 +1,119 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../_lib/base.css">
+<script src="../_lib/motion.js"></script>
+<style>
+  /* Crewreel's own ad, concept A (docs/ADS.md): a real customer reel plays in a phone, a quote-request alert lands
+     on it, then the offer. Brand: night #0e1012, paper #f6f5f1, accent #7fd1ff (web/app/start/start.css). */
+  :root{--accent:#7fd1ff}
+  #bezel{position:absolute;box-shadow:0 0 0 16px #0c0e10,0 0 0 18px rgba(255,255,255,.14);opacity:0}
+  #line{position:absolute;left:80px;right:80px;top:var(--st);font-weight:700;font-size:72px;line-height:1.04;letter-spacing:-2px;
+    text-wrap:balance;text-shadow:0 2px 30px rgba(0,0,0,.5)}
+  .note{position:absolute;display:flex;gap:22px;align-items:center;box-sizing:border-box;padding:24px 28px;border-radius:40px;
+    background:rgba(246,245,241,.94);color:#111315;box-shadow:0 24px 60px rgba(0,0,0,.45);opacity:0}
+  .note .ic{flex:none;width:84px;height:84px;border-radius:20px;background:#111315;position:relative;overflow:hidden}
+  .note .ic i{position:absolute;top:18px;bottom:18px;border-radius:6px}
+  .note .ic .b{left:16px;width:26px;background:#7b7e76;border-radius:6px 0 0 6px}
+  .note .ic .a{left:42px;width:26px;background:#f3f2ee;border-radius:0 6px 6px 0}
+  .note .ic .d{position:absolute;left:40px;top:10px;bottom:10px;width:4px;background:var(--accent)}
+  .note .tx{min-width:0;flex:1}
+  .note .top{display:flex;justify-content:space-between;font-size:26px;font-weight:600;color:#5f646b;letter-spacing:.2px}
+  .note .h{margin-top:4px;font-size:36px;font-weight:700;letter-spacing:-.6px}
+  .note .p{margin-top:2px;font-size:30px;font-weight:500;color:#2b2f33;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #end{position:absolute;left:80px;right:80px;top:0;opacity:0}
+  #end .mark{display:flex;align-items:center;gap:26px;font-weight:800;font-size:96px;letter-spacing:-3.5px}
+  #end .mark .ic{width:104px;height:104px;border-radius:26px;background:#f6f5f1;position:relative;overflow:hidden;flex:none}
+  #end .mark .ic i{position:absolute;top:22px;bottom:22px}
+  #end .mark .ic .b{left:20px;width:32px;background:#7b7e76;border-radius:7px 0 0 7px}
+  #end .mark .ic .a{left:52px;width:32px;background:#111315;border-radius:0 7px 7px 0}
+  #end .mark .ic .d{position:absolute;left:50px;top:12px;bottom:12px;width:5px;background:var(--accent)}
+  #end .say{margin-top:56px;font-weight:700;font-size:84px;line-height:1.04;letter-spacing:-2.6px;text-wrap:balance}
+  #end .say .acc{color:var(--accent)}
+  #end .btn{margin-top:64px;height:136px;border-radius:999px;background:var(--accent);color:#0b0e10;display:flex;align-items:center;
+    justify-content:center;gap:22px;font-weight:700;font-size:58px;letter-spacing:-1.2px;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+  #end .fine{margin-top:30px;text-align:center;font-size:38px;font-weight:600;color:rgba(243,242,238,.72)}
+</style>
+</head>
+<body>
+<div id="hook" class="hook"></div>
+<div id="line"></div>
+<div id="bezel"></div>
+<div id="note" class="note"><div class="ic"><i class="b"></i><i class="a"></i><span class="d"></span></div>
+  <div class="tx"><div class="top"><span>Crewreel</span><span>now</span></div><div class="h" id="noteH"></div><div class="p" id="noteP"></div></div></div>
+<div id="end"><div class="mark"><div class="ic"><i class="b"></i><i class="a"></i><span class="d"></span></div>Crewreel</div>
+  <div class="say" id="say"></div><div class="btn"><span id="btn"></span><span>&rarr;</span></div><div class="fine" id="fine"></div></div>
+<script>
+// Ad A — "The reel did the selling" (9:16, 16.5 s). Footage: one finished customer reel as `reel` (never test footage
+// in a published ad — DECISIONS). 0–2.4 s hook over the reel, the phone rising in · 2.4–13 s the reel plays in the
+// phone, a quote-request alert lands at 9.4 s · 13–16.5 s offer card.
+// Copy makes no claim we can't stand behind: no quote counts unless a real customer's (PARAMS.hook then).
+const DEF = {
+  hook: "Your best job\nthis week.\nNow it's a *reel*.",
+  mid: "Filmed by your crew. Edited like an agency did it.",
+  noteLine: "And the reel brings in quotes.",
+  noteH: "New quote request", noteP: "Driveway · from your driveway reel",
+  say: "Film the job.\nGet the *reel*.", btn: "Start free trial", fine: "7 days free · then $49/month",
+  reelFrom: 0,                      // seconds into the reel the phone starts (the reel's own hook by default)
+  vo: []
+};
+const P = Object.assign({}, DEF, window.PARAMS || {});
+const T = { hook: 2.4, note: 9.4, end: 13.0, total: 16.5 };
+window.META = { fps: 30, duration: T.total, sources: ["reel"], cuts: [T.end], impacts: [], vo: P.vo,
+  poster: T.note + 1.2, sfx: [{ at: T.note - .05, dur: .5, kind: "peek" }, { at: T.end - .3, dur: .55, kind: "whoosh" }] };
+const S = M.safe(P);
+const { $, prog, outExpo, inOutCubic, clamp, show } = M;
+const hookWords = M.words($("hook"), P.hook);
+$("noteH").textContent = P.noteH; $("noteP").textContent = P.noteP;
+M.words($("say"), P.say); $("btn").textContent = P.btn; $("fine").textContent = P.fine;
+// phone screen box (9:16) at time t: rises in under the hook, settles centred-low while lines read above it
+const PW = 640, PH = Math.round(PW * 16 / 9);
+function phone(t) {
+  const up = outExpo(prog(t, .25, 1.35));
+  const y0 = 1920 + 40, y1 = 760;                         // below the hook / mid line
+  const y = y0 + (y1 - y0) * up;
+  const settle = inOutCubic(prog(t, T.hook - .2, T.hook + .5));
+  const s = 1 + .08 * settle, w = PW * s, h = PH * s;      // a touch bigger once the hook leaves
+  const yy = y - 60 * settle;
+  const out = inOutCubic(prog(t, T.end - .45, T.end + .1)); // drops away for the offer
+  return [(1080 - w) / 2, yy + 1300 * out, w, h];
+}
+const reelT = t => Math.max(0, P.reelFrom + t - .4);
+const lines = () => [[0, T.hook, null], [T.hook + .1, T.note - .1, P.mid], [T.note + .5, T.end - .3, P.noteLine]];
+let curLine = null;
+window.seek = function (t) {
+  const layers = [];
+  // backdrop: the same reel, blurred hard and toned dark, so the phone sits in its own colour
+  if (t < T.end + .5) layers.push({ src: "reel", t: reelT(t), zoom: 1.25, blur: 70, tone: { luma: 30, sat: 1.25, fall: .45 } });
+  const endK = outExpo(prog(t, T.end - .2, T.end + .5));
+  if (endK > 0) layers.push({ color: "#0e1012", alpha: .92 * endK });
+  const box = phone(t), r = 64 * box[2] / PW;
+  const on = t < T.end + .12;
+  if (on) {
+    layers.push({ color: "#000000", alpha: .5, box: [box[0] - 10, box[1] + 26, box[2] + 20, box[3] + 10], radius: r + 10, boxFeather: 60 });
+    layers.push({ src: "reel", t: reelT(t), box, radius: r, zoom: 1.0, feather: 1.5 });
+  }
+  window.__plan = { layers };
+  Object.assign($("bezel").style, { left: box[0] + "px", top: box[1] + "px", width: box[2] + "px", height: box[3] + "px",
+    borderRadius: r + "px", opacity: clamp(prog(t, .25, .6)) * (on ? 1 : 0) });
+  // hook, then one line per beat above the phone
+  M.riseWords(hookWords, t, .05, { out: T.hook, outDur: .3 });
+  const L = lines().find(([a, b, x]) => x && t >= a && t < b);
+  const x = L ? L[2] : null;
+  if (x !== curLine) { curLine = x; $("line").innerHTML = ""; if (x) M.words($("line"), x); }
+  const k = L ? outExpo(prog(t, L[0], L[0] + .45)) * (1 - prog(t, L[1] - .25, L[1])) : 0;
+  show($("line"), k, 30);
+  // the alert drops onto the top of the phone screen, the way a real push notification does
+  const nk = outExpo(prog(t, T.note, T.note + .55)) * (1 - prog(t, T.end - .5, T.end - .2));
+  const nw = box[2] - 40;
+  Object.assign($("note").style, { left: box[0] + 20 + "px", top: box[1] + 24 + (1 - nk) * -60 + "px", width: nw + "px",
+    opacity: nk, transform: `scale(${(.94 + .06 * nk) * box[2] / (PW * 1.08)})`, transformOrigin: "50% 0" });
+  // offer card
+  show($("end"), outExpo(prog(t, T.end, T.end + .55)), 40);
+};
+window.relayout = () => {          // offer card centred in the frame, nudged up off the bottom UI (Reels' CTA bar)
+  const e = $("end"), d = e.style.opacity; e.style.opacity = 0;
+  e.style.top = Math.round((1920 - e.offsetHeight) / 2 - 80) + "px"; e.style.opacity = d;
+};
+window.relayout();
+window.seek(0);
+</script></body></html>

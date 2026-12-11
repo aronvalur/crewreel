@@ -13,8 +13,9 @@ window.M = (() => {
   // Split text into word spans (\n = line break). *word* = accent word.
   const words = (el, text) => {
     el.innerHTML = String(text).split('\n').map(l => l.split(' ').map(w => {
-      const acc = /^\*.*\*$/.test(w);
-      return `<span class="w${acc ? ' acc' : ''}">${esc(acc ? w.slice(1, -1) : w)}</span>`;
+      // *word* colours a word; trailing punctuation after the closing star stays white ("a *reel*." works too)
+      const m = /^\*(.+)\*([.,!?;:]*)$/.exec(w);
+      return m ? `<span class="w"><span class="acc">${esc(m[1])}</span>${esc(m[2])}</span>` : `<span class="w">${esc(w)}</span>`;
     }).join(' ')).join('<br>');
     return [...el.querySelectorAll('.w')];
   };
