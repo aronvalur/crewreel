@@ -159,7 +159,7 @@ def test_guided_camera_films_keeps_and_sends_clips(server, tmp_path):
       await p.waitForTimeout(300);
       await p.reload(); await p.waitForSelector('.drop.filled', { timeout: 15000 });   // crew closes the app, comes back
       out.keptBefore = await p.locator('.drop').nth(0).locator('.small').first().innerText();
-      await p.locator('.drop').nth(1).locator('input[type=file]').setInputFiles(clip);
+      await film(1);                                         // the cleaning: filmed with its sound
       await film(2);                                         // after, with the before as ghost
       await p.click('button[type=submit]');
       await p.waitForURL(/\\/jobs\\/[0-9]/, { timeout: 45000 });
@@ -168,7 +168,7 @@ def test_guided_camera_films_keeps_and_sends_clips(server, tmp_path):
       out.cleared = await p.locator('.drop.filled').count();
       console.log(JSON.stringify(out)); await b.close();
     })();"""
-    r = subprocess.run(["node", "-e", js, json.dumps([base, str(clip)])], capture_output=True, text=True, cwd=ROOT, timeout=90)
+    r = subprocess.run(["node", "-e", js, json.dumps([base, str(clip)])], capture_output=True, text=True, cwd=ROOT, timeout=120)
     assert r.returncode == 0, r.stderr[-1500:]
     out = json.loads(r.stdout)
     assert out["ghost0"] == 0 and out["ghost2"] == 1, out          # ghost only on the after shot
@@ -178,6 +178,10 @@ def test_guided_camera_films_keeps_and_sends_clips(server, tmp_path):
     job = json.loads((data / "jobs" / jid / "job.json").read_text())
     assert job["status"] == "queued" and job["files"]["before"].startswith("before.") and job["files"]["after"].startswith("after.")
     assert (data / "jobs" / jid / "in" / job["files"]["before"]).stat().st_size > 20_000   # real video bytes
+    audio = lambda f: subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type",
+                                      "-of", "csv=p=0", str(data / "jobs" / jid / "in" / job["files"][f])],
+                                     capture_output=True, text=True).stdout.strip()
+    assert audio("action1") == "audio" and audio("before") == ""   # process shot keeps the spray; before stays silent
     assert out["cleared"] == 0, out                                 # sent clips are forgotten on the phone
 
 

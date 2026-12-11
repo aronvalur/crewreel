@@ -12,7 +12,12 @@ import { LW, LH, grey, hint, lineup, settle, type Hint } from "@/lib/lineup";
 type Props = { slot: Slot; ghost?: File; onDone: (f: File) => void; onClose: () => void };
 
 const MIME = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
-const pickMime = () => (typeof MediaRecorder === "undefined" ? "" : MIME.find(m => MediaRecorder.isTypeSupported(m)) || "");
+const MIME_SOUND = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+const pickMime = (sound: boolean) => (typeof MediaRecorder === "undefined" ? ""
+  : (sound ? MIME_SOUND : MIME).find(m => MediaRecorder.isTypeSupported(m)) || "");
+// Process shots keep their sound: the reel plays the spray's own hiss under the music (render/audio.py nat_clip keeps
+// only noise-like sound, so talk or a radio never reaches the reel). Before / after stay silent: nothing to hear.
+export const wantsSound = (slot: Slot) => slot.name.startsWith("action");
 
 // One still from the before clip (or the photo itself) for the ghost overlay.
 async function stillOf(file: File): Promise<string | null> {
@@ -53,10 +58,11 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
     let alive = true;
     (async () => {
       try {
-        const s = await navigator.mediaDevices.getUserMedia({
-          audio: false,           // the reel gets voiceover and music; site noise isn't used
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1080 }, height: { ideal: 1920 }, frameRate: { ideal: 30 } },
-        });
+        const video = { facingMode: { ideal: "environment" }, width: { ideal: 1080 }, height: { ideal: 1920 }, frameRate: { ideal: 30 } };
+        const audio = wantsSound(slot) ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false;
+        // no microphone (denied, or none): film without sound rather than not at all
+        const s = await navigator.mediaDevices.getUserMedia({ audio, video })
+          .catch(e => audio ? navigator.mediaDevices.getUserMedia({ audio: false, video }) : Promise.reject(e));
         if (!alive) return s.getTracks().forEach(t => t.stop());
         stream.current = s;
         if (live.current) { live.current.srcObject = s; await live.current.play().catch(() => {}); }
@@ -117,7 +123,7 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
     const D = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
     D.requestPermission?.().catch(() => {});                       // iOS asks once, on a tap
     if (!stream.current) return;
-    const mime = pickMime();
+    const mime = pickMime(stream.current.getAudioTracks().length > 0);
     let r: MediaRecorder;
     try { r = new MediaRecorder(stream.current, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 12_000_000 }); }
     catch { return setError("This browser can't record video. Choose a clip from your phone instead."); }
