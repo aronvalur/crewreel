@@ -486,3 +486,20 @@ def test_reshoot_hints_are_grouped_and_the_line_up_tip_leads(server):
     assert "Every clip" in html                       # driveway: before, cleaning, after all warned
     listing = urllib.request.urlopen(base + "/").read().decode()
     assert "2 tips for next time" in listing                  # distinct tips, not one per clip
+
+
+def test_quote_page_starts_with_the_reels_service_picked(server):
+    """A homeowner who tapped the roof reel's link most likely wants the roof done: 'Roof' starts picked (one tap
+    less, still changeable). Without a known reel nothing is picked."""
+    import re
+    base, data = server
+    jid = "20261211-roof0001"
+    d = data / "jobs" / jid
+    d.mkdir(parents=True)
+    (d / "job.json").write_text(json.dumps(dict(id=jid, createdAt="2026-12-11T01:00:00Z", template="roof",
+                                                title="Roof", status="done", params={}, files={})))
+    (d / "reel.mp4").write_bytes(b"\0" * 100)
+    page = lambda q: urllib.request.urlopen(base + "/q" + q).read().decode().split("self.__next_f")[0]
+    picked = lambda html: re.findall(r'<input type="checkbox"[^>]*checked=""[^>]*/?><span>([^<]+)</span>', html)
+    assert [x.strip() for x in picked(page("?r=" + jid))] == ["Roof"]
+    assert picked(page("")) == [] and picked(page("?r=nope")) == []

@@ -2,7 +2,7 @@
 // short form a homeowner can finish on a phone in under a minute.
 import type { Metadata } from "next";
 import { getProfile, listJobs } from "@/lib/store";
-import { SERVICES } from "@/lib/leads";
+import { SERVICES, SERVICE_FOR } from "@/lib/leads";
 import QuoteForm from "./form";
 import Work from "./work";
 
@@ -43,7 +43,8 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
         </section>
       )}
 
-      <QuoteForm services={[...SERVICES]} refId={ref?.id || ""} business={p.business} />
+      <QuoteForm services={[...SERVICES]} refId={ref?.id || ""} business={p.business}
+        initial={ref && SERVICE_FOR[ref.template] ? [SERVICE_FOR[ref.template]] : []} />
     </main>
   );
 }

@@ -8,6 +8,12 @@ import { DATA, getJob } from "./store";
 
 export const SERVICES = ["Driveway or patio", "House wash", "Roof", "Windows", "Deck or fence", "Something else"] as const;
 
+// The service a reel shows: a homeowner who came from the roof reel most likely wants the roof done, so the quote
+// form starts with it picked (one tap less; they can still change it).
+export const SERVICE_FOR: Record<string, (typeof SERVICES)[number]> = {
+  driveway: "Driveway or patio", "house-wash": "House wash", roof: "Roof", windows: "Windows", deck: "Deck or fence",
+};
+
 export type Lead = {
   id: string;
   createdAt: string;

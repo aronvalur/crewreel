@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
 
-export default function QuoteForm({ services, refId, business }: { services: string[]; refId: string; business: string }) {
+export default function QuoteForm({ services, refId, business, initial = [] }: { services: string[]; refId: string; business: string; initial?: string[] }) {
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(initial);
 
   if (state === "sent") {
     return (
