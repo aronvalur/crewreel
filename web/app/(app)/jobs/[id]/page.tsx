@@ -8,6 +8,7 @@ import { statusText } from "@/lib/status";
 import { revalidatePath } from "next/cache";
 import Poll from "./poll";
 import CopyButton from "./copy";
+import { groupHints } from "@/lib/hints";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +28,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   if (!job) notFound();
   const tpl = templateById(job.template);
   const profile = await getProfile();
-  const hints = Object.entries(job.hints || {}).flatMap(([slot, hs]) =>
-    hs.map(h => ({ slot: tpl?.slots.find(s => s.name === slot)?.label || slot, ...h })));
+  const hints = groupHints(job.hints, tpl?.slots || []);
 
   if (job.status !== "done") {
     return (
@@ -103,7 +103,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           <div className="stack">
             <h2>For next time</h2>
             {hints.map((h, i) => (
-              <div key={i} className="hint"><b>{h.slot}</b>{h.message}</div>
+              <div key={i} className="hint"><b>{h.who}</b>{h.message}</div>
             ))}
           </div>
         )}

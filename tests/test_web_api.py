@@ -465,3 +465,24 @@ def test_done_job_offers_the_before_after_photo(server):
     assert r.headers["Content-Type"] == "image/jpeg" and len(r.read()) == 82
     old = urllib.request.urlopen(base + "/jobs/20261209-ph000002").read().decode()
     assert "Poster image" in old and "photo.jpg" not in old and "photo-feed.jpg" not in old
+
+
+def test_reshoot_hints_are_grouped_and_the_line_up_tip_leads(server):
+    """One cause (a phone filming at 720p) warned on every clip: five identical cards under 'For next time'. Same
+    message -> one card naming the clips in filming order; the line-up tip (it changes the reel most) comes first."""
+    base, data = server
+    jid = "20261211-hint0001"
+    d = data / "jobs" / jid
+    d.mkdir(parents=True)
+    low = dict(code="low_res", message="This clip is low resolution and will look soft. Film in 1080p or 4K.")
+    lined = dict(code="not_lined_up", message="The after wasn't filmed from the same spot as the before.")
+    hints = {"after": [low, lined], "before": [low], "action1": [low]}
+    (d / "job.json").write_text(json.dumps(dict(id=jid, createdAt="2026-12-11T00:00:00Z", template="driveway",
+                                                title="Drive", status="done", params={}, files={}, hints=hints)))
+    (d / "reel.mp4").write_bytes(b"\0" * 100)
+    html = urllib.request.urlopen(base + "/jobs/" + jid).read().decode().split("self.__next_f")[0]   # page, not RSC data
+    assert html.count("low resolution") == 1 and html.count("same spot as the before") == 1
+    assert html.index("same spot as the before") < html.index("low resolution")
+    assert "Every clip" in html                       # driveway: before, cleaning, after all warned
+    listing = urllib.request.urlopen(base + "/").read().decode()
+    assert "2 tips for next time" in listing                  # distinct tips, not one per clip
