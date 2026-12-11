@@ -68,6 +68,24 @@ window.M = (() => {
     es.forEach((e, i) => { if (e < es[best] * bias) best = i; });
     return best;
   };
+  // Scrim depth from the ground under the text (P.light, render/focus.py: per clip, per band, 85th-pct luma). The base
+  // scrim is tuned for average footage; over pale sky / sunlit siding white hooks and accent words go soft. Where the
+  // brightest clip runs pale in the top text zone (st..st+460) or the bottom one, a deeper gradient fades in there
+  // (--sct / --scb 0..1 on #scrim). Dark ground: unchanged. Call at the end of relayout().
+  const scrimFit = P => {
+    const el = $('scrim'), light = Object.values(P.light || {});
+    if (!el) return;
+    const cs = getComputedStyle(document.documentElement);
+    const st = parseFloat(cs.getPropertyValue('--st')) || 330, sb = parseFloat(cs.getPropertyValue('--sb')) || 600;
+    const zone = (y0, y1) => light.reduce((L, p) => {
+      const bh = 1920 / p.length;
+      p.forEach((v, i) => { if ((i + 1) * bh > y0 && i * bh < y1) L = Math.max(L, v); });
+      return L;
+    }, 0);
+    const k = L => clamp((L - .6) / .25);
+    el.style.setProperty('--sct', k(zone(st - 40, st + 460)).toFixed(3));
+    el.style.setProperty('--scb', k(zone(1920 - sb - 460, 1920 - sb + 40)).toFixed(3));
+  };
   // Detail push-in focus: P.focus[i] (where the clean-up shows most, from render/focus.py) or a fallback.
   const focusAt = (P, i, fallback) => ((P.focus || [])[i]) || fallback;
   // Hook teaser for rinsed surfaces (house wash, roof): one lane of the wall/roof rinsed top-down through footage x
@@ -105,7 +123,7 @@ window.M = (() => {
     if (!ring) {
       ring = document.createElement('div'); ring.id = 'peekRing';
       Object.assign(ring.style, { position: 'absolute', borderRadius: PEEK.r + 'px', opacity: 0,
-        boxShadow: 'inset 0 0 0 2px rgba(255,255,255,.34)' });
+        boxShadow: 'inset 0 0 0 3px rgba(255,255,255,.58)' });   // a card edge that holds on pale ground too
       chip = document.createElement('div'); chip.id = 'peekChip'; chip.className = 'tag'; chip.textContent = 'After';
       Object.assign(chip.style, { fontSize: '24px', letterSpacing: '4px', padding: '11px 16px 10px', borderRadius: '10px', opacity: 0 });
       document.body.append(ring, chip);
@@ -124,7 +142,8 @@ window.M = (() => {
     chip.style.left = (x + 16) + 'px'; chip.style.top = (y + h - 16 - chip.offsetHeight) + 'px';
     chip.style.opacity = k * outExpo(prog(t, start + .25, start + .65));
     const f = P.proofAfter || P.proof || { fx: .5, fy: .55, zoom: 1.12 };
-    return [{ color: '#000000', alpha: .38 * k, box: [x, y + 16, w, h], radius: r, boxFeather: 36 },
+    // shadow a touch wider than the card + deeper: concrete-on-concrete (after card over the before) needs it to read
+    return [{ color: '#000000', alpha: .55 * k, box: [x - 8, y + 12, w + 16, h + 14], radius: r + 8, boxFeather: 40 },
             { src: 'after', t, box, radius: r, zoom: (f.zoom || 1.12) + .04 * prog(t, start, end), fx: f.fx, fy: f.fy,
               feather: 1.5, alpha: k }];
   };
@@ -169,5 +188,5 @@ window.M = (() => {
       else { e.style.top = "auto"; e.style.bottom = "var(--sb)"; }
     }
   };
-  return { honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

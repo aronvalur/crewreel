@@ -470,6 +470,19 @@ def template_meta(html, pfile):
     return json.loads(out.stdout)
 
 
+def grab_frame(path, frac):
+    """One 1080x1920 RGB frame at `frac` of a video's length (fast seek), or None."""
+    try:
+        d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                                 capture_output=True, text=True).stdout.strip() or 0)
+    except ValueError:
+        return None
+    b = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{d * frac:.2f}", "-i", path, "-frames:v", "1",
+                        "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}",
+                        "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+    return np.frombuffer(b, np.uint8).reshape(H, W, 3) if len(b) == W * H * 3 else None
+
+
 def find_clip(footage, name):
     for ext in (".mp4", ".mov", ".m4v", ".jpg", ".jpeg", ".png"):
         p = os.path.join(footage, name + ext)
@@ -623,6 +636,19 @@ def main():
         except Exception as e:                        # an extra output never sinks the reel
             print("still: skipped,", e)
     params["activity"] = {k: v.get("activity") for k, v in report.items() if v.get("activity")}
+    # ground brightness under text, per clip (first + middle frame, brightest per band): captions read it
+    params["light"] = {}
+    for name in report:
+        p = find_clip(footage, name)
+        if not p:
+            continue
+        try:
+            fs = [first_frame(p)] + ([] if p.endswith((".png", ".jpg", ".jpeg")) else [grab_frame(p, .5)])
+            ps = [focus.light_profile(f) for f in fs if f is not None]
+            if ps:
+                params["light"][name] = [max(v) for v in zip(*ps)]
+        except Exception as e:                    # a measurement never sinks the reel
+            print(f"light {name}: skipped,", e)
     pfile = os.path.join(work, "params.json")
     json.dump(params, open(pfile, "w"))
     print(f"align: ok={al['ok']} score={al['score']:.2f} zoom={al['zoom']:.3f}" + (" (homography)" if al.get("kind") == "homography" else ""))

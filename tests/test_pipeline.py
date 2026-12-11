@@ -150,3 +150,13 @@ def test_unlined_pair_gets_a_reshoot_tip_and_a_made_poster(tmp_path):
     os.replace(tmp_path / "x.mp4", a)
     codes, poster = run("cut")
     assert "not_lined_up" in codes and poster
+
+
+def test_light_profile_reads_ground_brightness_per_band():
+    import numpy as np
+    from render import focus
+    img = np.zeros((1920, 1080, 3), np.uint8)
+    img[960:] = 230                                   # pale concrete in the lower half, dark above
+    p = focus.light_profile(img)
+    assert len(p) == focus.BINS
+    assert max(p[:focus.BINS // 2 - 1]) < .05 and min(p[focus.BINS // 2 + 1:]) > .85

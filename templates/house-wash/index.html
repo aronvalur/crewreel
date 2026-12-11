@@ -110,7 +110,7 @@ window.relayout = () => {                // re-run after web fonts load (overlay
     if (zz === 1) e.style.top = (1920 - S.b - 40 - h) + "px";
     e.style.display = dd;
     window[id.toUpperCase() + "_ZONE"] = zz;
-  }  $("scrim").classList.toggle("low", window.HOOK_ZONE === 1 || window.BIG_ZONE === 1);   // text low: deeper bottom scrim
+  }  $("scrim").classList.toggle("low", window.HOOK_ZONE === 1 || window.BIG_ZONE === 1); M.scrimFit(P);   // text low: deeper bottom scrim
 };
 window.relayout();
 const _relayout = window.relayout;

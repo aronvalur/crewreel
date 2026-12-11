@@ -719,3 +719,73 @@ def test_stock_vo_never_contradicts_rewritten_text(tpl):
     if tpl == "driveway":                                     # same words, accent moved / spacing: still theirs
         same = plan_at(tpl, {"hook": "*8 years* of grime.  Gone in one morning."}, [0])["meta"]["vo"]
         assert not any(l.get("mute") for l in same)
+
+
+def caption_backdrop(tpl, light):
+    """--capa on the caption at the first captioned VO line, with fake word timing for every line."""
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, light] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, light === null ? {} : { light });
+      await p.goto('file://' + tpl);
+      await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+      const r = await p.evaluate(() => {
+        const lines = window.META.vo, i = lines.findIndex(l => l.caption);
+        if (i < 0) return null;
+        const timing = lines.map(l => ({ at: l.at, dur: 1.2, words: [{ w: 'Same', t0: 0, t1: .4 }, { w: 'morning.', t0: .4, t1: .9 }] }));
+        window.PARAMS.voTiming = timing;
+        Captions.seek(lines[i].at + .5, timing, lines);
+        const c = document.getElementById('cap'), r = c.getBoundingClientRect();
+        return { capa: +c.style.getPropertyValue('--capa'), disp: getComputedStyle(c).display, top: r.top, bottom: r.bottom };
+      });
+      console.log(JSON.stringify(r)); await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", light])
+    out = subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout
+    return json.loads(out)
+
+
+def test_caption_gets_a_backdrop_only_on_pale_ground():
+    """White captions sit ~2/3 down the frame where the bottom scrim has faded out: on pale concrete they read
+    grey-on-grey (real 'pool' reel). A soft dark pool behind the words, strength from the ground under them."""
+    pale, dark = [.9] * BINS, [.3] * BINS
+    a = caption_backdrop("driveway", {"before": dark, "after": pale})       # brightest clip under the caption counts
+    assert a["disp"] == "block" and abs(a["capa"] - .5) < 1e-3
+    assert caption_backdrop("driveway", {"before": dark, "after": dark})["capa"] == 0
+    assert caption_backdrop("driveway", None)["capa"] == 0                  # no measurement: as before
+    # only the bands the caption sits on count: a bright sky up top doesn't darken a caption over dark ground
+    band = lambda y: int(y / 1920 * BINS)
+    sky = [.95 if i < band(a["top"]) - 2 else .3 for i in range(BINS)]
+    assert caption_backdrop("driveway", {"before": sky})["capa"] == 0
+
+
+def scrim_depth(tpl, light):
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, light] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, { light });
+      await p.goto('file://' + tpl);
+      await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+      const r = await p.evaluate(() => { seek(1.5); const el = document.getElementById('scrim');
+        return { t: +el.style.getPropertyValue('--sct'), b: +el.style.getPropertyValue('--scb'),
+                 top: +getComputedStyle(el, '::before').opacity }; });
+      console.log(JSON.stringify(r)); await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", light])
+    return json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "windows", "deck"])
+def test_scrim_deepens_only_where_the_text_ground_is_pale(tpl):
+    """Real deck reel: hook + result over a pale sky (85th-pct luma ~.87) read soft with the base scrim. The top
+    deepens when the top text zone is pale, the bottom when the bottom one is; dark footage is untouched."""
+    sky = [.88] * 10 + [.35] * 14                     # pale sky over the top ~40 %, dark deck below
+    r = scrim_depth(tpl, {"before": sky, "after": [.3] * BINS})
+    assert r["t"] == 1 and r["b"] == 0 and abs(r["top"] - 1) < 1e-3
+    r = scrim_depth(tpl, {"before": [.3] * BINS, "after": [.35] * BINS})
+    assert r["t"] == 0 and r["b"] == 0
+    assert scrim_depth(tpl, {"before": [.35] * 14 + [.9] * 10})["b"] == 1

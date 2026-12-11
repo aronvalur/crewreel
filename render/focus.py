@@ -291,6 +291,16 @@ def tile_zooms(s):
     return TILE_ZOOM, min(TILE_ZOOM * s, TILE_ZMAX)
 
 
+def light_profile(img):
+    """How bright the ground under white text is, per horizontal band (BINS floats 0..1, top->bottom): the 85th
+    percentile of luma over the text column (x 7–93 %). White captions need a backdrop where this runs high
+    (pale concrete, sunlit siding, sky): a text-shadow alone leaves them grey-on-grey."""
+    g = cv2.cvtColor(_small(img), cv2.COLOR_RGB2GRAY).astype(np.float32) / 255
+    h, w = g.shape
+    g = g[:, int(w * .07):int(w * .93)]
+    return [round(float(np.percentile(b, 85)), 3) for b in np.array_split(g, BINS, axis=0)]
+
+
 def busy_profile(img):
     """Visual detail per horizontal band (BINS floats, top->bottom, sum 1).
     Edges on contrast-equalised luminance + local texture contrast. Flat frames -> flat profile."""

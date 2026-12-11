@@ -13,6 +13,10 @@ body{font-family:"Crewreel Display",sans-serif;color:#fff;-webkit-font-smoothing
 .w{display:inline-block;will-change:transform}
 .acc{color:var(--accent)}
 .scrim{background:linear-gradient(to bottom,rgba(0,0,0,.58),rgba(0,0,0,.38) 18%,rgba(0,0,0,0) 36%),linear-gradient(to top,rgba(0,0,0,.55),rgba(0,0,0,.25) 22%,rgba(0,0,0,0) 40%)}
+.scrim::before,.scrim::after{content:'';position:absolute;inset:0;pointer-events:none}
+/* deeper where the ground under the text is pale (motion.js scrimFit): top and bottom independently */
+.scrim::before{opacity:var(--sct,0);background:linear-gradient(to bottom,rgba(0,0,0,.36),rgba(0,0,0,.24) 20%,rgba(0,0,0,0) 42%)}
+.scrim::after{opacity:var(--scb,0);background:linear-gradient(to top,rgba(0,0,0,.36),rgba(0,0,0,.24) 26%,rgba(0,0,0,0) 50%)}
 .scrim.low{background:linear-gradient(to bottom,rgba(0,0,0,.58),rgba(0,0,0,.38) 18%,rgba(0,0,0,0) 36%),linear-gradient(to top,rgba(0,0,0,.6),rgba(0,0,0,.42) 30%,rgba(0,0,0,.18) 48%,rgba(0,0,0,0) 62%)}
 .hook{position:absolute;left:80px;right:80px;top:var(--st);font-weight:700;font-size:100px;line-height:1.0;letter-spacing:-3px;
   text-shadow:0 2px 40px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.35)}
@@ -49,6 +53,10 @@ body{font-family:"Crewreel Display",sans-serif;color:#fff;-webkit-font-smoothing
 .cap{position:absolute;left:80px;right:80px;bottom:calc(var(--sb) + 20px);text-align:center;font-weight:800;font-size:78px;line-height:1.04;
   letter-spacing:-1.5px;text-shadow:0 3px 30px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.45)}
 .cap .w{transition:none}
+/* soft dark pool behind the words, strength --capa set per caption from the ground brightness (captions.js) */
+.cap .cap-in{position:relative;display:inline-block;isolation:isolate}
+.cap .cap-in::before{content:'';position:absolute;left:-90px;right:-90px;top:-90px;bottom:-90px;z-index:-1;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(0,0,0,var(--capa,0)),rgba(0,0,0,calc(var(--capa,0) * .72)) 55%,rgba(0,0,0,0))}
 .cap .w.on{color:var(--accent)}
 /* Byline under the hook: logo tile + business name */
 .byline{position:absolute;left:80px;right:80px;display:flex;align-items:center;gap:18px;opacity:0}

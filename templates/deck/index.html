@@ -172,7 +172,7 @@ window.relayout = () => {                // re-run after web fonts load (overlay
     e.style.display = dd;
     window[id.toUpperCase() + "_ZONE"] = zz;
   }
-  $("scrim").classList.toggle("low", window.HOOK_ZONE === 1 || window.BIG_ZONE === 1);
+  $("scrim").classList.toggle("low", window.HOOK_ZONE === 1 || window.BIG_ZONE === 1); M.scrimFit(P);
 };
 window.relayout();
 const _relayout = window.relayout;

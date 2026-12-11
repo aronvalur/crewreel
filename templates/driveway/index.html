@@ -118,7 +118,7 @@ window.relayout = () => {                // re-run after web fonts load (overlay
   if (zz === 1) e.style.top = (1920 - S.b - 40 - h) + "px";
   e.style.display = dd;
   window.HOOK_ZONE = zz;
-  $("scrim").classList.toggle("low", zz === 1);   // text low: deeper bottom scrim
+  $("scrim").classList.toggle("low", zz === 1); M.scrimFit(P);   // text low: deeper bottom scrim
   // unaligned: no divider between them, so BEFORE and AFTER share one spot (top-left) and the swap on the cut reads
   // as one chip flipping, as in the other four templates (they jumped from the left edge to the right)
   if (!P.aligned) { $("tagA").style.left = "64px"; $("tagA").style.right = "auto"; }
