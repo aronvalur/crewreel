@@ -455,3 +455,10 @@ Every run reads this file and follows it. Reverse a decision only with a written
   Reason: pressure-washing content lives on that sound; a radio or crew chatter must never reach a reel (copyright
   mutes, swearing). realbank keeps houston's audio now.
 - ElevenLabs: 5,628 characters left (< 8,000 floor; resets 2026-12-13 17:09 UTC) — no spend.
+- **Framed process shots (run 33).** A process clip (action*) that is landscape and either low-res (source height
+  < 960 px: 720p video, web-size photos) or wider than 2:1 is no longer pan-cropped to 9:16 — that showed a narrow
+  slice at 2–4x upscale (real bank: a 1024x435 spray photo became a 245 px slice at 4.4x, wand cropped off; the
+  640x360 houston lift became grey mush). It is shown whole as a sharp rounded card (56 px margins, radius 28,
+  centred at 57 % height, soft shadow) over a blurred, dimmed, slightly desaturated copy of itself. 1080p+ landscape
+  keeps the action-following pan; before/after keep the shared pair window (the reveal needs full bleed). The crew
+  gets "Filmed sideways: the reel shows the whole shot as a card…" instead of the low-res hint.

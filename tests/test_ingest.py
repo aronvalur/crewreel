@@ -278,3 +278,56 @@ def test_landscape_pair_a_step_to_the_side_picks_the_window_the_split_can_line_u
     ingest.ingest(str(tmp_path / "after.jpg"), str(tmp_path / "a.png"), fixed_x=xa)
     rgb = lambda q: cv2.cvtColor(cv2.imread(str(q)), cv2.COLOR_BGR2RGB)
     assert align.plan_alignment(rgb(tmp_path / "b.png"), rgb(tmp_path / "a.png"))["ok"]
+
+
+def _sharp_landscape(path, w, h):
+    """Fine checkerboard (2 px squares at the source): survives a ~1x card, turns to mush when blown up 3x+."""
+    y, x = np.mgrid[0:h, 0:w]
+    a = (((x // 2 + y // 2) % 2) * 200 + 30).astype(np.uint8)
+    cv2.imwrite(str(path), cv2.merge([a, a, a]))
+
+
+def test_low_res_landscape_process_shot_is_framed_whole(tmp_path):
+    src = tmp_path / "action1.jpg"
+    _sharp_landscape(src, 1024, 435)                       # the real bank's wide spray photo size
+    meta = ingest.ingest(str(src), str(tmp_path / "a.png"), fit=True)
+    x, y, cw, ch = meta["framed"]
+    assert abs(cw - 968 / 1080) < .01 and .15 < ch < .25 and .3 < y < .6
+    assert not {w["code"] for w in meta["warnings"]} & {"low_res"}
+    assert "landscape" in {w["code"] for w in meta["warnings"]}
+    a = cv2.imread(str(tmp_path / "a.png"), cv2.IMREAD_GRAYSCALE).astype(np.float32)
+    assert a.shape == (1920, 1080)
+    card = a[int(y * 1920) + 40:int((y + ch) * 1920) - 40, 100:980]
+    bgr = a[100:400]
+    assert card.std() > 40                                 # the pattern stays crisp at ~1x
+    assert bgr.std() < 10 and bgr.mean() < card.mean()     # blurred, dimmed fill behind it
+    # the same photo as a before/after (or without fit) keeps the full-bleed crop
+    m2 = ingest.ingest(str(src), str(tmp_path / "b.png"))
+    assert "framed" not in m2
+
+
+def test_framing_rule():
+    assert ingest.should_frame(1280, 720)                  # 720p landscape: framed
+    assert not ingest.should_frame(1920, 1080)             # 1080p+: pan-crop follows the action
+    assert not ingest.should_frame(3840, 2160)
+    assert ingest.should_frame(3840, 1600)                 # wider than 2:1 at any size
+    assert not ingest.should_frame(720, 1280)              # portrait never
+    assert not ingest.should_frame(1000, 950)              # square-ish: crop is fine
+
+
+def test_low_res_landscape_video_is_framed(tmp_path):
+    src = tmp_path / "action2.mp4"
+    ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=1", "-pix_fmt", "yuv420p", str(src))
+    meta = ingest.ingest(str(src), str(tmp_path / "o.mp4"), fit=True)
+    assert meta["framed"] and meta["pan"] is None and meta["frames"] == 30
+    assert size_of(str(tmp_path / "o.mp4")) == (1080, 1920)
+
+
+def test_framed_photo_loses_its_white_reexport_border():
+    rng = np.random.default_rng(3)
+    a = rng.integers(0, 120, (435, 1024, 3)).astype(np.uint8)
+    a[-8:] = 255; a[:, -14:] = 255                         # the real bank's brick photo: white frame, bottom + right
+    assert ingest.trim_hairline(a).shape == (427, 1010, 3)
+    sky = rng.integers(0, 255, (400, 800, 3)).astype(np.uint8)
+    sky[:100] = 200                                        # flat sky running into the picture: not a border
+    assert ingest.trim_hairline(sky).shape == sky.shape

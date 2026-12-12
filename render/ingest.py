@@ -178,13 +178,104 @@ def encode(frames, out, fps=FPS):
     return n
 
 
-def ingest_image(src, out, fixed_x=None):
+# Framed process shots. A 9:16 crop of a landscape clip shows a narrow slice of it, blown up: from a 720p video or
+# a web-size photo that is 2-4x upscaled mush (real bank: a 1024x435 spray photo became a 245 px wide slice at
+# 4.4x) and the crop often misses the wand. Those clips are shown whole instead, as a sharp rounded card over a
+# blurred, dimmed copy of themselves. Only for process shots (action*): before/after keep the shared window.
+FRAME_MAX_PX = .5          # landscape source height / 1920 below this -> framed (720p, web photos); 1080p+ pans
+FRAME_MIN_ASPECT = 2.0     # wider than 2:1 is framed at any resolution (the crop would show < 28% of it)
+CARD_MARGIN, CARD_RADIUS, CARD_CY, CARD_MAXH = 56, 28, .57, .62   # margin: clear of the edge at the 1.06x push-in
+
+
+def should_frame(w, h):
+    aspect = w / max(1, h)
+    return aspect > W / H * 1.03 and aspect > 1.2 and (h / H < FRAME_MAX_PX or aspect > FRAME_MIN_ASPECT)
+
+
+def trim_hairline(a, frac=.04, tol=8, step=25):
+    """Shave a flat border (a re-export's white / grey frame, thinner than detect_bars' 2 % floor or not black)
+    off each side of a photo: on a framed card's rounded edge it reads as a sloppy outline. A border is a run of
+    flat lines from the edge that ends in a jump of > `step` levels into the picture (flat sky doesn't)."""
+    h, w = a.shape[:2]
+    g = a.astype(np.float32).mean(axis=2)
+
+    def run(lines, m):
+        n = 0
+        while n < m and lines[n].std() <= tol:
+            n += 1
+        if n == 0 or n >= m or abs(lines[:n].mean() - lines[n:n + 3].mean()) <= step:
+            return 0
+        return n
+    my, mx = max(2, int(h * frac)), max(2, int(w * frac))
+    t, b = run(g, my), run(g[::-1], my)
+    l, r = run(g.T, mx), run(g.T[::-1], mx)
+    return a[t:h - b, l:w - r]
+
+
+def card_geometry(w, h):
+    """(x, y, cw, ch) of the card on the 1080x1920 canvas for a w x h source."""
+    cw = W - 2 * CARD_MARGIN
+    ch = int(round(cw * h / w / 2)) * 2
+    if ch > CARD_MAXH * H:
+        ch = int(CARD_MAXH * H) // 2 * 2
+        cw = int(round(ch * w / h / 2)) * 2
+    x = (W - cw) // 2
+    y = int(np.clip(round(CARD_CY * H - ch / 2), 0, H - ch))
+    return x, y, cw, ch
+
+
+class Framer:
+    """Composes one source frame (any size, landscape) into the framed 1080x1920 card frame."""
+
+    def __init__(self, w, h):
+        self.x, self.y, self.cw, self.ch = card_geometry(w, h)
+        m = np.zeros((H, W), np.float32)
+        cv2.rectangle(m, (self.x + CARD_RADIUS, self.y), (self.x + self.cw - CARD_RADIUS, self.y + self.ch), 1, -1)
+        cv2.rectangle(m, (self.x, self.y + CARD_RADIUS), (self.x + self.cw, self.y + self.ch - CARD_RADIUS), 1, -1)
+        for cx in (self.x + CARD_RADIUS, self.x + self.cw - CARD_RADIUS):
+            for cy in (self.y + CARD_RADIUS, self.y + self.ch - CARD_RADIUS):
+                cv2.circle(m, (cx, cy), CARD_RADIUS, 1, -1, lineType=cv2.LINE_AA)
+        m = cv2.GaussianBlur(m, (3, 3), 0)                   # anti-aliased corners
+        self.mask = m[..., None]
+        sh = cv2.GaussianBlur(np.roll(m, 14, axis=0), (0, 0), 26)   # soft drop shadow below the card
+        self.shade = (1 - .5 * sh)[..., None]
+
+    def __call__(self, f):
+        f = np.ascontiguousarray(f)
+        h, w = f.shape[:2]
+        # background: cover-scaled, blurred at low res (cheap, smooth), dimmed and a little desaturated
+        s = max(135 / w, 240 / h)
+        sm = cv2.resize(f, (max(135, round(w * s)), max(240, round(h * s))), interpolation=cv2.INTER_AREA)
+        ox, oy = (sm.shape[1] - 135) // 2, (sm.shape[0] - 240) // 2
+        sm = cv2.GaussianBlur(sm[oy:oy + 240, ox:ox + 135].astype(np.float32), (0, 0), 7)
+        g = sm.mean(axis=2, keepdims=True)
+        sm = (g + .7 * (sm - g)) * .42
+        bg = cv2.resize(sm, (W, H), interpolation=cv2.INTER_CUBIC) * self.shade
+        card = cv2.resize(f, (self.cw, self.ch), interpolation=cv2.INTER_AREA if self.cw < w else cv2.INTER_CUBIC)
+        out = bg
+        reg = out[self.y:self.y + self.ch, self.x:self.x + self.cw]
+        mk = self.mask[self.y:self.y + self.ch, self.x:self.x + self.cw]
+        out[self.y:self.y + self.ch, self.x:self.x + self.cw] = reg * (1 - mk) + card.astype(np.float32) * mk
+        return np.clip(out, 0, 255).astype(np.uint8)
+
+    def meta(self):
+        return [round(self.x / W, 4), round(self.y / H, 4), round(self.cw / W, 4), round(self.ch / H, 4)]
+
+
+def ingest_image(src, out, fixed_x=None, fit=False):
     from PIL import Image, ImageOps
     im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
     a = np.asarray(im)
     x0, y0, x1, y1 = detect_bars([a])
     a = a[y0:y1, x0:x1]
     h, w = a.shape[:2]
+    if fit and fixed_x is None and should_frame(w, h):
+        a = trim_hairline(a)
+        h, w = a.shape[:2]
+        fr = Framer(w, h)
+        Image.fromarray(fr(a)).save(out)
+        return dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None,
+                    framed=fr.meta(), src_px=round(min(1.0, w / fr.cw), 3))
     s = max(W / w, H / h)
     a = cv2.resize(a, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
     # stills: centre on detail (no motion to follow)
@@ -213,7 +304,7 @@ def ingest_image(src, out, fixed_x=None):
     return meta
 
 
-def ingest_video(src, out, max_seconds=None, fixed_x=None):
+def ingest_video(src, out, max_seconds=None, fixed_x=None, fit=False):
     """fixed_x: for a landscape clip, hold the 9:16 window still with its centre at this fraction of the (bar-
     cropped) width instead of following the action (before/after: see `pair_window`)."""
     info = probe(src)
@@ -245,6 +336,14 @@ def ingest_video(src, out, max_seconds=None, fixed_x=None):
         meta["pan"] = None
         meta["vf_pre"] = pre        # lets the renderer re-decode the original sharper for close-ups
         meta["frames"] = encode(frames, out)
+        return meta
+    if fit and fixed_x is None and should_frame(cw, ch):
+        # low-res / very wide process shot: the whole clip as a card (see Framer)
+        fr = Framer(cw, ch)
+        dw = max(fr.cw, min(cw, 1600)) // 2 * 2          # decode just big enough for a sharp card
+        dh = int(round(dw * ch / cw / 2)) * 2
+        meta.update(pan=None, framed=fr.meta(), src_px=round(min(1.0, cw / fr.cw), 3))
+        meta["frames"] = encode((fr(f) for f in decode(src, pre, dw, dh, limit=max_seconds)), out)
         return meta
     # landscape: scale to full height, follow the action horizontally
     sw = int(round(H * aspect / 2)) * 2
@@ -311,6 +410,9 @@ def quality_warnings(meta, sample):
         how = "framed it on the surface" if meta.get("held") else "followed the action"
         w.append(dict(code="landscape", message=f"Filmed sideways: we cropped it to vertical and {how}. "
                       "Hold the phone upright next time to keep the whole shot."))
+    elif meta.get("framed"):
+        w.append(dict(code="landscape", message="Filmed sideways: the reel shows the whole shot as a card so it "
+                      "stays sharp. Hold the phone upright next time to fill the screen."))
     return w
 
 
@@ -586,12 +688,13 @@ def pair_window(before_src, after_src, max_seconds=None):
     return xb, float(np.clip(p[0] / p[2] / ga.shape[1], 0, 1))
 
 
-def ingest(src, out, max_seconds=None, fixed_x=None):
+def ingest(src, out, max_seconds=None, fixed_x=None, fit=False):
+    """fit: a process shot (action*) — low-res / very wide landscape is framed whole instead of pan-cropped."""
     if src.lower().endswith(IMAGE_EXT):
-        meta = ingest_image(src, out, fixed_x)
+        meta = ingest_image(src, out, fixed_x, fit)
         sample = [cv2.cvtColor(cv2.imread(out), cv2.COLOR_BGR2RGB)]
     else:
-        meta = ingest_video(src, out, max_seconds, fixed_x)
+        meta = ingest_video(src, out, max_seconds, fixed_x, fit)
         meta["activity"] = activity_profile(out)
         sample = list(decode(out, [], 135, 240, fps=2))[:8]
     meta["warnings"] = quality_warnings(meta, sample)

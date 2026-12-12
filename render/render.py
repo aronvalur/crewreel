@@ -560,10 +560,12 @@ def main():
         if ext.lower() not in (".mp4", ".mov", ".m4v", ".webm", ".mkv") + ingest.IMAGE_EXT or name in report:
             continue
         out = os.path.join(mezz, name + (".png" if ext.lower() in ingest.IMAGE_EXT else ".mp4"))
-        report[name] = ingest.ingest(os.path.join(args.footage, f), out, max_seconds=30, fixed_x=fixed.get(name))
+        report[name] = ingest.ingest(os.path.join(args.footage, f), out, max_seconds=30, fixed_x=fixed.get(name),
+                                     fit=name.startswith("action"))
         report[name]["src"] = os.path.abspath(os.path.join(args.footage, f))
         r = report[name]
-        print(f"ingest {f}: {r['kind']} hdr={r.get('hdr', False)} crop={r['crop']} pan={'yes' if r.get('pan') else 'no'}")
+        print(f"ingest {f}: {r['kind']} hdr={r.get('hdr', False)} crop={r['crop']} pan={'yes' if r.get('pan') else 'no'}"
+              + (f" framed={r['framed']}" if r.get("framed") else ""))
         for wmsg in r["warnings"]:
             print(f"  ! {name}: {wmsg['message']}")
     footage = mezz
