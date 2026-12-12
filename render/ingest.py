@@ -184,7 +184,11 @@ def encode(frames, out, fps=FPS):
 # blurred, dimmed copy of themselves. Only for process shots (action*): before/after keep the shared window.
 FRAME_MAX_PX = .5          # landscape source height / 1920 below this -> framed (720p, web photos); 1080p+ pans
 FRAME_MIN_ASPECT = 2.0     # wider than 2:1 is framed at any resolution (the crop would show < 28% of it)
-CARD_MARGIN, CARD_RADIUS, CARD_CY, CARD_MAXH = 56, 28, .57, .62   # margin: clear of the edge at the 1.06x push-in
+CARD_MARGIN, CARD_RADIUS, CARD_CY = 56, 28, .57   # margin: clear of the edge at the 1.06x push-in
+# One card shape for every framed shot (run 34): 4:3, 3:2 and 2.35:1 photos used to give three card sizes at three
+# heights, so the method section jumped at every cut. Every framed source is cover-cropped to 3:2 around its
+# detail / motion instead (16:9 loses 16 % of its width, 4:3 11 % of its height, 2.35:1 36 % of its width).
+CARD_ASPECT = 1.5
 
 
 def should_frame(w, h):
@@ -212,23 +216,57 @@ def trim_hairline(a, frac=.04, tol=8, step=25):
     return a[t:h - b, l:w - r]
 
 
-def card_geometry(w, h):
-    """(x, y, cw, ch) of the card on the 1080x1920 canvas for a w x h source."""
+def card_geometry(w=None, h=None):
+    """(x, y, cw, ch) of the card on the 1080x1920 canvas — the same for every source."""
     cw = W - 2 * CARD_MARGIN
-    ch = int(round(cw * h / w / 2)) * 2
-    if ch > CARD_MAXH * H:
-        ch = int(CARD_MAXH * H) // 2 * 2
-        cw = int(round(ch * w / h / 2)) * 2
+    ch = int(round(cw / CARD_ASPECT / 2)) * 2
     x = (W - cw) // 2
     y = int(np.clip(round(CARD_CY * H - ch / 2), 0, H - ch))
     return x, y, cw, ch
 
 
+def card_focus(frames):
+    """(cx, cy) fractions to centre the 3:2 card crop on: where the detail and (for a clip) the motion are — the
+    wand, the spray, the line being cleaned — pulled 30 % back toward the middle so a crop never hugs an edge."""
+    g = [cv2.cvtColor(np.ascontiguousarray(f), cv2.COLOR_RGB2GRAY).astype(np.float32) for f in frames]
+    e = np.zeros_like(g[0])
+    for f in g:
+        e += np.abs(cv2.Sobel(f, cv2.CV_32F, 1, 0)) + np.abs(cv2.Sobel(f, cv2.CV_32F, 0, 1))
+    e /= max(1e-6, e.mean())
+    if len(g) > 1:
+        m = sum(np.abs(b - a) for a, b in zip(g, g[1:]))
+        if m.mean() > .5:                                   # real motion: it outweighs texture
+            e += 3 * m / m.mean()
+    e = cv2.GaussianBlur(e, (0, 0), max(2, e.shape[1] / 40))
+
+    def best(prof, win):
+        if win >= len(prof):
+            return .5
+        c = np.convolve(prof, np.ones(win), "valid")
+        return (int(np.argmax(c)) + win / 2) / len(prof)
+    h, w = e.shape
+    cx = best(e.sum(0), int(round(h * CARD_ASPECT))) if w / h > CARD_ASPECT else .5
+    cy = best(e.sum(1), int(round(w / CARD_ASPECT))) if w / h < CARD_ASPECT else .5
+    return .5 + .7 * (cx - .5), .5 + .7 * (cy - .5)
+
+
+def card_crop(w, h, cx=.5, cy=.5):
+    """(x0, y0, x1, y1) fractions of a w x h source that fill the 3:2 card, centred near (cx, cy)."""
+    if w / h > CARD_ASPECT:
+        k = h * CARD_ASPECT / w
+        x0 = float(np.clip(cx - k / 2, 0, 1 - k))
+        return x0, 0.0, x0 + k, 1.0
+    k = w / CARD_ASPECT / h
+    y0 = float(np.clip(cy - k / 2, 0, 1 - k))
+    return 0.0, y0, 1.0, y0 + k
+
+
 class Framer:
     """Composes one source frame (any size, landscape) into the framed 1080x1920 card frame."""
 
-    def __init__(self, w, h):
-        self.x, self.y, self.cw, self.ch = card_geometry(w, h)
+    def __init__(self, w, h, focus=(.5, .5)):
+        self.x, self.y, self.cw, self.ch = card_geometry()
+        self.crop = card_crop(w, h, *focus)
         m = np.zeros((H, W), np.float32)
         cv2.rectangle(m, (self.x + CARD_RADIUS, self.y), (self.x + self.cw - CARD_RADIUS, self.y + self.ch), 1, -1)
         cv2.rectangle(m, (self.x, self.y + CARD_RADIUS), (self.x + self.cw, self.y + self.ch - CARD_RADIUS), 1, -1)
@@ -251,7 +289,9 @@ class Framer:
         g = sm.mean(axis=2, keepdims=True)
         sm = (g + .7 * (sm - g)) * .42
         bg = cv2.resize(sm, (W, H), interpolation=cv2.INTER_CUBIC) * self.shade
-        card = cv2.resize(f, (self.cw, self.ch), interpolation=cv2.INTER_AREA if self.cw < w else cv2.INTER_CUBIC)
+        x0, y0, x1, y1 = self.crop
+        f = f[int(round(y0 * h)):int(round(y1 * h)), int(round(x0 * w)):int(round(x1 * w))]
+        card = cv2.resize(f, (self.cw, self.ch), interpolation=cv2.INTER_AREA if self.cw < f.shape[1] else cv2.INTER_CUBIC)
         out = bg
         reg = out[self.y:self.y + self.ch, self.x:self.x + self.cw]
         mk = self.mask[self.y:self.y + self.ch, self.x:self.x + self.cw]
@@ -260,6 +300,10 @@ class Framer:
 
     def meta(self):
         return [round(self.x / W, 4), round(self.y / H, 4), round(self.cw / W, 4), round(self.ch / H, 4)]
+
+    def src_px(self, w):
+        """source pixels per card pixel across the crop"""
+        return round(min(1.0, w * (self.crop[2] - self.crop[0]) / self.cw), 3)
 
 
 def ingest_image(src, out, fixed_x=None, fit=False):
@@ -272,10 +316,11 @@ def ingest_image(src, out, fixed_x=None, fit=False):
     if fit and fixed_x is None and should_frame(w, h):
         a = trim_hairline(a)
         h, w = a.shape[:2]
-        fr = Framer(w, h)
+        sm = cv2.resize(a, (360, max(2, round(360 * h / w))), interpolation=cv2.INTER_AREA)
+        fr = Framer(w, h, card_focus([sm]))
         Image.fromarray(fr(a)).save(out)
         return dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None,
-                    framed=fr.meta(), src_px=round(min(1.0, w / fr.cw), 3))
+                    framed=fr.meta(), card_crop=[round(v, 4) for v in fr.crop], src_px=fr.src_px(w))
     s = max(W / w, H / h)
     a = cv2.resize(a, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
     # stills: centre on detail (no motion to follow)
@@ -339,10 +384,11 @@ def ingest_video(src, out, max_seconds=None, fixed_x=None, fit=False):
         return meta
     if fit and fixed_x is None and should_frame(cw, ch):
         # low-res / very wide process shot: the whole clip as a card (see Framer)
-        fr = Framer(cw, ch)
-        dw = max(fr.cw, min(cw, 1600)) // 2 * 2          # decode just big enough for a sharp card
+        lo_c = [np.ascontiguousarray(f[by0:by1, bx0:bx1]) for f in lo[::max(1, len(lo) // 16)]]
+        fr = Framer(cw, ch, card_focus(lo_c))
+        dw = min(cw, int(fr.cw / (fr.crop[2] - fr.crop[0])) + 2) // 2 * 2   # just big enough for a sharp card
         dh = int(round(dw * ch / cw / 2)) * 2
-        meta.update(pan=None, framed=fr.meta(), src_px=round(min(1.0, cw / fr.cw), 3))
+        meta.update(pan=None, framed=fr.meta(), card_crop=[round(v, 4) for v in fr.crop], src_px=fr.src_px(cw))
         meta["frames"] = encode((fr(f) for f in decode(src, pre, dw, dh, limit=max_seconds)), out)
         return meta
     # landscape: scale to full height, follow the action horizontally

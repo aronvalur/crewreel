@@ -292,7 +292,7 @@ def test_low_res_landscape_process_shot_is_framed_whole(tmp_path):
     _sharp_landscape(src, 1024, 435)                       # the real bank's wide spray photo size
     meta = ingest.ingest(str(src), str(tmp_path / "a.png"), fit=True)
     x, y, cw, ch = meta["framed"]
-    assert abs(cw - 968 / 1080) < .01 and .15 < ch < .25 and .3 < y < .6
+    assert abs(cw - 968 / 1080) < .01 and abs(ch - 646 / 1920) < .002 and .35 < y < .45
     assert not {w["code"] for w in meta["warnings"]} & {"low_res"}
     assert "landscape" in {w["code"] for w in meta["warnings"]}
     a = cv2.imread(str(tmp_path / "a.png"), cv2.IMREAD_GRAYSCALE).astype(np.float32)
@@ -331,3 +331,21 @@ def test_framed_photo_loses_its_white_reexport_border():
     sky = rng.integers(0, 255, (400, 800, 3)).astype(np.uint8)
     sky[:100] = 200                                        # flat sky running into the picture: not a border
     assert ingest.trim_hairline(sky).shape == sky.shape
+
+
+def test_every_framed_shot_gets_the_same_card_centred_on_the_action(tmp_path):
+    """4:3, 3:2 and 2.35:1 process photos: one card size and spot (no jump at the cuts); the crop of the wide
+    one follows the detail (a busy patch near the right edge) instead of the middle."""
+    rng = np.random.default_rng(5)
+    geo = set()
+    for name, (w, h) in {"a43": (1024, 768), "a32": (1024, 683), "awide": (1024, 435)}.items():
+        a = np.full((h, w, 3), 110, np.uint8)
+        a[:, int(w * .72):int(w * .95)] = rng.integers(0, 255, (h, int(w * .95) - int(w * .72), 3))
+        cv2.imwrite(str(tmp_path / f"{name}.png"), a)
+        m = ingest.ingest(str(tmp_path / f"{name}.png"), str(tmp_path / f"{name}.out.png"), fit=True)
+        geo.add(tuple(m["framed"]))
+        x0, y0, x1, y1 = m["card_crop"]
+        assert abs((x1 - x0) * w / ((y1 - y0) * h) - 1.5) < .02          # always 3:2
+        if name == "awide":
+            assert x0 > .3 and x1 > .9                                    # slid toward the busy patch
+    assert len(geo) == 1

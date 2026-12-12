@@ -462,3 +462,17 @@ Every run reads this file and follows it. Reverse a decision only with a written
   centred at 57 % height, soft shadow) over a blurred, dimmed, slightly desaturated copy of itself. 1080p+ landscape
   keeps the action-following pan; before/after keep the shared pair window (the reveal needs full bleed). The crew
   gets "Filmed sideways: the reel shows the whole shot as a card…" instead of the low-res hint.
+
+## Run 34 (2026-12-12)
+- **One card for every framed process shot.** Run 33's cards took each source's own aspect, so the real door set's
+  4:3, 3:2 and 2.35:1 photos gave three card sizes at three heights and the method section jumped at every cut.
+  Now every framed shot is a 968x646 (3:2) card at the same spot; the source is cover-cropped to 3:2 around its
+  detail + motion (`ingest.card_focus`: Sobel energy, frame differences x3 when the clip moves, pulled 30 % to the
+  middle). Background fill still uses the whole frame. Meta: `card_crop`.
+- **Durable storage on the repo: built, NOT shipped.** `worker/durable.py` (mirror DATA to a `data` branch +
+  `data-store` release assets, restore on boot) + Dockerfile / render.yaml / deploy/start.sh, all tested against a
+  fake GitHub incl. a real web build restoring a wiped box. The commit was blocked by the session's safety check
+  (customer data — leads with phone numbers, push keys — copied into git, where history keeps deleted leads
+  forever). Saved as Project doc claude/crewreel-patches/run34-durable-storage-PROPOSAL.patch for Aron. If revived:
+  keep PII (leads, sign-ups) and keys out of git history (assets only, or env vars), then ask Aron first.
+- ElevenLabs: 5,351 characters left (< 8,000 floor; resets 2026-12-13) — no spend.
