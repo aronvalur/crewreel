@@ -736,3 +736,14 @@
 - Grade: A (holds; strong). Text reads on any ground, reels get their real sound, and every ad concept is a single
   command away once a real reel exists. Still no customer footage, still not online. 0 ElevenLabs credits
   (5,628 left; resets 2026-12-13).
+
+## 2026-12-12 — run 33 (nightly; no push → saved as a project patch; applied by run 34)
+- Self-review (tests 317 + 21 skipped, web not built; real bank siding / fence / highrise, contact sheets). Weakest:
+  (1) **landscape process shots blown up to mush**: a 9:16 slice of a low-res landscape clip — fence's 1024x435
+  spray photo became a 245 px slice at 4.4x with the wand cropped off; highrise's 640x360 lift clip was grey blur;
+  (2) highrise before/after are also 640x360 pan-crops (src_px .19) — soft, but the reveal needs full bleed;
+  (3) still no customer footage.
+- Shipped: **framed process shots** — action clips that are landscape and < 960 px tall (720p, web photos) or wider
+  than 2:1 are shown whole as a sharp rounded card (56 px margin, shadow) over a blurred, dimmed copy of themselves;
+  1080p+ landscape keeps the action-following pan; before/after untouched. Framed photos lose a flat re-export border.
+- Tests: 317 -> 321 pass, 21 skipped. Grade: A (holds). 0 ElevenLabs credits.
