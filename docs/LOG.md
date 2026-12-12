@@ -747,3 +747,24 @@
   than 2:1 are shown whole as a sharp rounded card (56 px margin, shadow) over a blurred, dimmed copy of themselves;
   1080p+ landscape keeps the action-following pan; before/after untouched. Framed photos lose a flat re-export border.
 - Tests: 317 -> 321 pass, 21 skipped. Grade: A (holds). 0 ElevenLabs credits.
+
+## 2026-12-12 — run 34 (nightly; push worked — run 33's patch applied first)
+- Self-review (tests 321 + 21 skipped; real bank deck2 / door / drive, contact sheets + full-res frames). Weakest:
+  (1) **framed process cards jumped at every cut** — door's 4:3, 3:2 and 2.35:1 photos made three card sizes at
+  three heights; (2) still not online: the only blocker left was durable storage (R2 needs a card); (3) low-res
+  before/after hooks (deck2 624x504) are soft — bank-only, real phones film 1080p+.
+- Shipped:
+  - **One 3:2 card for every framed shot**, same size and spot; each source cover-cropped around its detail +
+    motion (`card_focus`). Door re-rendered: the method section now holds still across cuts, wand + spray kept.
+  - Run 33's framed process shots applied from its patch (+ its log).
+- Built but NOT shipped: **durable storage on the private repo** (`worker/durable.py`, Docker + Render Blueprint +
+  start script; 7 tests incl. the real start script + web build restoring a wiped box and mirroring a new quote
+  request). The commit was blocked by the session's safety check: it copies customer personal data (quote
+  requests with phone numbers, push keys) into git. Correct call — git history would keep deleted leads forever.
+  Saved for Aron as a Project patch; NEEDS_ARON #2 asks for his OK; NEXT #3 says how to rework it first.
+- Tests: 321 + 21 skipped -> **342 pass, 1 skip** (web built and run this time) (+one-card geometry test).
+- Self-check notes that changed direction: (a) ~1 h in, the blocked commit — dropped the online track instead of
+  rerouting around the check, went back to reel quality; (b) looking at door's method frames side by side is what
+  showed the card jump; single frames looked fine.
+- Grade: B+ (down from A). The reel got a real if small polish; the run's biggest build didn't land, and I should
+  have weighed the personal-data question before building it rather than after. 0 ElevenLabs credits (5,351 left).
