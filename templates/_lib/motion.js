@@ -252,22 +252,34 @@ window.M = (() => {
         if (a <= SCRIM_DT) k = 1;
         else {
           const c = cuts.filter(c => c >= a - 1.2 && c <= a + 1e-6).pop();
-          k = c !== undefined ? (t >= c ? 1 : 0) : inOutSine((t - (a - .5)) / .5);
+          k = c !== undefined ? (t >= c - 1e-6 ? 1 : 0) : inOutSine((t - (a - .5)) / .5);
         }
       } else {
         const c = cuts.find(c => c >= b - SCRIM_DT - 1e-6 && c <= b + 1.2);   // samples are 0.1 s: a cut at the text's end counts
-        k = c !== undefined ? (t < c ? 1 : 0) : 1 - inOutSine((t - b - .15) / .8);
+        k = c !== undefined ? (t < c - 1e-6 ? 1 : 0) : 1 - inOutSine((t - b - .15) / .8);
       }
       d = Math.max(d, k);
     }
     return d;
   };
+  // cuts = META.cuts + every frame where the base footage changes (an unaligned before -> after zoom-through cut is
+  // not in META.cuts, and the result line arrives right after it: its scrim should land on that cut, not ease in
+  // over the freshly revealed after), found to the frame by bisection
+  const baseSrc = () => { const L = ((window.__plan || {}).layers || [])[0]; return L ? String(L.src || L.color || '') : ''; };
   const scrimMeasure = () => {
-    const dur = (window.META && META.duration) || 0, samples = [];
+    const dur = (window.META && META.duration) || 0, fps = (window.META && META.fps) || 30, samples = [], srcs = [];
+    const cuts = ((window.META && META.cuts) || []).slice();
     scrimBusy = true;
-    try { for (let i = 0; i * SCRIM_DT < dur; i++) { window.seek(i * SCRIM_DT); samples.push(scrimNeed()); } }
-    finally { scrimBusy = false; }
-    return { spans: scrimSpans(samples), cuts: ((window.META && META.cuts) || []).slice().sort((x, y) => x - y) };
+    try {
+      for (let i = 0; i * SCRIM_DT < dur; i++) { window.seek(i * SCRIM_DT); samples.push(scrimNeed()); srcs.push(baseSrc()); }
+      for (let i = 1; i < srcs.length; i++) {
+        if (srcs[i] === srcs[i - 1]) continue;
+        let lo = Math.round((i - 1) * SCRIM_DT * fps), hi = Math.round(i * SCRIM_DT * fps);   // frames: lo old, hi new
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; window.seek(m / fps); if (baseSrc() === srcs[i - 1]) lo = m; else hi = m; }
+        if (!cuts.some(c => Math.abs(c - hi / fps) < .05)) cuts.push(hi / fps);
+      }
+    } finally { scrimBusy = false; }
+    return { spans: scrimSpans(samples), cuts: cuts.sort((x, y) => x - y) };
   };
   const scrimAt = t => {
     const el = $('scrim');
@@ -278,6 +290,6 @@ window.M = (() => {
     el.style.setProperty('--zb', z('bottom').toFixed(3));
   };
   const scrimReset = () => { scrimEnv = null; };
-  const scrimSpansNow = () => (scrimEnv || {}).spans;
+  const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
   return { scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

@@ -895,7 +895,8 @@ const { chromium } = require('playwright');
     const seq = [];
     for (let i = 0; i * .1 < META.duration; i++) { const t = i / 10; seek(t); seq.push([t, ...z()]); }
     const direct = seq.map(([t]) => { seek(0); seek(t); return z(); });
-    return { seq, direct, cuts: META.cuts, dur: META.duration, floor: M.SCRIM_FLOOR, cap,
+    const sc = M.scrimSpansNow().cuts, at = sc.map(c => { seek(c - 1 / 30); const a = z(); seek(c); return [c, a, z()]; });
+    return { seq, direct, cuts: sc, at, metaCuts: META.cuts, dur: META.duration, floor: M.SCRIM_FLOOR, cap,
              bg: getComputedStyle(el).backgroundImage };
   }, caption)));
   await b.close();
@@ -938,3 +939,14 @@ def test_bottom_scrim_comes_up_for_a_caption(tpl):
         pytest.skip("no captioned line")
     at = [s for s in r["seq"] if r["cap"] + .1 <= s[0] <= r["cap"] + .8]
     assert at and all(s[2] == 1 for s in at)
+
+
+def test_result_line_scrim_lands_on_the_unaligned_reveal_cut():
+    """Unaligned reveal = a zoom-through cut before -> after that isn't in META.cuts; the result line rises right
+    after it. Its top scrim must come up on that very frame, not ease in over the freshly revealed after."""
+    r = scrim_track("windows", {"aligned": False})
+    extra = [c for c in r["cuts"] if all(abs(c - m) > .05 for m in r["metaCuts"])]
+    assert len(extra) == 1                                        # the before -> after cut, found from the plan
+    c, before, after = next(a for a in r["at"] if a[0] == extra[0])
+    assert before[0] == pytest.approx(r["floor"]) and after[0] == 1
+    assert not [s for s in r["seq"] if r["floor"] + 1e-3 < s[1] < 1 - 1e-3]   # no eases anywhere on this reel
