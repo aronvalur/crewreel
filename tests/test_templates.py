@@ -873,3 +873,68 @@ def test_ad_template_layout(concept):
     else:                       # C: two customer reels back to back, no alert
         assert r["note"] == "none" and r["srcs"] == ["reel", "reel2"]
     assert r["late"] == 0          # no reel time asked after the phone leaves (it would slow the reel to fill)
+
+
+SCRIM_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, params, caption] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + tpl);
+  await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+  console.log(JSON.stringify(await p.evaluate(caption => {
+    let cap = null;
+    if (caption) {                      // a captioned VO line: words on screen in the bottom half
+      const lines = META.vo, i = lines.findIndex(l => l.caption);
+      P.voTiming = lines.map(l => ({ at: l.at, dur: 1.2, words: [{ w: 'Same', t0: 0, t1: .4 }, { w: 'morning.', t0: .4, t1: .9 }] }));
+      cap = i < 0 ? null : lines[i].at;
+      M.scrimReset();
+    }
+    const el = document.getElementById('scrim'), z = () => [+el.style.getPropertyValue('--zt'), +el.style.getPropertyValue('--zb')];
+    const seq = [];
+    for (let i = 0; i * .1 < META.duration; i++) { const t = i / 10; seek(t); seq.push([t, ...z()]); }
+    const direct = seq.map(([t]) => { seek(0); seek(t); return z(); });
+    return { seq, direct, cuts: META.cuts, dur: META.duration, floor: M.SCRIM_FLOOR, cap,
+             bg: getComputedStyle(el).backgroundImage };
+  }, caption)));
+  await b.close();
+})();"""
+
+
+def scrim_track(tpl, params=None, caption=False):
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", params or {}, caption])
+    return json.loads(subprocess.run(["node", "-e", SCRIM_JS, arg], capture_output=True, text=True, check=True,
+                                     cwd=ROOT).stdout)
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "windows", "deck"])
+@pytest.mark.parametrize("aligned", [False, True])
+def test_scrim_is_dark_only_around_the_text(tpl, aligned):
+    """Run 36: the scrim sat at full depth for the whole reel — the real windows reveal kept 25 % of its brightness
+    along the bottom with nothing written there. Now: full top scrim under the hook, the floor where no text is, the
+    bottom at the floor through the reveal when nothing is captioned, a pure function of t, and steps only on cuts
+    or eases of at most .25 per 0.1 s (~.08 a frame)."""
+    r = scrim_track(tpl, {"aligned": aligned})
+    seq, floor = r["seq"], r["floor"]
+    assert seq[5][1] == 1                                         # hook (0.5 s) up top: full top scrim
+    tops, bots = [s[1] for s in seq], [s[2] for s in seq]
+    assert min(tops) == pytest.approx(floor) and min(bots) == pytest.approx(floor)
+    assert sum(b == pytest.approx(floor) for b in bots) / len(bots) > .6   # most of the reel: bottom half lifted
+    assert "var(" not in r["bg"] and "calc(" not in r["bg"]      # the zone depth resolves into the gradients
+    for (t, a, b), d in zip(seq, r["direct"]):
+        assert [a, b] == pytest.approx(d, abs=1e-3), t           # same value whatever was seeked before
+    cuts = r["cuts"]
+    for (t0, a0, b0), (t1, a1, b1) in zip(seq, seq[1:]):
+        for v0, v1 in ((a0, a1), (b0, b1)):
+            if abs(v1 - v0) > .25:                                # a jump: only across a cut
+                assert any(t0 - 1e-6 <= c <= t1 + 1e-6 for c in cuts), (t0, v0, v1)
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "windows", "deck"])
+def test_bottom_scrim_comes_up_for_a_caption(tpl):
+    r = scrim_track(tpl, {}, caption=True)
+    if r["cap"] is None:
+        pytest.skip("no captioned line")
+    at = [s for s in r["seq"] if r["cap"] + .1 <= s[0] <= r["cap"] + .8]
+    assert at and all(s[2] == 1 for s in at)

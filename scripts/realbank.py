@@ -33,6 +33,11 @@ SRC = {
     "c0528382-d9f2-444e-8714-2745caebc363": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
     "f8d55757-909b-4a7c-9452-b2dd6556e344": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
     "e179cbb3-aaf9-4804-acad-a10c9e28f0e7": ("ppressurewash, Flickr", "CC BY-SA 2.0"),
+    # run 36: the first real windows set (a rope-access washer outside one window, shot from inside, same spot)
+    "323db5ae-6eef-476d-a25e-4fb616da6067": ("stevendamron, Flickr", "CC BY 2.0"),
+    "a959a650-f31e-45b1-9cc1-72abd20b202d": ("stevendamron, Flickr", "CC BY 2.0"),
+    "dd168e6d-5159-4133-993b-0fe02adaeee4": ("stevendamron, Flickr", "CC BY 2.0"),
+    "c23a5a32-6272-45e6-a083-414b559aa665": ("aqua.mech, Flickr", "CC BY 2.0"),
 }
 HOUSTON = ("https://archive.org/download/CommercialPressureWashingInHoustonTX/"
            "Commercial%20Pressure%20Washing%20in%20Houston%2C%20TX.mp4")   # Pressure Washing America LLC, PD mark
@@ -84,6 +89,11 @@ SETS = {
     "highrise": ("house-wash", {"before": ("houston@21", None), "action1": ("houston@30", None),
                                 "action2": ("houston@44", None), "action3": ("houston@58", None),
                                 "after": ("houston@74.5", None)}),
+    # windows: same-spot frames of one real window (mullions = real panes for panes.py) + a soap/squeegee close-up
+    "windows": ("windows", {"before": ("323db5ae-6eef-476d-a25e-4fb616da6067", None),
+                            "after": ("a959a650-f31e-45b1-9cc1-72abd20b202d", None),
+                            "action1": ("c23a5a32-6272-45e6-a083-414b559aa665", None),
+                            "action2": ("dd168e6d-5159-4133-993b-0fe02adaeee4", None)}),
 }
 
 

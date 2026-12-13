@@ -76,6 +76,7 @@ window.M = (() => {
   const scrimFit = P => {
     const el = $('scrim'), light = Object.values(P.light || {});
     if (!el) return;
+    scrimEnv = null;                     // text moved: measure the scrim envelope again
     // feed (4:5): the renderer keeps y FEED_Y0..FEED_Y1 only, so the scrim's dark edges must sit on that band's edges
     // (anchored to the 9:16 page they were cropped off and the hook sat on the faded middle)
     Object.assign(el.style, P.frame === 'feed' ? { top: FEED_Y0 + 'px', bottom: 1920 - FEED_Y1 + 'px' } : { top: '', bottom: '' });
@@ -192,5 +193,91 @@ window.M = (() => {
       else { e.style.top = "auto"; e.style.bottom = "var(--sb)"; }
     }
   };
-  return { scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  // Scrim follows the text (run 36). The scrim used to sit at full depth for the whole reel, deepened on pale ground
+  // even with no text there: the real windows reveal kept 25 % of its brightness along the bottom 20 % (source 132
+  // -> 32) with nothing written there, and a driveway's concrete — the cleaned surface itself — lives in the bottom
+  // half. Now each half (top / bottom) is dark only around the text that sits in it, down to SCRIM_FLOOR elsewhere
+  // (a little stays for the app's own UI). Text on its own plate or chip (background alpha >= .3) needs no scrim;
+  // captions, hooks, result lines and the process rail do. The depth changes on a cut when one falls within 1.2 s
+  // of the text arriving / leaving (the picture changes there anyway, so the light change is invisible), otherwise
+  // it eases in over 0.5 s before the text and out over 0.8 s after it. Gaps under 1.6 s stay dark (no pumping).
+  // Templates call M.scrimAt(t) in seek(); the envelope is measured once per layout by seeking the timeline at 10 Hz.
+  const SCRIM_FLOOR = .3, SCRIM_DT = .1;
+  let scrimEnv = null, scrimBusy = false;
+  const scrimNeed = () => {
+    const need = { top: false, bottom: false }, memo = new Map(), sc = $('scrim');
+    const vis = el => {
+      if (!el || el === document.body || el === document.documentElement) return { o: 1, plate: false };
+      if (memo.has(el)) return memo.get(el);
+      const cs = getComputedStyle(el), up = vis(el.parentElement), bg = (cs.backgroundColor.match(/[\d.]+/g) || []).map(Number);
+      const a = bg.length === 4 ? bg[3] : bg.length === 3 ? 1 : 0;
+      const r = { o: cs.display === 'none' || cs.visibility === 'hidden' ? 0 : up.o * +cs.opacity, plate: up.plate || a >= .3 };
+      memo.set(el, r); return r;
+    };
+    const mid = sc ? (sc.getBoundingClientRect().top + sc.getBoundingClientRect().bottom) / 2 : 960;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), rg = document.createRange();
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      if (!n.textContent.trim() || !n.parentElement || (sc && sc.contains(n))) continue;
+      const v = vis(n.parentElement);
+      if (v.o < .05 || v.plate) continue;
+      rg.selectNodeContents(n);
+      for (const r of rg.getClientRects()) {
+        if (r.width < 1 || r.bottom < 0 || r.top > 1920 || r.right < 0 || r.left > 1080) continue;
+        need[(r.top + r.bottom) / 2 < mid ? 'top' : 'bottom'] = true;
+      }
+    }
+    return need;
+  };
+  // per-zone list of [a, b] seconds where text needs the scrim, gaps < 1.6 s merged
+  const scrimSpans = samples => {
+    const out = {};
+    for (const z of ['top', 'bottom']) {
+      const sp = [];
+      samples.forEach((s, i) => {
+        if (!s[z]) return;
+        const t = i * SCRIM_DT, last = sp[sp.length - 1];
+        if (last && t - last[1] < 1.6) last[1] = t + SCRIM_DT; else sp.push([t, t + SCRIM_DT]);
+      });
+      out[z] = sp;
+    }
+    return out;
+  };
+  // depth 0..1 at t for one zone: 1 inside a span; changes on a nearby cut, else eased ramps
+  const scrimDepth = (spans, t, cuts) => {
+    let d = 0;
+    for (const [a, b] of spans) {
+      let k;
+      if (t >= a && t <= b) k = 1;
+      else if (t < a) {
+        if (a <= SCRIM_DT) k = 1;
+        else {
+          const c = cuts.filter(c => c >= a - 1.2 && c <= a + 1e-6).pop();
+          k = c !== undefined ? (t >= c ? 1 : 0) : inOutSine((t - (a - .5)) / .5);
+        }
+      } else {
+        const c = cuts.find(c => c >= b - SCRIM_DT - 1e-6 && c <= b + 1.2);   // samples are 0.1 s: a cut at the text's end counts
+        k = c !== undefined ? (t < c ? 1 : 0) : 1 - inOutSine((t - b - .15) / .8);
+      }
+      d = Math.max(d, k);
+    }
+    return d;
+  };
+  const scrimMeasure = () => {
+    const dur = (window.META && META.duration) || 0, samples = [];
+    scrimBusy = true;
+    try { for (let i = 0; i * SCRIM_DT < dur; i++) { window.seek(i * SCRIM_DT); samples.push(scrimNeed()); } }
+    finally { scrimBusy = false; }
+    return { spans: scrimSpans(samples), cuts: ((window.META && META.cuts) || []).slice().sort((x, y) => x - y) };
+  };
+  const scrimAt = t => {
+    const el = $('scrim');
+    if (!el || scrimBusy || !window.META) return;
+    if (!scrimEnv) { scrimEnv = scrimMeasure(); window.seek(t); return; }   // the measuring seeks moved the DOM: redo t
+    const z = zn => SCRIM_FLOOR + (1 - SCRIM_FLOOR) * scrimDepth(scrimEnv.spans[zn], t, scrimEnv.cuts);
+    el.style.setProperty('--zt', z('top').toFixed(3));
+    el.style.setProperty('--zb', z('bottom').toFixed(3));
+  };
+  const scrimReset = () => { scrimEnv = null; };
+  const scrimSpansNow = () => (scrimEnv || {}).spans;
+  return { scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

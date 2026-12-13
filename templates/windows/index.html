@@ -301,6 +301,7 @@ window.seek = function (t) {
   $("scrim").style.opacity = 1 - EndCard.entrance(t, T.close);   // on across the join, leaves as the card lands
   Captions.seek(t, P.voTiming, P.vo);
   EndCard.seek(t, T.close);
+  M.scrimAt(t);                         // each half of the scrim only as dark as its text needs (motion.js)
 };
 window.seek(0);
 </script></body></html>
