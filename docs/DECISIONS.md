@@ -476,3 +476,14 @@ Every run reads this file and follows it. Reverse a decision only with a written
   forever). Saved as Project doc claude/crewreel-patches/run34-durable-storage-PROPOSAL.patch for Aron. If revived:
   keep PII (leads, sign-ups) and keys out of git history (assets only, or env vars), then ask Aron first.
 - ElevenLabs: 5,351 characters left (< 8,000 floor; resets 2026-12-13) — no spend.
+
+## Run 36 (2026-12-13)
+- **Scrim follows the text.** Each half of the frame (top / bottom, split at the scrim's middle) is only as dark as
+  the text in it needs: full where unplated text sits (hooks, result lines, captions, process rail), `SCRIM_FLOOR`
+  = 0.3 elsewhere (a little stays for the app's own UI). Text on a plate/chip (background alpha >= .3) needs none.
+  Depth changes on a cut within 1.2 s of the text (META.cuts + plan-derived base-footage changes), else 0.5 s in /
+  0.8 s out; gaps < 1.6 s stay dark. Measured once per layout by seeking at 10 Hz (`M.scrimAt(t)` in every
+  template's seek; `scrimFit` resets it). Reason: the reveal is the product; a constant scrim took 50-75 % off the
+  after's top and bottom with nothing written there. The pale-ground deepening (run 31) still applies, scaled too.
+- Real bank gets a **windows** set (stevendamron + aqua.mech, CC BY 2.0, test-only like the rest).
+- ElevenLabs: 5,109 characters left (< 8,000 floor; resets 2026-12-13 17:09 UTC) — no spend.

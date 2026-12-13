@@ -787,3 +787,29 @@
   partial border). 325 pass, 21 skipped (web not built this run, so its 20 tests skip; 342+1 -> 346 total).
 - Grade: A- (up from B+). A real, visible polish to the one frozen moment in photo-based reels, finished and
   tested; small scope. Still no customer footage, not online. 0 ElevenLabs credits (reset is 17:09 UTC today).
+
+## 2026-12-13 — run 36 (nightly; push worked — run 35's patch applied first)
+- Self-review (tests 325 + 21 skipped, web not built; real bank: new **windows** set, drive, stucco, roof; contact
+  sheets, full-res frames, band-by-band luma vs source, cutaudit). Weakest: (1) **the scrim crushed the reveal** —
+  a full-depth top + bottom gradient sat on the whole reel (deepened on pale ground) whether or not text was there:
+  the windows after kept 25 % of its brightness along the bottom 20 % (source 132 -> 32) with nothing written
+  there, and a driveway's concrete — the cleaned thing — lives in that bottom half; (2) low-res bank before/afters
+  (windows 500x375 at 5x) are soft — bank-only, NEXT #6; (3) windows had never been seen on real pixels.
+- Shipped:
+  - **Scrim follows the text** (all five templates): each half is only as dark as the text in it needs, 30 % floor
+    elsewhere; text on its own plate/chip doesn't count; the depth changes on a cut within 1.2 s of the text (cuts
+    = META.cuts + every frame the base footage changes, found by bisection — catches the unaligned zoom-through
+    reveal), otherwise eases 0.5 s in / 0.8 s out; gaps < 1.6 s stay dark. Real windows: bottom band 38 -> 78,
+    reveal top 35 -> 69, text still reads; drive after now shows the concrete at full brightness; unaligned reels
+    have no eases left (every step on a cut, e.g. windows 128 -> 81 on the before -> after frame).
+  - Real bank: first **windows** set (a rope-access washer outside one window, shot from inside, same spot; soap +
+    squeegee close-up; CC BY 2.0: stevendamron, aqua.mech on Flickr via Openverse). Not aligned (the washer moves;
+    homography "would align"), framed cards for both process shots.
+- Tests: 325 -> 337 pass, 25 skipped (web not built) (+12: scrim per template x aligned — pure in t, floor where
+  empty, jumps only on cuts; caption raises the bottom; unaligned reveal-cut landing). Goldens regenerated (looked: text keeps its scrim,
+  empty halves lift). Full suite: 1 fail (golden, intended) before regen, then green.
+- Self-check notes that changed direction: (a) went looking for a windows set to test pane detection; measuring
+  the reveal against its source is what showed the scrim, a bigger and universal problem; (b) cutaudit on the new
+  render showed the result line's scrim easing in over the fresh after on unaligned reels -> plan-derived cuts.
+- Grade: A (up from A-). The money shot of every reel is visibly brighter and clearer, on all five templates,
+  finished and tested. Still no customer footage, not online. 0 ElevenLabs credits (5,109 left; resets 17:09 UTC).

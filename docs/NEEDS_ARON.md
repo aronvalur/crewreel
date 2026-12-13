@@ -1,7 +1,7 @@
 # Needs Aron
 Only things that physically need you (accounts, money, publishing, messaging). Everything else is decided in DECISIONS.md.
 
-0. (Intermittent) nightly runs sometimes lose push access (runs 15, 17, 19, 21, 23, 25, 27, 29, 31, 33 and 35; runs 18, 20, 22, 24, 26, 28, 30, 32 and 34 were fine — each good run applies the previous run's patch; run 34 applied run 33's): the scheduled task's run isn't given aronvalur/crewreel.
+0. (Intermittent) nightly runs sometimes lose push access (runs 15, 17, 19, 21, 23, 25, 27, 29, 31, 33 and 35; runs 18–34 even and 36 were fine — each good run applies the previous run's patch; run 36 applied run 35's): the scheduled task's run isn't given aronvalur/crewreel.
    Fix once: in a new claude.ai chat, ask Claude to add the aronvalur/crewreel repository (with push) and to replace
    this nightly scheduled task with a new one created in that chat. Until then I save each run as a patch in the
    project and apply it the next time push works.
@@ -24,7 +24,7 @@ Only things that physically need you (accounts, money, publishing, messaging). E
    runners). I'll do the rest (sign-in is built; I'll set the password and send it to you).
 3. Later: a domain + Resend sending domain (quote-request alerts to contractors), ElevenLabs API key for the
    product (reels that say the business name — and per-job VO, so a rewritten line is spoken instead of muted),
-   Stripe, the Meta ad account. The shared ElevenLabs account had 5,872 characters left this month (Crewreel only
+   Stripe, the Meta ad account. The shared ElevenLabs account had 5,109 characters left this month (Crewreel only
    spends above 8,000), so new stock takes wait for the reset or more credits.
 4. Listen to one reel and tell me if the music sits right under the voice (I can only measure it).
 5. Review the landing page copy at /start (pricing, "No card needed for the trial", FAQ) before any ad points at it.
