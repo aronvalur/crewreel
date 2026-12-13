@@ -42,8 +42,14 @@ def probe_frames(path):
 class Clip:
     """Sequential reader with hold-last-frame. Scales to cover 1080x1920, optional warp + zoom."""
 
-    def __init__(self, path, fps, warp=None, zoom=1.0, speed=1.0, stab=None, k=1.0, pre=None, lut=None):
+    def __init__(self, path, fps, warp=None, zoom=1.0, speed=1.0, stab=None, k=1.0, pre=None, lut=None, card=None):
         self.path, self.fps, self.warp, self.zoom, self.speed = path, fps, warp, zoom, speed
+        # card: a framed photo whose crop drifts inside the card over `dur` s (ingest.card_drift); the baked
+        # mezzanine PNG stays the still for posters / first frames
+        self.card = None
+        if card:
+            src = cv2.cvtColor(cv2.imread(card["src"]), cv2.COLOR_BGR2RGB)
+            self.card = dict(card, img=src, fr=ingest.Framer(src.shape[1], src.shape[0]))
         self.lut = lut                       # (256, 3) colour-match LUT (match.py), before/after only
         self.stab = stab or None              # per-frame lock to frame 0 (stabilize.track)
         # k > 1: a detail reader. Decodes the ORIGINAL upload (pre = ingest's tonemap/bar-crop chain) at
@@ -101,6 +107,13 @@ class Clip:
     def frame(self, t):
         """Frame at template time t. speed < 1 = slow motion with frame blending, used when the
         crew's clip is shorter than the template slot (a slowed clip beats a frozen one)."""
+        if self.card:
+            key = ("card", int(round(t * self.fps)))
+            if key not in self.cache:
+                c = self.card
+                crop = ingest.drift_at(*c["drift"], key[1] / self.fps / max(c["dur"], .5))
+                self.cache = {key: self._post(c["fr"](c["img"], crop))}
+            return self.cache[key]
         if self.is_image:
             i, w = 0, 0.0
         else:
@@ -748,7 +761,11 @@ def main():
                     "Keep filming a little longer next time.")))
             if speed < 1:
                 print(f"{name}: clip is {have:.1f}s, slot needs {needed_seconds(plan, name):.1f}s -> {speed:.2f}x slow motion")
-        clips[name] = Clip(p, fps, warp, zoom, speed, stab, lut=luts.get(name))
+        card = None
+        if report.get(name, {}).get("card_src") and not os.environ.get("CREWREEL_NO_DRIFT"):
+            card = dict(src=report[name]["card_src"], drift=report[name]["card_drift"],
+                        dur=needed_seconds(plan, name))
+        clips[name] = Clip(p, fps, warp, zoom, speed, stab, lut=luts.get(name), card=card)
         k = detail_scale(report.get(name))
         if k > 1:
             still = report[name]["kind"] == "image"

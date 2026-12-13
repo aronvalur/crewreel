@@ -189,6 +189,10 @@ CARD_MARGIN, CARD_RADIUS, CARD_CY = 56, 28, .57   # margin: clear of the edge at
 # heights, so the method section jumped at every cut. Every framed source is cover-cropped to 3:2 around its
 # detail / motion instead (16:9 loses 16 % of its width, 4:3 11 % of its height, 2.35:1 36 % of its width).
 CARD_ASPECT = 1.5
+# A framed *photo* used to sit dead still for its whole slot (driveway: 4 s of one photo) while every video around
+# it moves. Its crop now drifts inside the card: a 5 % push toward the detail plus a short pan into the slack the
+# 3:2 crop leaves (11-36 % of a 4:3 / 2.35:1 photo), so the card's content moves against the card itself.
+CARD_PUSH, CARD_PAN = 1.05, .05
 
 
 def should_frame(w, h):
@@ -203,12 +207,26 @@ def trim_hairline(a, frac=.04, tol=8, step=25):
     h, w = a.shape[:2]
     g = a.astype(np.float32).mean(axis=2)
 
+    def flat(line):                          # 90 % of it at one level: a border a corner of the photo pokes into
+        return np.mean(np.abs(line - np.median(line)) <= 1.5 * tol) >= .9
+
     def run(lines, m):
         n = 0
-        while n < m and lines[n].std() <= tol:
+        while n < m and flat(lines[n]):
             n += 1
         if n == 0 or n >= m or abs(lines[:n].mean() - lines[n:n + 3].mean()) <= step:
             return 0
+        # + up to 2 blend lines (JPEG / resize edge) between the border's level and the picture's: left on, they
+        # draw a light hairline along the card's edge (door's brick photo: 232 after a 255 border, picture ~90)
+        edge = lines[:n].mean()
+        for _ in range(2):
+            if n + 4 > len(lines):
+                break
+            v, pic = lines[n].mean(), lines[n + 1:n + 4].mean()
+            if abs(v - pic) > step and min(edge, pic) <= v <= max(edge, pic):
+                n += 1
+            else:
+                break
         return n
     my, mx = max(2, int(h * frac)), max(2, int(w * frac))
     t, b = run(g, my), run(g[::-1], my)
@@ -261,6 +279,31 @@ def card_crop(w, h, cx=.5, cy=.5):
     return 0.0, y0, 1.0, y0 + k
 
 
+def card_drift(w, h, focus=(.5, .5), push=CARD_PUSH, pan=CARD_PAN):
+    """(start, end) crops for a framed photo: start = the still card crop (what posters / first frames show), end =
+    1/push of it, moved toward the detail and up to `pan` of the photo into the side with more room left."""
+    c0 = card_crop(w, h, *focus)
+    kx, ky = (c0[2] - c0[0]) / push, (c0[3] - c0[1]) / push
+    cx, cy = (c0[0] + c0[2]) / 2, (c0[1] + c0[3]) / 2
+    cx += .5 * (focus[0] - cx)
+    cy += .5 * (focus[1] - cy)
+
+    def slide(c, lo, hi):                    # pan only along an axis that has real slack
+        if 1 - (hi - lo) < .02:
+            return c
+        return c + (pan if 1 - hi >= lo else -pan)
+    cx, cy = slide(cx, c0[0], c0[2]), slide(cy, c0[1], c0[3])
+    cx, cy = float(np.clip(cx, kx / 2, 1 - kx / 2)), float(np.clip(cy, ky / 2, 1 - ky / 2))
+    return tuple(c0), (cx - kx / 2, cy - ky / 2, cx + kx / 2, cy + ky / 2)
+
+
+def drift_at(c0, c1, u):
+    """crop at slot progress u (0..1): even pace with soft ends, never past the end crop"""
+    u = float(np.clip(u, 0, 1))
+    e = .5 * (u + u * u * (3 - 2 * u))
+    return tuple(a + (b - a) * e for a, b in zip(c0, c1))
+
+
 class Framer:
     """Composes one source frame (any size, landscape) into the framed 1080x1920 card frame."""
 
@@ -278,7 +321,7 @@ class Framer:
         sh = cv2.GaussianBlur(np.roll(m, 14, axis=0), (0, 0), 26)   # soft drop shadow below the card
         self.shade = (1 - .5 * sh)[..., None]
 
-    def __call__(self, f):
+    def __call__(self, f, crop=None):
         f = np.ascontiguousarray(f)
         h, w = f.shape[:2]
         # background: cover-scaled, blurred at low res (cheap, smooth), dimmed and a little desaturated
@@ -289,14 +332,26 @@ class Framer:
         g = sm.mean(axis=2, keepdims=True)
         sm = (g + .7 * (sm - g)) * .42
         bg = cv2.resize(sm, (W, H), interpolation=cv2.INTER_CUBIC) * self.shade
-        x0, y0, x1, y1 = self.crop
-        f = f[int(round(y0 * h)):int(round(y1 * h)), int(round(x0 * w)):int(round(x1 * w))]
-        card = cv2.resize(f, (self.cw, self.ch), interpolation=cv2.INTER_AREA if self.cw < f.shape[1] else cv2.INTER_CUBIC)
+        card = self.card(f, crop or self.crop)
         out = bg
         reg = out[self.y:self.y + self.ch, self.x:self.x + self.cw]
         mk = self.mask[self.y:self.y + self.ch, self.x:self.x + self.cw]
         out[self.y:self.y + self.ch, self.x:self.x + self.cw] = reg * (1 - mk) + card.astype(np.float32) * mk
         return np.clip(out, 0, 255).astype(np.uint8)
+
+    def card(self, f, crop):
+        """the crop (fractions, sub-pixel) resampled onto the card — sub-pixel so a slow drift doesn't step"""
+        h, w = f.shape[:2]
+        x0, y0, x1, y1 = crop
+        sx, sy = (x1 - x0) * w / self.cw, (y1 - y0) * h / self.ch
+        if sx > 1.05:                       # downscale: area-average first, then the exact sub-pixel crop
+            g = 1 / sx
+            f = cv2.resize(f, (max(1, round(w * g)), max(1, round(h * g))), interpolation=cv2.INTER_AREA)
+            h, w = f.shape[:2]
+            sx, sy = (x1 - x0) * w / self.cw, (y1 - y0) * h / self.ch
+        M = np.float32([[sx, 0, x0 * w + .5 * sx - .5], [0, sy, y0 * h + .5 * sy - .5]])
+        return cv2.warpAffine(f, M, (self.cw, self.ch), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP,
+                              borderMode=cv2.BORDER_REFLECT)
 
     def meta(self):
         return [round(self.x / W, 4), round(self.y / H, 4), round(self.cw / W, 4), round(self.ch / H, 4)]
@@ -317,10 +372,18 @@ def ingest_image(src, out, fixed_x=None, fit=False):
         a = trim_hairline(a)
         h, w = a.shape[:2]
         sm = cv2.resize(a, (360, max(2, round(360 * h / w))), interpolation=cv2.INTER_AREA)
-        fr = Framer(w, h, card_focus([sm]))
+        foc = card_focus([sm])
+        fr = Framer(w, h, foc)
         Image.fromarray(fr(a)).save(out)
+        # the trimmed photo itself, so the renderer can drift the crop inside the card (render.Clip card=)
+        g = min(1.0, 2600 / w)
+        src = a if g >= 1 else cv2.resize(a, (round(w * g), round(h * g)), interpolation=cv2.INTER_AREA)
+        card_src = os.path.splitext(out)[0] + "_cardsrc.png"
+        Image.fromarray(np.ascontiguousarray(src)).save(card_src)
+        d0, d1 = card_drift(w, h, foc)
         return dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None,
-                    framed=fr.meta(), card_crop=[round(v, 4) for v in fr.crop], src_px=fr.src_px(w))
+                    framed=fr.meta(), card_crop=[round(v, 4) for v in fr.crop], src_px=fr.src_px(w),
+                    card_src=card_src, card_drift=[[round(v, 5) for v in d0], [round(v, 5) for v in d1]])
     s = max(W / w, H / h)
     a = cv2.resize(a, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
     # stills: centre on detail (no motion to follow)

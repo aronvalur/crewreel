@@ -349,3 +349,60 @@ def test_every_framed_shot_gets_the_same_card_centred_on_the_action(tmp_path):
         if name == "awide":
             assert x0 > .3 and x1 > .9                                    # slid toward the busy patch
     assert len(geo) == 1
+
+
+def test_framed_photo_drifts_inside_its_card(tmp_path):
+    """Run 35: a framed photo sat dead still for its whole slot (driveway: 4 s). Its crop now pushes in 5 % and pans
+    into the slack the 3:2 crop leaves; the start crop is the still the poster shows, and every crop stays inside."""
+    src = tmp_path / "action1.jpg"
+    _sharp_landscape(src, 1024, 435)                       # 2.35:1: 36 % horizontal slack
+    meta = ingest.ingest(str(src), str(tmp_path / "a.png"), fit=True)
+    d0, d1 = meta["card_drift"]
+    assert os.path.exists(meta["card_src"])
+    assert d0 == pytest.approx(meta["card_crop"], abs=1e-3)
+    assert (d1[2] - d1[0]) == pytest.approx((d0[2] - d0[0]) / ingest.CARD_PUSH, rel=1e-3)
+    assert abs((d1[0] + d1[2]) - (d0[0] + d0[2])) / 2 > .03      # it travels, not only zooms
+    for c in (d0, d1):
+        assert 0 <= c[0] < c[2] <= 1 and 0 <= c[1] < c[3] <= 1
+    # a 3:2 photo has no slack: push-in only, centred
+    s0, s1 = ingest.card_drift(1500, 1000)
+    assert s1[0] > s0[0] and s1[2] < s0[2] and (s1[0] + s1[2]) / 2 == pytest.approx(.5)
+    # even pace with soft ends, monotonic, never past the end
+    xs = [ingest.drift_at(d0, d1, u)[0] for u in np.linspace(-.2, 1.2, 30)]
+    assert xs[0] == d0[0] and xs[-1] == pytest.approx(d1[0])
+    assert all((b - a) * (d1[0] - d0[0]) >= -1e-9 for a, b in zip(xs, xs[1:]))
+
+
+def test_render_clip_moves_a_framed_photo_between_frames(tmp_path):
+    sys.path.insert(0, os.path.join(ROOT, "render"))
+    import render
+    src = tmp_path / "action1.jpg"
+    rng = np.random.default_rng(5)
+    n = cv2.GaussianBlur(rng.random((480, 1100, 3)).astype(np.float32), (0, 0), 4)
+    cv2.imwrite(str(src), cv2.normalize(n, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8))   # soft, high-contrast
+    meta = ingest.ingest(str(src), str(tmp_path / "a.png"), fit=True)
+    c = render.Clip(str(tmp_path / "a.png"), 30, card=dict(src=meta["card_src"], drift=meta["card_drift"], dur=4))
+    f0, f1, f2 = c.frame(0).astype(np.float32), c.frame(1 / 30).astype(np.float32), c.frame(4).astype(np.float32)
+    x, y, cw, ch = meta["framed"]
+    box = (slice(int(y * 1920) + 30, int((y + ch) * 1920) - 30), slice(100, 980))
+    still = cv2.cvtColor(cv2.imread(str(tmp_path / "a.png")), cv2.COLOR_BGR2RGB).astype(np.float32)
+    assert np.abs(f0[box] - still[box]).mean() < 4          # starts on the poster still
+    assert np.abs(f1[box] - f0[box]).mean() < 6             # one frame on: a small step, no jump
+    assert np.abs(f2[box] - f0[box]).mean() > 15            # by the end of the slot it has visibly moved
+    assert np.abs(f2[:200] - f0[:200]).mean() < 2           # the blurred backdrop holds still
+
+
+def test_hairline_trim_takes_the_blend_line_and_a_border_a_corner_pokes_into():
+    """Run 35: the real brick photo's 255 border ends in a 193 blend row before the picture (~60): left on, it drew a
+    light line along the card's bottom edge. And a border with a bit of the photo poking into it still counts."""
+    rng = np.random.default_rng(4)
+    a = rng.integers(20, 110, (435, 1024, 3)).astype(np.uint8)
+    a[-8:] = 255
+    a[-9] = 193                                            # JPEG / resize blend between border and picture
+    a[:, -12:] = 250
+    a[:30, -12:-4] = rng.integers(20, 110, (30, 8, 3))     # a corner of the photo over 7 % of the border
+    t = ingest.trim_hairline(a)
+    assert t.shape == (426, 1012, 3)
+    # flat sky into a picture is not a border (no jump), nor is a soft gradient
+    sky = np.zeros((400, 900, 3), np.uint8) + np.linspace(200, 120, 400).astype(np.uint8)[:, None, None]
+    assert ingest.trim_hairline(sky).shape == sky.shape
