@@ -768,3 +768,22 @@
   showed the card jump; single frames looked fine.
 - Grade: B+ (down from A). The reel got a real if small polish; the run's biggest build didn't land, and I should
   have weighed the personal-data question before building it rather than after. 0 ElevenLabs credits (5,351 left).
+
+## 2026-12-13 — run 35 (nightly; no push → saved as a project patch)
+- Self-review (bank drive + door rendered, frames + per-frame motion measured). Weakest: (1) **framed photos sat
+  dead still** for their whole slot (driveway: 4 s of one photo between moving shots) — the only frozen picture in
+  the reel; (2) still no customer footage / not online (both waiting on Aron); (3) a framed photo's border could
+  leave a light blend line along the card edge (brick photo: 255 border, 193 row, then picture).
+- Shipped:
+  - **Framed photos drift inside the card**: the crop pushes in 5 % toward the detail and pans up to 5 % into the
+    slack the 3:2 crop leaves, eased, sub-pixel (warpAffine, no stepping), over the slot's length; backdrop holds
+    still, so the picture moves against the card. Poster / first frame = the old still. `CREWREEL_NO_DRIFT=1` off.
+    Real drive: frame-to-frame change in the card 0.5–1.15 levels, smooth, no jumps; door's three framed photos
+    each move in their own slot.
+  - `trim_hairline`: also takes up to 2 blend lines between border and picture; a line is border when 90 % of it
+    sits at one level (a corner of the photo may poke into it). The "notch" NEXT #5 described on door's brick photo
+    turned out to be the photo's own dark top course, not a border (written up as NEXT #10).
+- Tests: +3 (drift geometry, Clip moves a framed photo smoothly and starts on the poster still, blend line +
+  partial border). 325 pass, 21 skipped (web not built this run, so its 20 tests skip; 342+1 -> 346 total).
+- Grade: A- (up from B+). A real, visible polish to the one frozen moment in photo-based reels, finished and
+  tested; small scope. Still no customer footage, not online. 0 ElevenLabs credits (reset is 17:09 UTC today).
