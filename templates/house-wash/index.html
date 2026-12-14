@@ -57,6 +57,9 @@ if (HELD) {
   P.vo = P.vo.map(l => l.at >= 17 ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
 }
 const REVEAL_END = { src: "after", t: 2 + (T.sweep - T.action) * .4, zoom: 1.07, fx: .5, fy: .5 };   // its last frame
+// stacked before/after (renderer: landscape + soft at full bleed): the reveal is two cards with the result line
+// between them (motion.js stack); the end card grows out of the after card
+const STK = P.stacked && !P.aligned, WFX = P.wideFx || {};
 const LAST = HELD ? 0 : 1;               // the detail shot the end card grows out of
 // A wall is rinsed top-down (the dirty water runs off below the clean part), so the reveal is the same water
 // front as the roof: a sheet with runs ahead of it and a wet film behind, tilted with the siding courses when
@@ -146,7 +149,8 @@ window.seek = function (t) {
       L.push(a);
     } else {
       L.pop();                                         // no reliable alignment: zoom-through cut on the beat
-      L.push(M.zoomThrough(t, TC, { t: ct, zoom: push }));
+      if (STK) { const st = M.stack(P, t, T.action, TC, ct, WFX, true); L.push(...st.layers); window.__stack = st; }
+      else L.push(M.zoomThrough(t, TC, { t: ct, zoom: push }));
     }
   } else if (t < T.details) {
     const i = t < T.d1 ? 0 : 1, s = i ? T.d1 : T.sweep, d = M.focusAt(P, i, P.details[i]);
@@ -163,8 +167,9 @@ window.seek = function (t) {
   } else {
     // the end card starts from the second detail's last frame
     const d = M.focusAt(P, LAST, P.details[LAST]), s0 = LAST ? T.d1 : T.sweep;
-    L.push(...EndCard.layers(t, T.details, HELD ? REVEAL_END : { src: "after", t: (LAST || !CLOSE ? 1 : 2) + (T.details - s0), fx: d.fx, fy: d.fy,
-      zoom: M.close(P, 1.6 + .15 * inOutSine(prog(T.details, s0, s0 + 1.5))) }));
+    L.push(...(STK && HELD ? M.stackEnd(P, t, T.details, M.stack(P, T.sweep, T.action, TC, REVEAL_END.t, WFX, true), REVEAL_END.t, WFX)
+      : EndCard.layers(t, T.details, HELD ? REVEAL_END : { src: "after", t: (LAST || !CLOSE ? 1 : 2) + (T.details - s0), fx: d.fx, fy: d.fy,
+      zoom: M.close(P, 1.6 + .15 * inOutSine(prog(T.details, s0, s0 + 1.5))) })));
   }
   L.forEach(l => { if (l.mask === undefined) delete l.mask; });
   window.__plan = { layers: L };
@@ -187,9 +192,12 @@ window.seek = function (t) {
   const fade = P.aligned ? 1 : t >= TC ? 1 : 0;           // unaligned: tags switch on the cut
   $("tagB").style.opacity = tagK * (P.aligned ? clamp((bTop - y) / 60) : 1 - fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
   $("tagA").style.opacity = tagK * (P.aligned ? clamp((y - aBottom) / 60) : fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
+  if (STK && inSweep && window.__stack)                  // stacked: each card keeps its chip through the reveal
+    M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * (1 - prog(t, T.sweep - .3, T.sweep)));
   $("tagA").style.display = $("tagB").style.display = inSweep ? "block" : "none";
   M.riseWords(bigWords, t, W1 + .2, { out: T.sweep, outDur: .3 });
   $("big").style.display = inSweep ? "block" : "none";
+  if (STK && inSweep && window.__stack) M.stackText($("big"), window.__stack);   // between the cards
 
   const inDet = t >= T.sweep && t < T.details;
   $("label").style.display = inDet ? "block" : "none";

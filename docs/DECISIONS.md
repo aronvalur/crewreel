@@ -487,3 +487,29 @@ Every run reads this file and follows it. Reverse a decision only with a written
   after's top and bottom with nothing written there. The pale-ground deepening (run 31) still applies, scaled too.
 - Real bank gets a **windows** set (stevendamron + aqua.mech, CC BY 2.0, test-only like the rest).
 - ElevenLabs: 5,109 characters left (< 8,000 floor; resets 2026-12-13 17:09 UTC) — no spend.
+
+## Run 37 (2026-12-14)
+- **Ad A has a voice.** Blain, one take (`assets/vo/ad-reel-sells_blain.mp3`, 108 credits, eleven_v4, `[pause]` tags
+  between lines so the take splits on them): "You did the work. / Crewreel makes it look like it. / Film the job on
+  your phone, and get back a finished reel with your name on it. / Then see which reels bring in quotes. / Seven days
+  free." on the hook / reel / alert / offer beats. Not captioned (every beat already has its line on screen for
+  muted viewing). B and C stay without VO until they get their own takes (their copy differs).
+- **Ad A cues the reel so the quote alert lands on its poster frame** (`make_ad.a_reel_from`: reel from
+  posterAt - 9 s, capped so the phone never runs off the reel). Played from 0, a long reel put its before under
+  "New quote request" (real roof reel: reveal 1.4 s after the alert). The ad's story is result -> quote; the cost is
+  the reel's own hook, which the ad's hook covers. The phone shows the reel's own "Get a free quote" end card as it
+  drops away — on message, kept.
+- **Stacked before/after for landscape footage that would be soft full-bleed.** When the visits don't align and
+  both are landscape (w/h > 1.15) with min src_px < 0.8 (gallery photos, 720p/1080p landscape video; 4K landscape
+  keeps full bleed), the reveal is two 968x580 cards (before above, after below) over the end card's dark blurred
+  backdrop, read from native-aspect copies (`ingest`: `<clip>.wide.png` for photos, `wide_pre` re-decode for video,
+  capped at 2160 wide; render: `before@wide` / `after@wide` readers, `into_box` now cover-crops any aspect). The
+  before opens alone near the process card's spot; on the reveal cut it slides up while the after rises in; chips
+  inside each card; templates with a result line put it in a 268 px gap between the cards. The after card then
+  grows straight into the end card's proof card (`EndCard.from`) and the proof tiles stay on the wide readers.
+  Close-ups are held (the cards are the result shot). 4:5 feed: cards scale to the crop band. Reason: a 9:16 slice
+  of a landscape photo threw away ~60 % of the picture and blew the rest up 3-5x (real roof 851x506: fine detail in
+  the after 3.2x higher stacked, Laplacian 71 vs 22, and the whole roof + chimney in view instead of a brick
+  slice). It is also the format contractors already post. Aligned pairs keep their in-place wipes (the better
+  reveal). `CREWREEL_NO_STACK=1` turns it off.
+- ElevenLabs: 34,699 characters left before this run (reset 2026-12-13); spent 108 (budget 400/run).

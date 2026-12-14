@@ -53,6 +53,10 @@ if (HELD) {
 // the reveal's footage clock runs with the reel (a fixed time froze real video for the whole unaligned reveal)
 const revealT = t => 1.5 + (t - T.action) * .5;
 const REVEAL_END = { src: "after", t: revealT(T.reveal), zoom: 1.05, fx: .5, fy: .5 };   // its last frame
+// stacked before/after (renderer: landscape + soft at full bleed): the reveal is two cards (motion.js stack) and
+// the end card grows out of the after card, on the same native-aspect readers
+const STK = P.stacked && !P.aligned;
+const WFX = P.wideFx || {};
 // Up close the clean-up is done the way a driveway really is: a rotary surface cleaner pushed in overlapping
 // passes (up, back down, up again), each leaving a clean swath with a round front where the disc is. These
 // stripes are what driveway customers recognise and share.
@@ -150,6 +154,11 @@ window.seek = function (t) {
       window.__x = x;
       layers.push({ src: "before", t: revealT(t), zoom: 1.02 });
       layers.push({ src: "after", t: revealT(t), zoom: 1.02, mask: [x, 1] });
+    } else if (STK) {
+      const st = M.stack(P, t, T.action, TC, revealT(t), WFX);
+      layers.push(...st.layers);
+      window.__stack = st;
+      window.__x = null;
     } else {
       // no reliable alignment: zoom-through cut (a split would show the misalignment, a crossfade would ghost)
       layers.push(M.zoomThrough(t, TC, { t: revealT(t), zoom: 1.02 + .03 * r }));
@@ -164,6 +173,9 @@ window.seek = function (t) {
       if (done) layers.push({ src: "after", t: 2.2 + (t - s) * .5, ...base });
       else if (st.length) layers.push({ src: "after", t: 2.2 + (t - s) * .5, ...base, passes: { ...SW, strokes: st } });
     } else layers.push({ src: "after", t: 2.2 + (t - s) * .5, ...base });
+  } else if (STK && HELD) {
+    // the after card grows into the proof card; the before card leaves as it lands
+    layers.push(...M.stackEnd(P, t, T.close, M.stack(P, T.reveal, T.action, TC, revealT(T.reveal), WFX), revealT(T.reveal), WFX));
   } else {
     layers.push(...EndCard.layers(t, T.close, HELD ? REVEAL_END : { src: "after", t: 2.2 + (T.close - T.reveal) * .5, ...closeView(T.close) }));
   }
@@ -190,6 +202,9 @@ window.seek = function (t) {
     // tags fade as the divider passes over them
     $("tagB").style.opacity = tagK * clamp((px - 64 - bw - 16) / 40);
     $("tagA").style.opacity = tagK * clamp((1080 - 64 - aw - 16 - px) / 40);
+  } else if (STK) {
+    if (inReveal && window.__stack) M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK);
+    else { $("tagB").style.opacity = 0; $("tagA").style.opacity = 0; }
   } else {
     const k = inReveal && t >= TC ? 1 : 0;              // tags switch on the cut
     $("tagB").style.opacity = tagK * (1 - k); $("tagA").style.opacity = tagK * k;

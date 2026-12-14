@@ -72,10 +72,19 @@ window.EndCard = (() => {
   const SBS = () => P.aligned === false && !!(P.proofBefore && P.proofAfter);
   const divX = e => SBS() ? .5 * cardK(e) : .5 * M.inOutCubic(M.prog(e, .55, 1.35));
   // card rectangle in screen px at entrance k (0 = the whole frame, 1 = BOX) and its corner radius
+  // FROM: a stacked reveal's after card ([x, y, w, h], radius) the card grows out of instead of the whole frame
+  // (EndCard.from(); null = the full-frame last shot)
+  let FROM = null;
   const geo = k => {
     const [x, y0, w, h] = BOX, y = y0 + DY;
-    return { box: [x * k, y * k, 1080 + (w - 1080) * k, 1920 + (h - 1920) * k], r: R * k };
+    const [fx, fy, fw, fh, fr] = FROM ? [...FROM.box, FROM.r] : [0, 0, 1080, 1920, 0];
+    return { box: [fx + (x - fx) * k, fy + (y - fy) * k, fw + (w - fw) * k, fh + (h - fh) * k], r: fr + (R - fr) * k };
   };
+  // Stacked before/after (motion.js stack): the card starts as the after card and its footage stays the
+  // native-aspect readers ('after@wide' / 'before@wide'), framed in box space, so nothing jumps at the join.
+  // srcs = { after, before, fxA, fxB } (fx = where in the wide frame each tile centres).
+  let SRC = { after: 'after', before: 'before' };
+  const from = (box, r, srcs) => { FROM = box ? { box, r } : null; SRC = Object.assign({ after: 'after', before: 'before' }, srcs || {}); };
   const seek = (t, start) => {
     const e = t - start, on = e >= 0, root = document.getElementById('end');
     root.style.display = on ? 'flex' : 'none';
@@ -121,12 +130,16 @@ window.EndCard = (() => {
     // for its last ~1.5 s; slow and small so the eye stays on the CTA)
     const inCard = { t: at, box, radius: g.r, zoom: z, fx, fy, feather: 1.5 };
     const x = divX(e);
+    const AS = SRC.after, BS = SRC.before;
     if (P.aligned !== false) {
       L.push({ src: 'before', ...inCard });
       L.push({ src: 'after', ...inCard, mask: [x > 0 ? (box[0] + x * box[2]) / 1080 : -1, 2] });
     } else {
       const push = .05 * M.inOutSine(M.prog(e, 1.2, 3.2));
-      const pa = P.proofBefore && P.proofAfter;
+      // wide readers: tiles framed in the native frame (centred where the 9:16 window sat, so the subject holds)
+      const wide = AS !== 'after';
+      const pa = wide ? { zoom: 1, fx: SRC.fxA === undefined ? .5 : SRC.fxA, fy: .5 } : P.proofBefore && P.proofAfter;
+      const pbF = wide ? { zoom: 1, fx: SRC.fxB === undefined ? .5 : SRC.fxB, fy: .5 } : P.proofBefore;
       if (pa && x > 0) {
         // the after makes room: its box's left edge rides the divider (extended by the corner radius under the
         // before, so no rounded notch shows at the seam) and its framing eases from the card's to its own tile's,
@@ -134,17 +147,17 @@ window.EndCard = (() => {
         const u = M.clamp(x / .5), left = box[0] + x * box[2] - g.r * u;
         const ab = [left, box[1], box[0] + box[2] - left, box[3]];
         const tz = (pa.zoom || 1.12) + push;
-        L.push({ src: 'after', t: at, box: ab, radius: g.r, feather: 1.5,
+        L.push({ src: AS, t: at, box: ab, radius: g.r, feather: 1.5,
                  zoom: Math.exp(Math.log(SBS() ? Math.max(fr.zoom, 1) : z) * (1 - u) + Math.log(tz) * u),
                  // straight from the last shot's framing to the tile's (no detour via the card framing)
                  fx: fr.fx + (pa.fx - fr.fx) * u, fy: fr.fy + (pa.fy - fr.fy) * u,
                  mask: [(box[0] + x * box[2]) / 1080, 2] });
-      } else L.push({ src: 'after', ...inCard });
-      if (P.proofBefore && x > 0) {
+      } else L.push({ src: AS, ...inCard });
+      if (pbF && x > 0) {
         // the before's own tile: left half of the card (+ the corner radius, hidden past the divider), framed on
         // its own subject, revealed by the same divider wipe; a slow push of its own
-        const pb = P.proofBefore, bw = box[2] * .5 + g.r;
-        L.push({ src: 'before', t: at, box: [box[0], box[1], bw, box[3]], radius: g.r, feather: 1.5,
+        const pb = pbF, bw = box[2] * .5 + g.r;
+        L.push({ src: BS, t: at, box: [box[0], box[1], bw, box[3]], radius: g.r, feather: 1.5,
                  zoom: (pb.zoom || 1.12) + push, fx: pb.fx, fy: pb.fy,
                  mask: [-1, (box[0] + x * box[2]) / 1080] });
       }
@@ -155,5 +168,5 @@ window.EndCard = (() => {
   // with it: the scrim stays on across the join (a scrim lifting off the last shot brightened it ~50 % in 0.3 s,
   // right before the backdrop went dark: a visible pump), then leaves while the backdrop darkens anyway.
   const entrance = (t, start) => cardK(t - start);
-  return { mount, seek, layers, entrance, BOX, cardZoom };
+  return { mount, seek, layers, entrance, from, BOX, cardZoom };
 })();

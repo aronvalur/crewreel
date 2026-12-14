@@ -361,6 +361,27 @@ class Framer:
         return round(min(1.0, w * (self.crop[2] - self.crop[0]) / self.cw), 3)
 
 
+# Landscape before/after keep a native-aspect copy (bars trimmed): the 9:16 mezzanine throws away ~60 % of a
+# landscape frame's width and blows the rest up, and a stacked before/after (render: params["stacked"]) shows the
+# whole picture as a card instead. Capped so a 4K photo doesn't cost memory for a ~1000 px card.
+WIDE_MIN, WIDE_CAP = 1.15, 2160
+
+
+def wide_size(w, h):
+    g = min(1.0, WIDE_CAP / w)
+    return [int(round(w * g / 2)) * 2, int(round(h * g / 2)) * 2]
+
+
+def save_wide(a, out):
+    from PIL import Image
+    h, w = a.shape[:2]
+    ww, wh = wide_size(w, h)
+    b = a if (ww, wh) == (w, h) else cv2.resize(a, (ww, wh), interpolation=cv2.INTER_AREA)
+    path = os.path.splitext(out)[0] + ".wide.png"
+    Image.fromarray(np.ascontiguousarray(b)).save(path)
+    return path, [b.shape[1], b.shape[0]]
+
+
 def ingest_image(src, out, fixed_x=None, fit=False):
     from PIL import Image, ImageOps
     im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
@@ -384,6 +405,7 @@ def ingest_image(src, out, fixed_x=None, fit=False):
         return dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None,
                     framed=fr.meta(), card_crop=[round(v, 4) for v in fr.crop], src_px=fr.src_px(w),
                     card_src=card_src, card_drift=[[round(v, 5) for v in d0], [round(v, 5) for v in d1]])
+    wide = save_wide(a, out) if w > h * WIDE_MIN else None
     s = max(W / w, H / h)
     a = cv2.resize(a, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
     # stills: centre on detail (no motion to follow)
@@ -398,6 +420,8 @@ def ingest_image(src, out, fixed_x=None, fit=False):
     Image.fromarray(np.ascontiguousarray(a[oy:oy + H, ox:ox + W])).save(out)
     meta = dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None,
                 src_px=round(min(w / W, h / H), 3))
+    if wide:
+        meta.update(wide=wide[0], wide_size=wide[1])
     # close-ups of photos: the same framing at up to 2x, from the full-resolution original
     k = min(2.0, 1 / s) if s < 1 else 1.0
     if k >= 1.25:
@@ -455,6 +479,8 @@ def ingest_video(src, out, max_seconds=None, fixed_x=None, fit=False):
         meta["frames"] = encode((fr(f) for f in decode(src, pre, dw, dh, limit=max_seconds)), out)
         return meta
     # landscape: scale to full height, follow the action horizontally
+    if aspect > WIDE_MIN:              # the whole frame, re-decoded from the original if a stacked reveal wants it
+        meta.update(wide_pre=pre, wide_size=wide_size(cw, ch))
     sw = int(round(H * aspect / 2)) * 2
     lo_c = [f[by0:by1, bx0:bx1] for f in lo]
     if fixed_x is None:

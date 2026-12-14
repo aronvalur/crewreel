@@ -115,6 +115,65 @@ window.M = (() => {
     const pre = t < tc, u = pre ? prog(t, tc - d, tc) : 1 - prog(t, tc, tc + d * 1.6), e = u * u * u;
     return { src: pre ? 'before' : 'after', ...base, zoom: (base.zoom || 1) * (1 + .3 * e), blur: 36 * e };
   };
+  // Stacked before/after (P.stacked: the renderer found both visits landscape and soft at full bleed — gallery
+  // photos, 720p/1080p landscape video). The classic contractor post, in the reel's card language: two 3:2 cards,
+  // the process cards' size (968 px, radius 28), read from native-aspect copies ('before@wide' / 'after@wide') over
+  // the end card's dark blurred backdrop. The before opens where the process card sat (same box: the cut into the
+  // reveal changes the picture, not the layout); on the reveal cut it slides up while the after rises in beneath
+  // it, so the after lands as the reveal and both stay in view. Returns { layers, before, after } (boxes for chips;
+  // `after` is where the end card grows from — EndCard.from). fx = { before, after }: where in the wide frame each
+  // card centres (the renderer's pair window, so the cards keep the subject the 9:16 shots framed).
+  // Cards are 968 x 580 (~5:3: a gallery photo's landscape frame shows nearly whole), centred on y 940 (clear of
+  // the bottom UI). Templates with a result line (P.result) open the gap to 268 px and set the line in it — before,
+  // the line, after reads top to bottom as the job; over a card it would cover the picture it describes.
+  const STACK = { w: 968, h: 580, r: 28, gap: 28, textGap: 268, cy: 940, mid: 1094 };
+  // 4:5 feed (crop band FEED_Y0..FEED_Y1): both cards and the gap fit the band with a 24 px margin, scaled down
+  const stackGeo = (P, text) => {
+    const gap = text ? STACK.textGap : STACK.gap, feed = P.frame === 'feed';
+    const h = feed ? Math.min(STACK.h, Math.floor((FEED_Y1 - FEED_Y0 - 48 - gap) / 2)) : STACK.h, w = Math.round(h * STACK.w / STACK.h);
+    const cy = feed ? (FEED_Y0 + FEED_Y1) / 2 : STACK.cy;
+    return { gap, h, w, top: Math.round(cy - (2 * h + gap) / 2), x: (1080 - w) / 2 };
+  };
+  const stackBoxes = (P, t, tc, text) => {
+    const G = stackGeo(P, text), k = outExpo(prog(t, tc - .04, tc + .6));
+    const y0 = STACK.mid - G.h / 2, yb = y0 + (G.top - y0) * k;
+    const ya1 = G.top + G.h + G.gap, ya = 1980 + (ya1 - 1980) * k;
+    return { k, before: [G.x, yb, G.w, G.h], after: [G.x, ya, G.w, G.h], gap: [G.top + G.h, G.gap] };
+  };
+  // t0 = reveal section start, tc = the reveal cut, ft = footage time, fx = { before, after }, text = has a result line
+  const stack = (P, t, t0, tc, ft, fx, text) => {
+    const g = stackBoxes(P, t, tc, text), F = fx || {}, layers = [];
+    const push = 1 + .04 * inOutSine(prog(t, t0, t0 + 4));     // slow push: the cards never sit dead still
+    const card = (src, box, f) => {
+      layers.push({ color: '#000000', alpha: .45, box: [box[0], box[1] + 24, box[2], box[3]], radius: STACK.r + 6, boxFeather: 60 });
+      layers.push({ src, t: ft, box, radius: STACK.r, zoom: push, fx: f === undefined ? .5 : f, fy: .5, feather: 1.5 });
+    };
+    layers.push({ src: t < tc ? 'before' : 'after', t: ft, zoom: 1.12, blur: 64, tone: { luma: 34, sat: 1.35, fall: .4, lift: P.accent } });
+    card('before@wide', g.before, F.before);
+    if (g.k > 0 && g.after[1] < 1920) card('after@wide', g.after, F.after);
+    return { layers, before: g.before, after: g.after, gap: g.gap, k: g.k, zoom: push };
+  };
+  // chips inside each card's top-left corner; AFTER rides in with its card
+  const stackChips = (st, tagB, tagA, k) => {
+    const put = (el, b) => Object.assign(el.style, { left: (b[0] + 24) + 'px', right: 'auto', top: (b[1] + 24) + 'px', bottom: 'auto' });
+    put(tagB, st.before); put(tagA, st.after);
+    tagB.style.opacity = k; tagA.style.opacity = k * st.k;
+  };
+  // the result line, centred in the gap between the cards
+  const stackText = (el, st) => {
+    Object.assign(el.style, { top: Math.round(st.gap[0] + (st.gap[1] - el.offsetHeight) / 2) + 'px', bottom: 'auto' });
+  };
+  // the end card's join: the after card grows into the proof card (EndCard.from) and the before card fades as it
+  // lands. last = the stack at the reveal's last frame (stack(P, end, ...)), start = the end card's start.
+  const stackEnd = (P, t, start, last, ft, fx) => {
+    const F = fx || {}, fa = F.after === undefined ? .5 : F.after, fb = F.before === undefined ? .5 : F.before;
+    EndCard.from(last.after, STACK.r, { after: 'after@wide', before: 'before@wide', fxA: fa, fxB: fb });
+    const L = EndCard.layers(t, start, { src: 'after@wide', t: ft, zoom: last.zoom, fx: fa, fy: .5 });
+    const k = 1 - EndCard.entrance(t, start);
+    if (k > .002) L.push({ src: 'before@wide', t: ft, box: last.before, radius: STACK.r, zoom: last.zoom, fx: fb, fy: .5,
+                           feather: 1.5, alpha: k });
+    return L;
+  };
   // Unaligned hook "peek": the visits weren't filmed from one spot, so there's no lane / stripe / pane to clean
   // in place, and the hook used to be ~2.8 s of a still dirty surface. Instead the after slides in as a small
   // rounded card (the end card's language, own framing = P.proofAfter) in the corner away from the hook text,
@@ -291,5 +350,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

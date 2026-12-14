@@ -42,7 +42,8 @@ def probe_frames(path):
 class Clip:
     """Sequential reader with hold-last-frame. Scales to cover 1080x1920, optional warp + zoom."""
 
-    def __init__(self, path, fps, warp=None, zoom=1.0, speed=1.0, stab=None, k=1.0, pre=None, lut=None, card=None):
+    def __init__(self, path, fps, warp=None, zoom=1.0, speed=1.0, stab=None, k=1.0, pre=None, lut=None, card=None,
+                 size=None):
         self.path, self.fps, self.warp, self.zoom, self.speed = path, fps, warp, zoom, speed
         # card: a framed photo whose crop drifts inside the card over `dur` s (ingest.card_drift); the baked
         # mezzanine PNG stays the still for posters / first frames
@@ -57,6 +58,8 @@ class Clip:
         # resolution instead of upscaling the 1080 mezzanine.
         self.k, self.pre = k, pre or []
         self.w, self.h = int(round(W * k / 2)) * 2, int(round(H * k / 2)) * 2
+        if size:                              # a native-aspect reader (stacked before/after cards): no 9:16 crop
+            self.w, self.h = int(size[0]), int(size[1])
         self.is_image = path.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
         self.n = 1 if self.is_image else max(1, probe_frames(path))
         self.proc, self.idx, self.cur, self.prev, self.cache = None, -1, None, None, {}
@@ -148,6 +151,23 @@ def detail_scale(r):
     return k if k >= 1.25 else 1.0
 
 
+STACK_PX = .8        # below this a landscape before/after is visibly upscaled at full bleed (1080p landscape: .56)
+
+
+def stack_pair(report, aligned):
+    """Stacked before/after cards instead of full-bleed (templates: P.stacked): only when the visits don't line
+    up (an aligned pair keeps its in-place wipe, the better reveal), both are landscape with a native-aspect copy
+    (ingest wide / wide_pre), and at least one would be soft filling a 9:16 screen. On the real bank (roof 851x506,
+    src_px .26) the full-bleed reveal was a 3.8x blow-up of a 9:16 slice; a 968 px card shows the whole photo at
+    ~1.1x. CREWREEL_NO_STACK=1 turns it off."""
+    if aligned or os.environ.get("CREWREEL_NO_STACK"):
+        return False
+    b, a = report.get("before") or {}, report.get("after") or {}
+    if not all(r.get("wide_size") and (r.get("wide") or "wide_pre" in r) for r in (b, a)):
+        return False
+    return min(b.get("src_px", 1), a.get("src_px", 1)) < STACK_PX
+
+
 def needed_seconds(plan, name):
     """Latest clip time a template asks of source `name` (how long the crew's clip must be)."""
     ts = [L.get("t", 0) for fp in plan["frames"] for L in fp["layers"] if L.get("src") == name]
@@ -231,7 +251,7 @@ def into_box(img, box, zoom=1.0, fx=.5, fy=.5):
     img may be a k x detail frame (same framing, more pixels). The box stays sub-pixel (an end card that
     grows or shrinks moves smoothly and matches box_alpha's edge exactly)."""
     x, y, bw, bh = (float(v) for v in box)
-    s = min(W / bw, H / bh) / max(zoom, 1.0) * img.shape[1] / W   # source px per box px
+    s = min(img.shape[1] / bw, img.shape[0] / bh) / max(zoom, 1.0)   # source px per box px (any source aspect)
     if s > 1.15:                                      # shrinking: area-average first (no aliasing on fine texture)
         nw = max(2, int(round(img.shape[1] / s)))
         f = img.shape[1] / nw
@@ -656,10 +676,16 @@ def main():
     # low-res upload (mush at 1.6x) becomes a calm result hold (templates: M.close)
     weak = not al["ok"] and max([p["score"] for p in params.get("focus") or []] or [0]) < 3
     soft = (report.get("after") or {}).get("src_px", 1) < .55
-    if weak or soft:
+    if stack_pair(report, al["ok"]):
+        params["stacked"] = True
+        params["wideFx"] = {k: round(float(x), 3) for k, x in fixed.items()}   # cards centre where the 9:16 window did
+        print("stacked: before/after are landscape and soft at full bleed (src_px "
+              f"{report['before']['src_px']:.2f} / {report['after']['src_px']:.2f}) -> stacked cards from the originals")
+    stacked = params.get("stacked")                    # the stacked cards are the result shot; no punch-in after them
+    if weak or soft or stacked:
         params["closeScale"] = .35
         params.setdefault("closeLabel", "The result")      # a calm wide hold isn't "up close"
-        print("close-ups: held wide (" + ("no detail to show" if weak else "low-res after") + ")")
+        print("close-ups: held wide (" + ("no detail to show" if weak else "low-res after" if soft else "stacked") + ")")
     # before|after photos: 4:3 for the Google Business post, 4:5 for a feed photo post; same frames + framings as the card
     if b and a and args.frame == "reel":
         try:
@@ -766,6 +792,11 @@ def main():
             card = dict(src=report[name]["card_src"], drift=report[name]["card_drift"],
                         dur=needed_seconds(plan, name))
         clips[name] = Clip(p, fps, warp, zoom, speed, stab, lut=luts.get(name), card=card)
+        r = report.get(name) or {}
+        if params.get("stacked") and name in ("before", "after"):
+            wp = r.get("wide") or r.get("src")
+            clips[name + "@wide"] = Clip(wp, fps, speed=speed, pre=None if r.get("wide") else r.get("wide_pre"),
+                                         lut=luts.get(name), size=r["wide_size"])
         k = detail_scale(report.get(name))
         if k > 1:
             still = report[name]["kind"] == "image"
@@ -787,7 +818,7 @@ def main():
     audio.build_mix(plan["meta"], wav, work, vo_clips=vo_clips)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", args.out], check=True)
-    json.dump({k: {kk: vv for kk, vv in v.items() if kk not in ("activity", "src", "vf_pre", "detail")} for k, v in report.items()},
+    json.dump({k: {kk: vv for kk, vv in v.items() if kk not in ("activity", "src", "vf_pre", "detail", "wide", "wide_pre")} for k, v in report.items()},
               open(os.path.splitext(args.out)[0] + ".footage.json", "w"), indent=1)
     # the template knows its own timeline: the poster frame (half clean, never mid-crossfade) goes next to the reel
     json.dump({"posterAt": plan["meta"].get("poster")}, open(os.path.splitext(args.out)[0] + ".meta.json", "w"))

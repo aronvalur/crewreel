@@ -53,6 +53,9 @@ if (HELD) {
   T.close = T.reveal; T.total = +(T.total - dt).toFixed(2);
 }
 const REVEAL_END = { src: "after", t: 1.5 + (T.reveal - T.action) * .4, zoom: 1.07, fx: .5, fy: .5 };   // its last frame
+// stacked before/after (renderer: landscape + soft at full bleed): the reveal is two cards with the result line
+// between them (motion.js stack); the end card grows out of the after card
+const STK = P.stacked && !P.aligned, WFX = P.wideFx || {};
 const W0 = T.action + .5, W1 = T.action + 2.4;          // rinse wipe runs ridge -> gutter
 // the rinse front: a sheet of water with runs ahead of it (compositor 'ragged'), a wet film just behind it, and
 // tilted like the shingle courses when the renderer measured them (a roof is rarely filmed square-on)
@@ -147,7 +150,8 @@ window.seek = function (t) {
       L.push(a);
     } else {
       L.pop();                                         // no reliable alignment: zoom-through cut on the beat
-      L.push(M.zoomThrough(t, TC, { t: ct, zoom: push }));
+      if (STK) { const st = M.stack(P, t, T.action, TC, ct, WFX, true); L.push(...st.layers); window.__stack = st; }
+      else L.push(M.zoomThrough(t, TC, { t: ct, zoom: push }));
     }
   } else if (t < T.close) {
     const base = closeView(t);
@@ -160,7 +164,8 @@ window.seek = function (t) {
       L.push({ src: "after", t: 2.5 + (t - T.reveal), ...base });
     }
   } else {
-    L.push(...EndCard.layers(t, T.close, HELD ? REVEAL_END : { src: "after", t: 2.5 + (T.close - T.reveal), ...closeView(T.close) }));
+    L.push(...(STK && HELD ? M.stackEnd(P, t, T.close, M.stack(P, T.reveal, T.action, TC, REVEAL_END.t, WFX, true), REVEAL_END.t, WFX)
+      : EndCard.layers(t, T.close, HELD ? REVEAL_END : { src: "after", t: 2.5 + (T.close - T.reveal), ...closeView(T.close) })));
   }
   window.__plan = { layers: L };
 
@@ -182,10 +187,13 @@ window.seek = function (t) {
   const fade = P.aligned ? 1 : t >= TC ? 1 : 0;           // unaligned: tags switch on the cut
   $("tagB").style.opacity = tagK * (P.aligned ? clamp((bTop - y) / 60) : 1 - fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
   $("tagA").style.opacity = tagK * (P.aligned ? clamp((y - aBottom) / 60) : fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
+  if (STK && inRev && window.__stack)                  // stacked: each card keeps its chip through the reveal
+    M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * (1 - prog(t, T.reveal - .3, T.reveal)));
   $("tagA").style.display = $("tagB").style.display = inRev ? "block" : "none";
 
   M.riseWords(bigWords, t, W1 + .3, { out: T.reveal, outDur: .3 });
   $("big").style.display = inRev ? "block" : "none";
+  if (STK && inRev && window.__stack) M.stackText($("big"), window.__stack);   // between the cards
 
   const inClose = t >= T.reveal && t < T.close;
   $("label").style.display = inClose ? "block" : "none";
