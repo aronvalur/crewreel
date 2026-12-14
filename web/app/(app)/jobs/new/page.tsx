@@ -40,7 +40,7 @@ function SlotInput({ slot, file, ghost, onPick }: { slot: Slot; file?: File; gho
           onLoadedMetadata={e => { const v = e.currentTarget; setMeta({ dur: v.duration, w: v.videoWidth, h: v.videoHeight }); }} /> : <img src={url} alt="" />) : "9:16"}
       </div>
       <div>
-        <b>{slot.label}</b>
+        <b>{slot.label}</b>{slot.optional && <span className="muted small"> · optional</span>}
         <p className="muted small">{file ? `${file.name} · ${mb(file.size)}` : slot.hint}</p>
         {notes.map(n => <p key={n} className="small warn">⚠ {n}</p>)}
       </div>
@@ -121,7 +121,7 @@ export default function NewReel() {
     <form onSubmit={submit} style={{ maxWidth: 720 }}>
       <h1>New reel</h1>
       <p className="muted" style={{ marginTop: 6 }}>Three steps. Takes about a minute once you have the clips.
-        Photos from a past job work too.</p>
+        Photos from a past job work too: a before and an after are enough.</p>
       {quota?.blocked && (
         <div className="card limit" role="status" style={{ marginTop: 20 }}>
           <h2>No reels left this month</h2>

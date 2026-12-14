@@ -9,7 +9,8 @@ export type Slot = {
   // renderer frames it as a card that drifts (ingest Framer). Video stays the better shot: it moves and it carries
   // the spray's sound. The camera flow always films video.
   kind: "video" | "photo-or-video";
-  optional?: boolean;
+  optional?: boolean;    // process shots (run 37): a past job may only have a before and an after; the reel then
+                         // goes hook -> reveal (render: noProcess). Filming them still makes the better reel.
   min?: number;          // seconds of video this slot needs (shorter clips play in slow motion)
 };
 
@@ -33,7 +34,7 @@ export const TEMPLATES: Template[] = [
     slots: [
       { name: "before", min: 3, label: "Before", kind: "photo-or-video",
         hint: "Stand at the end of the drive, phone upright, chest height. Hold still for 5 seconds." },
-      { name: "action1", min: 5, label: "Cleaning", kind: "photo-or-video",
+      { name: "action1", min: 5, optional: true, label: "Cleaning", kind: "photo-or-video",
         hint: "Film the surface cleaner or wand mid-pass for 5–8 seconds. Get the clean line in shot." },
       { name: "after", min: 3, label: "After", kind: "photo-or-video",
         hint: "Same spot as the before shot. Line it up, hold still for 5 seconds." },
@@ -52,9 +53,9 @@ export const TEMPLATES: Template[] = [
     slots: [
       { name: "before", min: 2.5, label: "Before", kind: "photo-or-video",
         hint: "Whole wall in frame, phone upright. Hold still for 5 seconds." },
-      { name: "action1", min: 2.2, label: "Step 1", kind: "photo-or-video", hint: "Applying the soft wash, 3–5 seconds." },
-      { name: "action2", min: 2.2, label: "Step 2", kind: "photo-or-video", hint: "Rinsing, 3–5 seconds." },
-      { name: "action3", min: 2.2, label: "Step 3", kind: "photo-or-video", hint: "Detail work: windows, trim or gutters, 3–5 seconds." },
+      { name: "action1", min: 2.2, optional: true, label: "Step 1", kind: "photo-or-video", hint: "Applying the soft wash, 3–5 seconds." },
+      { name: "action2", min: 2.2, optional: true, label: "Step 2", kind: "photo-or-video", hint: "Rinsing, 3–5 seconds." },
+      { name: "action3", min: 2.2, optional: true, label: "Step 3", kind: "photo-or-video", hint: "Detail work: windows, trim or gutters, 3–5 seconds." },
       { name: "after", min: 3.5, label: "After", kind: "photo-or-video",
         hint: "Same spot as the before shot. Hold still for 5 seconds." },
     ],
@@ -73,8 +74,8 @@ export const TEMPLATES: Template[] = [
     slots: [
       { name: "before", min: 3, label: "Before", kind: "photo-or-video",
         hint: "From the street or a ladder, phone upright, ridge to gutter in frame. Hold still for 5 seconds." },
-      { name: "action1", min: 2.7, label: "Applying", kind: "photo-or-video", hint: "Spraying the soft wash on the roof, 3–5 seconds." },
-      { name: "action2", min: 2.7, label: "Rinsing", kind: "photo-or-video", hint: "Rinsing down the slope, 3–5 seconds." },
+      { name: "action1", min: 2.7, optional: true, label: "Applying", kind: "photo-or-video", hint: "Spraying the soft wash on the roof, 3–5 seconds." },
+      { name: "action2", min: 2.7, optional: true, label: "Rinsing", kind: "photo-or-video", hint: "Rinsing down the slope, 3–5 seconds." },
       { name: "after", min: 3.5, label: "After", kind: "photo-or-video",
         hint: "Same spot as the before shot, ideally once it has dried. Hold still for 5 seconds." },
     ],
@@ -93,8 +94,8 @@ export const TEMPLATES: Template[] = [
     slots: [
       { name: "before", min: 3, label: "Before", kind: "photo-or-video",
         hint: "Straight at the window, phone upright, whole pane in frame. Hold still for 5 seconds." },
-      { name: "action1", min: 2.5, label: "Scrubbing", kind: "photo-or-video", hint: "Scrubbing the glass with the applicator, 3–5 seconds." },
-      { name: "action2", min: 2.5, label: "Squeegee", kind: "photo-or-video", hint: "One clean squeegee pull across the glass, 3–5 seconds." },
+      { name: "action1", min: 2.5, optional: true, label: "Scrubbing", kind: "photo-or-video", hint: "Scrubbing the glass with the applicator, 3–5 seconds." },
+      { name: "action2", min: 2.5, optional: true, label: "Squeegee", kind: "photo-or-video", hint: "One clean squeegee pull across the glass, 3–5 seconds." },
       { name: "after", min: 3.5, label: "After", kind: "photo-or-video",
         hint: "Same spot as the before shot, once the glass is dry. Hold still for 5 seconds." },
     ],
@@ -113,8 +114,8 @@ export const TEMPLATES: Template[] = [
     slots: [
       { name: "before", min: 3, label: "Before", kind: "photo-or-video",
         hint: "From the steps or a corner, phone upright, boards running across the frame. Hold still for 5 seconds." },
-      { name: "action1", min: 2.5, label: "Washing", kind: "photo-or-video", hint: "The wand or surface cleaner going along a board, 3–5 seconds." },
-      { name: "action2", min: 2.5, label: "Brightening", kind: "photo-or-video", hint: "Brightener going on, or the rinse showing the wood colour, 3–5 seconds." },
+      { name: "action1", min: 2.5, optional: true, label: "Washing", kind: "photo-or-video", hint: "The wand or surface cleaner going along a board, 3–5 seconds." },
+      { name: "action2", min: 2.5, optional: true, label: "Brightening", kind: "photo-or-video", hint: "Brightener going on, or the rinse showing the wood colour, 3–5 seconds." },
       { name: "after", min: 3.5, label: "After", kind: "photo-or-video",
         hint: "Same spot as the before shot, once the wood has dried a bit. Hold still for 5 seconds." },
     ],

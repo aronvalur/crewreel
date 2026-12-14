@@ -368,6 +368,8 @@ def mix_stems(meta, work, vo_clips=None):
     lines = meta.get("vo", [])
     if vo_clips:                                   # pre-rendered take, already split per line
         for line, clip in zip(meta.get("vo", []), vo_clips):
+            if line.get("drop"):                   # spoken over a section this reel doesn't have (motion.js dropProcess)
+                continue
             if line.get("mute"):                   # the crew rewrote what this line says (motion.js honestVo)
                 muted.append((line["at"], line["at"] + len(clip) / SR))
                 continue
@@ -375,6 +377,8 @@ def mix_stems(meta, work, vo_clips=None):
             add(vo, clip * fade, line["at"])
     else:
         for i, line in enumerate(lines):
+            if line.get("drop"):
+                continue
             if line.get("mute"):
                 nxt = lines[i + 1]["at"] if i + 1 < len(lines) else dur
                 muted.append((line["at"], min(nxt - .2, line["at"] + 3.0)))

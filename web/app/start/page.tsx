@@ -56,6 +56,7 @@ const JOBS = [
 const FAQ = [
   ["Is this AI video?", "No. Every frame in your reel is footage your crew filmed on the job. Crewreel edits it: steadies it, corrects the colour, lines up the before and after and designs the titles around it. Nothing is generated or faked, because homeowners can tell, and it's your reputation."],
   ["We're not good at filming. Does that matter?", "That's what the camera screen is for. It shows each shot to take, how long to hold it, and warns about tilted, shaky or dark clips before you leave the job."],
+  ["Can I use photos from jobs we've already done?", "Yes. A before and an after photo from your camera roll are enough for a first reel: it goes from the hook straight to the reveal, with your name and quote button on it. Film the next job with Crewreel to add the work itself and the full split-screen reveal."],
   ["How long does a reel take?", "You upload the clips from the job site and the reel renders in the cloud. It's waiting for you in the app, usually before you're back in the van."],
   ["Can I post it myself?", "Yes. Download the reel and post it wherever you like. The caption, hashtags and your quote link come with it."],
   ["What happens after the trial?", "You pick Starter or Pro, or stop. Nothing is charged during the 7 days."],
@@ -159,7 +160,7 @@ export default async function Start({ searchParams }: { searchParams: Promise<{ 
           <div>
             <h2>Start your free trial</h2>
             <p className="lp-body">Tell us who you are and we&apos;ll set up your Crewreel and email you the login.
-              Film your next job with it and see what comes back.</p>
+              Your first reel can come from a before and an after photo already on your phone.</p>
           </div>
           <Signup trades={[...TRADES]} plan={plan === "pro" ? "pro" : "starter"} />
         </div>

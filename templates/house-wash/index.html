@@ -46,6 +46,7 @@ const DEF = {
 const P = Object.assign({}, DEF, window.PARAMS || {});
 M.honestVo(P, DEF);   // a stock VO line never contradicts text the crew rewrote
 const T = { hook: 2.5, a1: 4.6, a2: 6.8, action: 9.0, sweep: 14.0, d1: 15.5, details: 17.0, total: 20.0 };
+M.dropProcess(P, T);   // past job, no process shots: hook -> reveal
 // Close-ups held wide (nothing to punch into, or a low-res after): a detail shot would be the same still after
 // again at nearly the reveal's framing (real fence reel: the after on screen 11.2 -> 15.5 s, a jump cut at 14 s into
 // the same picture). No detail shots: the end card grows straight out of the reveal's last frame, 3 s sooner — the
@@ -76,9 +77,10 @@ const TEASE = P.aligned ? M.clamp(M.focusAt(P, 0, { fx: .5 }).fx, .3, .7) : null
 const LANE = Object.assign({}, FRONT, { ragged: { amp: 70, seed: 2 } });
 // held wide, a second rinse would be the reveal again at nearly the same framing (the wall gets dirty again)
 const CLOSE = !!(P.aligned && (P.focus || []).length) && !HELD;
-const TC = W1 - .1;                    // the reveal's impact; unaligned footage cuts here
+const TC = P.noProcess && !P.aligned ? T.action + .6 : W1 - .1;                    // the reveal's impact; unaligned footage cuts here
+// (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
 const TAGS_OUT = P.aligned ? W1 - .1 : W1 + .7;   // after a cut the AFTER tag needs a moment to be read
-window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2", "action3"],
+window.META = { fps: 30, duration: T.total, sources: M.sourcesFor(P, ["before", "after", "action1", "action2", "action3"]),
   cuts: [T.hook, T.a1, T.a2, T.action, T.sweep].concat(HELD ? [] : [T.d1, T.details]), impacts: [W1 - .1], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
   poster: P.aligned ? (W0 + W1) / 2 + .1 : T.sweep - .6,
@@ -195,7 +197,7 @@ window.seek = function (t) {
   if (STK && inSweep && window.__stack)                  // stacked: each card keeps its chip through the reveal
     M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * (1 - prog(t, T.sweep - .3, T.sweep)));
   $("tagA").style.display = $("tagB").style.display = inSweep ? "block" : "none";
-  M.riseWords(bigWords, t, W1 + .2, { out: T.sweep, outDur: .3 });
+  M.riseWords(bigWords, t, P.noProcess && !P.aligned ? TC + .7 : W1 + .2, { out: T.sweep, outDur: .3 });
   $("big").style.display = inSweep ? "block" : "none";
   if (STK && inSweep && window.__stack) M.stackText($("big"), window.__stack);   // between the cards
 

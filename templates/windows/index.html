@@ -55,6 +55,7 @@ const DEF = {
 const P = Object.assign({}, DEF, window.PARAMS || {});
 M.honestVo(P, DEF);   // a stock VO line never contradicts text the crew rewrote
 const T = { hook: 2.6, a1: 5.0, action: 7.4, reveal: 11.8, close: 13.4, total: 16.4 };
+M.dropProcess(P, T);   // past job, no process shots: hook -> reveal
 // Close-up held wide (nothing to punch into, or a low-res after): a separate close-up would be the same still after
 // again at nearly the reveal's framing (real roof: the after held 10.3 -> 15 s). The end card grows straight out of
 // the reveal's last frame instead, sooner; the CTA line moves with it (same VO take). As house wash (run 22).
@@ -93,9 +94,10 @@ const TEASE = GRID ? (() => {
   const c = PANES.findIndex(p => f.fx >= XS[p.c] && f.fx <= XS[p.c + 1] && f.fy >= YS[p.r] && f.fy <= YS[p.r + 1]);
   return c < 0 ? 0 : c;
 })() : null;
-const TC = W1 - .05;                    // the reveal's impact; unaligned footage cuts here
+const TC = P.noProcess && !P.aligned ? T.action + .6 : W1 - .05;                    // the reveal's impact; unaligned footage cuts here
+// (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
 const TAGS_OUT = P.aligned ? W1 - .1 : W1 + .7;   // after a cut the AFTER tag needs a moment to be read
-window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1", "action2"],
+window.META = { fps: 30, duration: T.total, sources: M.sourcesFor(P, ["before", "after", "action1", "action2"]),
   cuts: [T.hook, T.a1, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [W1 - .05], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
   poster: P.aligned ? (NP > 1 ? W0 + Math.floor(NP / 2) * STAG + BD * .5 : W0 + .55 * SPAN) : T.reveal - .6,
@@ -298,7 +300,7 @@ window.seek = function (t) {
   if (STK && inRev && window.__stack)                  // stacked: each card keeps its chip through the reveal
     M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * (1 - prog(t, T.reveal - .3, T.reveal)));
 
-  M.riseWords(bigWords, t, W1 + .25, { out: T.reveal, outDur: .3 });
+  M.riseWords(bigWords, t, P.noProcess && !P.aligned ? TC + .7 : W1 + .25, { out: T.reveal, outDur: .3 });
   $("big").style.display = inRev ? "block" : "none";
   if (STK && inRev && window.__stack) M.stackText($("big"), window.__stack);   // between the cards
 

@@ -54,7 +54,7 @@ def test_rejects_missing_clips_with_plain_message(server):
     jid = draft(base)
     assert put(base, jid, "before", "b.mp4", b"x" * 10)[0] == 200
     code, body = call(base, "POST", "/api/jobs", {"draft": jid, "template": "driveway"})
-    assert code == 400 and body["error"] == "Still missing: Cleaning, After."
+    assert code == 400 and body["error"] == "Still missing: After."      # process shots are optional (run 37)
 
 
 def test_photos_from_a_past_job_make_a_reel_and_unknown_types_are_refused(server):
@@ -64,6 +64,11 @@ def test_photos_from_a_past_job_make_a_reel_and_unknown_types_are_refused(server
     for slot, name in (("before", "b.jpg"), ("action1", "a.jpg"), ("after", "c.jpg")):
         assert put(base, jid, slot, name, b"x")[0] == 200
     code, body = call(base, "POST", "/api/jobs", {"draft": jid, "template": "driveway"})
+    assert code == 201, body
+    jid = draft(base)                                                    # just a before and an after
+    for slot, name in (("before", "b.jpg"), ("after", "c.jpg")):
+        assert put(base, jid, slot, name, b"x")[0] == 200
+    code, body = call(base, "POST", "/api/jobs", {"draft": jid, "template": "roof"})
     assert code == 201, body
     jid = draft(base)
     assert put(base, jid, "before", "evil.sh", b"x")[0] == 400

@@ -174,6 +174,21 @@ window.M = (() => {
                            feather: 1.5, alpha: k });
     return L;
   };
+  // No process shots (P.noProcess, renderer: no action clip uploaded — a past job's camera roll is usually a before
+  // and an after, nothing in between): the process section [T.hook, T.action) collapses to nothing, every later beat
+  // moves up by its length, and the VO lines spoken over it (the method) are dropped: kept in the list so the stock
+  // take still splits line by line, but never mixed, captioned or given a lifted bed (audio: `drop`). Call right
+  // after T is defined, before anything derives from it. Returns the seconds removed.
+  const dropProcess = (P, T) => {
+    if (!P.noProcess) return 0;
+    const a = T.hook, b = T.action, dt = b - a;
+    Object.keys(T).forEach(k => { if (T[k] > a) T[k] = +Math.max(a, T[k] - dt).toFixed(3); });
+    P.vo = (P.vo || []).map(l => l.at >= a && l.at < b ? Object.assign({}, l, { drop: true, caption: false })
+      : l.at >= b ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
+    return dt;
+  };
+  // META.sources without the process clips when there are none
+  const sourcesFor = (P, names) => P.noProcess ? names.filter(n => !/^action/.test(n)) : names;
   // Unaligned hook "peek": the visits weren't filmed from one spot, so there's no lane / stripe / pane to clean
   // in place, and the hook used to be ~2.8 s of a still dirty surface. Instead the after slides in as a small
   // rounded card (the end card's language, own framing = P.proofAfter) in the corner away from the hook text,
@@ -350,5 +365,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

@@ -513,3 +513,15 @@ Every run reads this file and follows it. Reverse a decision only with a written
   slice). It is also the format contractors already post. Aligned pairs keep their in-place wipes (the better
   reveal). `CREWREEL_NO_STACK=1` turns it off.
 - ElevenLabs: 34,699 characters left before this run (reset 2026-12-13); spent 108 (budget 400/run).
+- **Stacked reels' outputs:** poster = the reel's own frame at posterAt (cards + result line; the made 9:16 poster
+  was two 4x slices); 4:5 photo post = stacked tiles from the wide originals (run 28's rejection of stacked 4:5 was
+  about upright footage; landscape fills a 1080x672 tile almost whole); 4:3 stays side by side, read from the wide
+  originals. Crew hint (`stacked`) replaces "will look soft" and points to filming upright with the Film button.
+- **A past job's camera roll makes a reel.** Every slot takes a photo (process photos already render as drifting
+  framed cards), and process shots are optional: with none uploaded, render sets `noProcess` and every template
+  collapses its process section (`M.dropProcess`: later beats move up, the method VO line is kept in the list so
+  the stock take still splits but is never mixed / captioned / given a lifted bed — audio `drop`). Unaligned
+  photo-only reels cut to the after .6 s into the reveal (the hook already held the before ~2.7 s); the result
+  line follows .7 s later. Reels run ~9.5–11 s. Reason: a trial user's fastest first reel is a before + after
+  already on their phone; requiring a process clip meant "go film a job first". The Film flow still asks for the
+  process shots and they still make the better reel (motion, sound, the method line).

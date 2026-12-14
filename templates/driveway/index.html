@@ -39,6 +39,7 @@ const DEF = {
 const P = Object.assign({}, DEF, window.PARAMS || {});
 M.honestVo(P, DEF);   // a stock VO line never contradicts text the crew rewrote
 const T = { hook: 2.8, action: 6.8, reveal: 10.4, close: 12.0, total: 15.0 };
+M.dropProcess(P, T);   // past job, no process shots: hook -> reveal
 // Close-up held wide on unaligned footage (blank surface, or a low-res after): a separate "The result" shot would be
 // the same after again at nearly the reveal's framing (real driveway bank reel: the after held 8 -> 12 s with a
 // jump cut at 10.4 s into the same picture). The end card grows straight out of the reveal's last frame instead,
@@ -67,8 +68,9 @@ const P0 = T.reveal + .1, PD = .38;                      // first pass starts, s
 // driveway is the most thumb-stopping picture this trade has, and it promises the reveal without spending it.
 // Same disc size as up close, scaled to the wide shot (200 px at 1.65x ~ 130 px at ~1.05x).
 const TZ = { r: 130, feather: 6, at: 1.05, dur: .75 };
-const TC = T.action + 1.2;                    // unaligned footage: the before -> after cut
-window.META = { fps: 30, duration: T.total, sources: ["before", "after", "action1"],
+const TC = P.noProcess && !P.aligned ? T.action + .6 : T.action + 1.2;                    // unaligned footage: the before -> after cut
+// (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
+window.META = { fps: 30, duration: T.total, sources: M.sourcesFor(P, ["before", "after", "action1"]),
   cuts: [T.hook, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [T.action + 0.05], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
   poster: P.aligned ? T.action + .86 * (T.reveal - T.action) : T.reveal - .6,

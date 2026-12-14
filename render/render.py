@@ -743,6 +743,10 @@ def main():
                 params["light"][name] = [max(v) for v in zip(*ps)]
         except Exception as e:                    # a measurement never sinks the reel
             print(f"light {name}: skipped,", e)
+    # a past job's camera roll: a before and an after, no process shot -> templates go hook -> reveal (dropProcess)
+    if not any(find_clip(footage, f"action{i}") for i in range(1, 4)):
+        params["noProcess"] = True
+        print("process: none uploaded -> hook straight into the reveal")
     pfile = os.path.join(work, "params.json")
     json.dump(params, open(pfile, "w"))
     print(f"align: ok={al['ok']} score={al['score']:.2f} zoom={al['zoom']:.3f}" + (" (homography)" if al.get("kind") == "homography" else ""))
