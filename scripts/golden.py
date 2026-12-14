@@ -16,9 +16,15 @@ TIMES = {"driveway": [1.6, 4.5, 8.8, 11.2, 14.5], "house-wash": [1.6, 4.0, 12.5,
 PARAMS = {"business": "Golden Exterior Care", "initials": "G", "area": "Testville", "url": "example.com/quote",
           "accent": "#7FD1FF", "aligned": True}
 SIZE = (270, 480)
+# run 37 layouts: stacked before/after (chips in the cards, the result line between them) and a photo-only reel
+# (no process section: hook -> reveal -> end card). name -> (template, extra params, times)
+UNALIGNED = {"aligned": False, "closeScale": .35, "proofBefore": {"fx": .5, "fy": .5, "zoom": 1.12},
+             "proofAfter": {"fx": .5, "fy": .5, "zoom": 1.12}}
+VARIANTS = {"roof-stacked": ("roof", dict(UNALIGNED, stacked=True), [9.0, 11.8, 15.0]),
+            "driveway-photos": ("driveway", dict(UNALIGNED, noProcess=True), [1.6, 4.6, 8.0])}
 
 
-def shoot(tpl):
+def shoot(tpl, params=None, ts=None):
     js = """
     const { chromium } = require('playwright');
     (async () => {
@@ -33,7 +39,7 @@ def shoot(tpl):
         out.push((await p.screenshot({ type: 'png' })).toString('base64')); }
       console.log(JSON.stringify(out)); await b.close();
     })();"""
-    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", PARAMS, TIMES[tpl]])
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", dict(PARAMS, **(params or {})), ts or TIMES[tpl]])
     out = subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout
     import base64, io
     return [Image.open(io.BytesIO(base64.b64decode(b))).convert("RGB").resize(SIZE, Image.LANCZOS)
@@ -55,12 +61,16 @@ def main():
     check = "--check" in sys.argv
     os.makedirs(GOLDEN, exist_ok=True)
     bad = []
-    for tpl, ts in TIMES.items():
-        for t, img in zip(ts, shoot(tpl)):
-            p = path(tpl, t)
+    runs = [(tpl, tpl, None, ts) for tpl, ts in TIMES.items()] + [(n, tpl, pr, ts) for n, (tpl, pr, ts) in VARIANTS.items()]
+    for name, tpl, params, ts in runs:
+        for t, img in zip(ts, shoot(tpl, params, ts)):
+            p = path(name, t)
+            if check and not os.path.exists(p):
+                bad.append(p + " (missing)")
+                continue
             if check:
                 m, share = diff(img, Image.open(p).convert("RGB"))
-                print(f"{tpl} {t:5.2f}s  mean {m:.2f}  changed {share:.3%}")
+                print(f"{name} {t:5.2f}s  mean {m:.2f}  changed {share:.3%}")
                 if m > 2.0 or share > .01:
                     bad.append(p)
                     img.save(p.replace(".png", ".new.png"))
