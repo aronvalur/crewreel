@@ -813,3 +813,35 @@
   render showed the result line's scrim easing in over the fresh after on unaligned reels -> plan-derived cuts.
 - Grade: A (up from A-). The money shot of every reel is visibly brighter and clearer, on all five templates,
   finished and tested. Still no customer footage, not online. 0 ElevenLabs credits (5,109 left; resets 17:09 UTC).
+
+## 2026-12-14 — run 37 (nightly; push worked)
+- Self-review (tests 337 + 25 skipped; real bank drive / roof / windows / stucco; contact sheets + full-res frames;
+  ElevenLabs reset -> 34,699 chars). Weakest: (1) **landscape before/after blown up**: every bank pair (and any
+  contractor's gallery photo or 720p/1080p landscape clip) became a 9:16 slice at 3–5x — roof's reveal was a mushy
+  brick corner, the roof itself out of frame; (2) **a past job couldn't become a reel**: process clips were
+  required video, so a trial user with only before/after photos had to go film a job first; (3) ads A/B silent,
+  and A's quote alert landed on the reel's *before*.
+- Shipped:
+  - **Ads speak.** A: Blain take, 5 lines on hook / reel / alert / offer (108 credits); B: its own 4-line take
+    (94 credits). Both cached in assets/vo, −14.3 LUFS, not captioned (copy is on screen). A cues the reel so the
+    alert lands on its poster frame (result -> "New quote request" -> the reel's own quote button).
+  - **Stacked before/after** (all five templates): landscape + soft at full bleed + unaligned -> two 968x580 cards
+    from native-aspect copies (new `before@wide` / `after@wide` readers), the before opens alone, the after rises
+    in beneath it on the reveal cut, chips in each card, the result line between them; the after card grows
+    straight into the end card's proof card, tiles stay sharp. Real roof: whole roof + chimney in view, after
+    detail 3.2x (Laplacian 71 vs 22). 4:5 feed scales to the band. Poster = the reel's own stacked frame; 4:5
+    photo post stacked from the originals, 4:3 from the originals; honest crew hint instead of "will look soft".
+  - **A before + after is enough**: every slot takes photos, process shots optional; render `noProcess` ->
+    `M.dropProcess` collapses the process section in every template (method VO line dropped from the mix, take
+    still splits). Photo-only reels: roof 10.8 s (stacked), driveway 9.4 s, siding 12 s (aligned rinse). New reel
+    marks process shots optional; /start trial copy + FAQ: "a before and an after photo already on your phone".
+  - Fix found by looking: windows/deck dropped the BEFORE chip after the cut (tightened test fails without it).
+- Tests: 337 + 25 skipped -> **370 pass, 5 skipped** (web built and run). New: test_stacked (7), test_noprocess
+  (3, incl. an end-to-end render from two photos), 3 ad tests, 2 web tests changed.
+- Self-check notes that changed direction: (a) ~25 min: ad A's strip showed the alert over the before -> fixed the
+  cue before moving on; (b) ~1 h: the stacked layout made photo pairs look good, which raised "can a user even
+  submit just photos?" — no -> optional process shots, the bigger flow win; (c) the result line would have sat on
+  the before card -> moved into a gap between the cards.
+- Grade: A (holds; arguably the best run in a while). The reveal of every gallery-photo job is visibly better, a
+  trial user can get a reel from their camera roll, and two of three ads now have a voice. Still no customer
+  footage, not online. ElevenLabs: 202 credits / 399 chars (budget 400).

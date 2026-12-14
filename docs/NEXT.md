@@ -1,28 +1,30 @@
 # Next (ranked)
-1. Real footage from Aron or a contractor (NEEDS_ARON #1): guided camera on a real phone, then all five templates +
-   `scripts/cutaudit.py`; count aligned (similarity / homography) vs cut. Judge on real video: the hook peek card,
-   the made poster, muted VO lines with custom copy, the spray's natural sound, caption pool + scrim (run 36: the
-   scrim now lifts where no text is — check a real pale driveway / sky reads right with the 0.3 floor), framed
-   process shots (< 960 px threshold, `card_focus` keeps wand + spray?), framed-photo drift.
-2. ElevenLabs credits reset 2026-12-13 17:09 UTC: if > 8,000 left, (a) the ad A VO (one take, Blain, ≤ 260 chars,
-   docs/ADS.md A's VO line; cache in assets/vo/ad-reel-sells_blain.mp3 and wire `vo` lines in the template);
-   (b) next run: windows' method line re-record and driveway's ending. Max 400 chars per run.
+1. Real footage (NEEDS_ARON #1): **every run, check the Project "Software" uploads** (Projects tool, project_info
+   -> file uploads; project_read downloads an image) for `<job>-before/after.*` photos; render them with the job's
+   template into footage_cc/real/ (gitignored, never published). The bar is now much lower: **before + after photos from any past job** (with the
+   contractor's OK) make a reel. Judge on real gallery photos: stacked cards (soft landscape), full-bleed (sharp
+   landscape: a 12 MP 4:3 photo is src_px 1.57 -> full bleed, but the 9:16 slice keeps only ~42 % of the scene —
+   decide whether sharp landscape should stack too, by eye on a real one), photo-only timing (~10 s), the made
+   vs grabbed poster. Then real phone video: guided camera, all five templates + `scripts/cutaudit.py`.
+2. Ad C VO (next run, ≤ 400 chars, Blain, one take, `[pause]` between lines): C's copy ("No AI video. Just your
+   work, edited properly." / "Every frame is your crew's footage." / "Steadied, coloured, cut to music, with your
+   name on it." / offer). Cache as assets/vo/ad-real-footage_blain.mp3, wire `vo` in DEF_C + make_ad VO map + test.
 3. Going online (NEEDS_ARON #2). Only with Aron's explicit OK on customer data in the private repo: rework the
-   run-34 proposal (Project doc claude/crewreel-patches/run34-durable-storage-PROPOSAL.patch) so leads / sign-ups /
-   push keys are never in git history, then ship. Do NOT re-attempt without his OK in a live chat.
-4. Landscape before/after from a gallery (bank: windows 500x375, highrise 640x360, deck2 624x504; src_px < .3 is
-   soft at full bleed). Decide: a stacked split (before top / after bottom, each full width ~1x — the classic
-   pressure-washing reel) for the reveal when both are landscape and src_px < .4, vs the full-bleed wipe. Prototype
-   on driveway first (one template), measure sharpness (Laplacian var) vs the current reveal.
-5. Scrim by eye on a real phone: is the 0.3 floor right under IG's own bottom UI (username / caption)? Does the
-   step-on-cut read as natural on aligned wipes (no cut there: eases)?
-6. Real-footage bank every run (`python scripts/realbank.py fetch`, then render, ~2 min per set). Still wanted: a
-   dirty -> clean windows pair (current set is the same glass both times), a same-spot driveway pair, a moving
-   driveway clip **with sound**.
-7. Ads A/B/C are built (make_ad.py, capture_film.py): with the first real reel, render all three, look at every
-   frame at phone size, add the ad VO once credits allow; then Aron reviews and runs them (NEEDS_ARON #6).
-8. Peek card framing on real footage (340x480 portrait tile); homography magnification cap 1.3x vs 4K detail.
-9. New-reel style cards: 2-frame thumbnail per template once real reels exist; landing showcase + OG image;
-   quote / sign-up email alerts once a Resend domain exists; music by ear (Aron's one listen); Stripe.
-10. Framed photos: drift direction vs the cleaning direction on real clips; a 1–2 % inset on dark/light edge bands
-   (door's brick top course reads as an outline on the card).
+   run-34 proposal so leads / sign-ups / push keys are never in git history, then ship. Don't re-attempt without it.
+4. Hook window on landscape befores frames the most salient object, not what the hook names (real roof: chimney
+   bricks under "Black streaks? That's algae." while the streaks are on the roof left of it). For roof / house-wash
+   befores, weight the pair window toward dark, low-saturation texture (the dirt) over saliency; check on the bank.
+5. Photo-only reels: is ~10 s too short for the music bed / does the end card hold too long (roof: 4 s of 10.8)?
+   Consider a 1.5 s "up close" on the after card for stacked reels (a push inside the card, from the wide reader:
+   sharp), or a shorter end card when noProcess.
+6. Scrim by eye on a real phone: is the 0.3 floor right under IG's own bottom UI? Does the stacked layout's dark
+   backdrop need any scrim at all (currently the floor still applies over the cards)?
+7. Real-footage bank every run (`python scripts/realbank.py fetch`, render ~2 min per set). Wanted: a dirty ->
+   clean windows pair, a same-spot driveway pair, a moving driveway clip with sound, a sharp (>= 2000 px) landscape
+   photo pair to test the full-bleed vs stacked decision.
+8. Ads A/B/C with the first real reel: render all three, look at every frame at phone size; Aron reviews and runs
+   them (NEEDS_ARON #6). B's capture needs `next build` (built fine this run: npm ci + next build in web/).
+9. Peek card framing on real footage (340x480 tile); homography magnification cap 1.3x vs 4K detail; framed-photo
+   inset for dark/light edge bands (door's brick top course).
+10. New-reel style cards with 2-frame thumbnails once real reels exist; landing showcase + OG image; quote / sign-up
+   email alerts once a Resend domain exists; music by ear (Aron's one listen); Stripe.

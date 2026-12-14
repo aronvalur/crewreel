@@ -140,16 +140,14 @@ def test_keep_drops_the_end_of_a_stock_line_in_its_pause():
 
 
 def test_skip_drops_the_start_of_a_stock_line_in_its_pause():
-    """skip: n plays the line from word n on (windows: "Pure water," is the water-fed pole's method, the reel's
-    reveal is a squeegee): cut in the pause after "water,", faded in, word times shifted to the new start."""
-    take = os.path.join(ROOT, "assets/vo/windows_blain.mp3")
-    lines = [{"at": .3, "text": "Can't see out of your windows anymore?"},
-             {"at": 2.95, "text": "Pure water, a scrub, then the squeegee, frames and sills included."},
-             {"at": 9.4, "text": "Crystal clear, inside and out."}, {"at": 13.7, "text": "Get a free quote at the link."}]
+    """skip: n plays the line from word n on (a stock line opening on a method the crew didn't use): cut in the
+    pause after word n-1, faded in, word times shifted to the new start. (Was windows' "Pure water," until its
+    run-37 re-record; the driveway take's "Surface cleaner," pause tests the same cut.)"""
+    take, lines = TAKE, [dict(l) for l in LINES]
     full_t, full_c = audio.take_timing(take, lines)
     timing, clips = audio.take_timing(take, [dict(l, skip=2) if i == 1 else l for i, l in enumerate(lines)])
     w = timing[1]["words"]
-    assert w[0]["w"] == "a" and 0 <= w[0]["t0"] < .2                       # speech starts right away
+    assert w[0]["w"] == "then" and 0 <= w[0]["t0"] < .2                    # speech starts right away
     d = (len(full_c[1]) - len(clips[1])) / audio.SR
     fw = full_t[1]["words"]
     assert fw[1]["t1"] - .05 <= d <= fw[2]["t0"] + .12
