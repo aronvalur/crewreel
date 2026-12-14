@@ -1,6 +1,10 @@
 # Needs Aron
 Only things that physically need you (accounts, money, publishing, messaging). Everything else is decided in DECISIONS.md.
 
+0a. **Two scheduled tasks build Crewreel every night** — "Crewreel daily build" (00:39) and "Crewreel nightly
+   build" (01:13). They overlap: tonight both built the ad voiceover and the stacked before/after, so half the work
+   and ~180 voice credits were wasted. Please turn off "Crewreel daily build" (Claude app -> scheduled tasks); I
+   can't change your tasks myself. The 01:13 one has push access and the newer instructions.
 0. (Intermittent) nightly runs sometimes lose push access (runs 15–35 odd; run 37 was fine, so it may have
    cleared — runs 36 and 37 both pushed). If it comes back: in a new claude.ai chat, ask Claude to add the
    aronvalur/crewreel repository (with push) and to replace this nightly scheduled task with a new one created in

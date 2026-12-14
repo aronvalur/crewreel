@@ -512,7 +512,10 @@ Every run reads this file and follows it. Reverse a decision only with a written
   the after 3.2x higher stacked, Laplacian 71 vs 22, and the whole roof + chimney in view instead of a brick
   slice). It is also the format contractors already post. Aligned pairs keep their in-place wipes (the better
   reveal). `CREWREEL_NO_STACK=1` turns it off.
-- ElevenLabs: 34,699 characters left before this run (reset 2026-12-13); spent 108 (budget 400/run).
+- ElevenLabs: 34,699 characters left before this run (reset 2026-12-13); this run spent 202 credits / 399 chars
+  (ad A + ad B takes). The parallel 00:39 run spent ~176 credits (its ad A take, unused; its windows take, applied).
+- **The parallel run's patch is superseded, not applied** (handoff updated); only its paid windows take was taken.
+  While two tasks overlap, a run that sees fresh commits from the other picks different work.
 - **Stacked reels' outputs:** poster = the reel's own frame at posterAt (cards + result line; the made 9:16 poster
   was two 4x slices); 4:5 photo post = stacked tiles from the wide originals (run 28's rejection of stacked 4:5 was
   about upright footage; landscape fills a 1080x672 tile almost whole); 4:3 stays side by side, read from the wide
