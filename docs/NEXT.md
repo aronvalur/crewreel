@@ -12,8 +12,9 @@
 3. Going online (NEEDS_ARON #2). Only with Aron's explicit OK on customer data in the private repo: rework the
    run-34 proposal so leads / sign-ups / push keys are never in git history, then ship. Don't re-attempt without it.
 4. Hook window on landscape befores frames the most salient object, not what the hook names (real roof: chimney
-   bricks under "Black streaks? That's algae." while the streaks are on the roof left of it). For roof / house-wash
-   befores, weight the pair window toward dark, low-saturation texture (the dirt) over saliency; check on the bank.
+   bricks under "Black streaks? That's algae."). Solved for very low-res stacked reels (the hook shows the whole
+   before card); still open for full-bleed hooks of src_px .45–.8 landscape. Judge on real footage before tuning
+   pair_window (don't overfit one bank pair).
 5. Photo-only reels: is ~10 s too short for the music bed / does the end card hold too long (roof: 4 s of 10.8)?
    Consider a 1.5 s "up close" on the after card for stacked reels (a push inside the card, from the wide reader:
    sharp), or a shorter end card when noProcess.

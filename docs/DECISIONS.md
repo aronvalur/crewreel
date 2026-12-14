@@ -516,6 +516,10 @@ Every run reads this file and follows it. Reverse a decision only with a written
   (ad A + ad B takes). The parallel 00:39 run spent ~176 credits (its ad A take, unused; its windows take, applied).
 - **Stacked reels have no scrim from the reveal on.** The text sits on the dark blurred backdrop between the cards;
   the scrim only dimmed the pictures (after card 50 % of source). The end card brings its own backdrop.
+- **Stacked hook** (`stackHook`, render: stacked and min src_px < .45): the hook opens on the before card in the
+  reveal's starting box over the dark backdrop, hook line on top (calmZone -> 0), peek card kept, no scrim; zoom
+  1.06 -> 1.0 so it hands over to the reveal without a jump. Between .45 and .8 the hook stays full bleed (a 1080p
+  landscape slice at 1.8x still reads; the immersive full frame stops the thumb better).
 - **The parallel run's patch is superseded, not applied** (handoff updated); only its paid windows take was taken.
   While two tasks overlap, a run that sees fresh commits from the other picks different work.
 - **Stacked reels' outputs:** poster = the reel's own frame at posterAt (cards + result line; the made 9:16 poster

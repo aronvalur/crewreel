@@ -160,3 +160,42 @@ def test_wide_first_frame_reads_photo_and_video(tmp_path):
                     "-pix_fmt", "yuv420p", v], check=True)
     f = render.wide_first_frame({"src": v, "wide_pre": [], "wide_size": [1280, 720]})
     assert f.shape == (720, 1280, 3) and f.std() > 10
+
+
+HOOK_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, params] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + tpl);
+  await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+  console.log(JSON.stringify(await p.evaluate(() => {
+    const card = () => window.__plan.layers.find(l => l.src === 'before@wide' && l.box);
+    const hook = () => { const r = document.getElementById('hook').getBoundingClientRect(); return [r.top, r.bottom]; };
+    const out = { hook: [] };
+    for (const t of [.2, 1.0, T.hook - .04]) { seek(t); const c = card();
+      out.hook.push({ t, box: c && c.box, zoom: c && c.zoom, full: window.__plan.layers.some(l => l.src === 'before' && !l.box && !l.blur),
+                      text: hook(), scrim: +getComputedStyle(document.getElementById('scrim')).opacity }); }
+    seek(T.action + 1 / 30); const r = card(); out.reveal = r && { box: r.box, zoom: r.zoom };
+    return out;
+  })));
+  await b.close();
+})();"""
+
+
+def test_stacked_hook_opens_on_the_before_card_and_carries_into_the_reveal():
+    """Very low-res stacked footage: no full-bleed hook; the before card sits under the hook line, no scrim, and
+    (no process shots) its last hook frame is the reveal's first framing."""
+    for tpl in ("driveway", "house-wash", "roof", "windows", "deck"):
+        base = {"aligned": False, "stacked": True, "stackHook": True, "closeScale": .35, "noProcess": True,
+                "proofBefore": {"fx": .5, "fy": .5, "zoom": 1.12}, "proofAfter": {"fx": .5, "fy": .5, "zoom": 1.12}}
+        r = json.loads(subprocess.run(["node", "-e", HOOK_JS, json.dumps([f"{ROOT}/templates/{tpl}/index.html", base])],
+                                      capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+        for h in r["hook"]:
+            assert h["box"] and not h["full"] and h["scrim"] == 0, (tpl, h)
+            assert h["text"][1] <= h["box"][1] - 16, (tpl, h)              # the hook line sits above the card
+        last = r["hook"][-1]
+        assert r["reveal"] and max(abs(a - b) for a, b in zip(last["box"], r["reveal"]["box"])) < 1.5, (tpl, last, r["reveal"])
+        assert abs(last["zoom"] - r["reveal"]["zoom"]) < .01, (tpl, last["zoom"], r["reveal"]["zoom"])
+

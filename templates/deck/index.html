@@ -246,6 +246,8 @@ window.seek = function (t) {
     L.push(...(STK && HELD ? M.stackEnd(P, t, T.close, M.stack(P, T.reveal, T.action, TC, REVEAL_END.t, WFX, true), REVEAL_END.t, WFX)
       : EndCard.layers(t, T.close, HELD ? REVEAL_END : { src: "after", t: 2.5 + (T.close - T.reveal) * .5, ...closeView(T.close) })));
   }
+  // very low-res stacked footage: the hook opens on the before card instead of a blown-up full bleed (motion.js)
+  if (P.stackHook && !P.aligned && t < T.hook) L.splice(0, L.length, ...M.stackHook(P, t, T.hook, t, true), ...PK);
   window.__plan = { layers: L };
 
   M.riseWords(hookWords, t, -.12, { out: T.hook, outDur: .3 });
@@ -312,7 +314,7 @@ window.seek = function (t) {
   // stacked: the text sits on the dark backdrop between the cards; a scrim would only dim the pictures (real roof:
   // the after card at 50 % of its source brightness, the before at 71 %). Off from the reveal on (the end card
   // brings its own dark backdrop).
-  if (STK && t >= T.action) $("scrim").style.opacity = 0;
+  if (STK && (t >= T.action || P.stackHook)) $("scrim").style.opacity = 0;
 };
 window.seek(0);
 </script></body></html>

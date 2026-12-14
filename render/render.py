@@ -163,6 +163,7 @@ def wide_first_frame(r):
             c.proc.kill()
 
 
+STACK_HOOK_PX = .45   # below this the hook opens on the before card as well (a 9:16 slice at > 2.2x)
 STACK_PX = .8        # below this a landscape before/after is visibly upscaled at full bleed (1080p landscape: .56)
 
 
@@ -691,6 +692,10 @@ def main():
     if stack_pair(report, al["ok"]):
         params["stacked"] = True
         params["wideFx"] = {k: round(float(x), 3) for k, x in fixed.items()}   # cards centre where the 9:16 window did
+        # very low-res: the full-bleed hook would be a 4-5x blow-up too -> the hook opens on the before card
+        if min(report["before"]["src_px"], report["after"]["src_px"]) < STACK_HOOK_PX:
+            params["stackHook"] = True
+            print("stacked: the hook opens on the before card too (full bleed would be soft)")
         # the crew's hint says what the reel did and how to get the full-screen reveal next time (the generic
         # "will look soft" no longer describes the result)
         for name in ("before", "after"):

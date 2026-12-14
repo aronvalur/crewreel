@@ -21,7 +21,8 @@ SIZE = (270, 480)
 UNALIGNED = {"aligned": False, "closeScale": .35, "proofBefore": {"fx": .5, "fy": .5, "zoom": 1.12},
              "proofAfter": {"fx": .5, "fy": .5, "zoom": 1.12}}
 VARIANTS = {"roof-stacked": ("roof", dict(UNALIGNED, stacked=True), [9.0, 11.8, 15.0]),
-            "driveway-photos": ("driveway", dict(UNALIGNED, noProcess=True), [1.6, 4.6, 8.0])}
+            "driveway-photos": ("driveway", dict(UNALIGNED, noProcess=True), [1.6, 4.6, 8.0]),
+            "roof-stackhook": ("roof", dict(UNALIGNED, stacked=True, stackHook=True, noProcess=True), [1.5, 5.0])}
 
 
 def shoot(tpl, params=None, ts=None):

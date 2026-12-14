@@ -22,7 +22,7 @@ def main(before, after, out):
     data = os.path.join(work, "data")
     os.makedirs(data)
     s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
-    srv = subprocess.Popen(["npx", "next", "start", "-p", str(port)], cwd=os.path.join(ROOT, "web"),
+    srv = subprocess.Popen(["npx", "next", "start", "-p", str(port)], cwd=os.path.join(ROOT, "web"), start_new_session=True,
                            env={**os.environ, "CREWREEL_DATA": data}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         base = f"http://127.0.0.1:{port}"
@@ -41,7 +41,12 @@ def main(before, after, out):
                         "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p",
                         "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-movflags", "+faststart", out], check=True)
     finally:
-        srv.terminate(); srv.wait()
+        import signal                                  # npx's next-server child outlives npx: end the whole group
+        try:
+            os.killpg(srv.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        srv.wait()
         shutil.rmtree(work, ignore_errors=True)
 
 

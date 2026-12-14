@@ -4,6 +4,22 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
+
+
+def stop(p):
+    """npx leaves next-server running when only npx is terminated (runs leaked ~135 MB each until the box ran out
+    of memory): end the server's whole process group."""
+    import signal
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        p.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL); p.wait()
+
+
 pytestmark = pytest.mark.skipif(not os.path.exists(os.path.join(WEB, ".next", "BUILD_ID")), reason="web not built")
 
 
@@ -11,7 +27,7 @@ pytestmark = pytest.mark.skipif(not os.path.exists(os.path.join(WEB, ".next", "B
 def server(tmp_path_factory):
     data = tmp_path_factory.mktemp("data")
     s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
-    p = subprocess.Popen(["npx", "next", "start", "-p", str(port)], cwd=WEB, env={**os.environ, "CREWREEL_DATA": str(data)},
+    p = subprocess.Popen(["npx", "next", "start", "-p", str(port)], cwd=WEB, start_new_session=True, env={**os.environ, "CREWREEL_DATA": str(data)},
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"
     for _ in range(60):
@@ -20,7 +36,7 @@ def server(tmp_path_factory):
         except Exception:
             time.sleep(.5)
     yield base, data
-    p.terminate(); p.wait()
+    stop(p)
 
 
 def call(base, method, path, body=None, ctype="application/json"):
@@ -198,7 +214,7 @@ def locked(tmp_path_factory):
     data = tmp_path_factory.mktemp("locked")
     s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
     env = {**os.environ, "CREWREEL_DATA": str(data), "CREWREEL_PASSWORD": "hunter2-long", "CREWREEL_INSECURE_COOKIE": "1"}
-    p = subprocess.Popen(["npx", "next", "start", "-p", str(port)], cwd=WEB, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen(["npx", "next", "start", "-p", str(port)], cwd=WEB, start_new_session=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"
     for _ in range(60):
         try:
@@ -206,7 +222,7 @@ def locked(tmp_path_factory):
         except Exception:
             time.sleep(.5)
     yield base, data
-    p.terminate(); p.wait()
+    stop(p)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -408,7 +424,7 @@ def limited(tmp_path_factory):
     """A Starter deployment with limits switched on (CREWREEL_ENFORCE_LIMITS=1)."""
     data = tmp_path_factory.mktemp("limited")
     s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
-    p = subprocess.Popen(["npx", "next", "start", "-p", str(port)], cwd=WEB, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    p = subprocess.Popen(["npx", "next", "start", "-p", str(port)], cwd=WEB, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          env={**os.environ, "CREWREEL_DATA": str(data), "CREWREEL_PLAN": "starter", "CREWREEL_ENFORCE_LIMITS": "1"})
     base = f"http://127.0.0.1:{port}"
     for _ in range(60):
@@ -417,7 +433,7 @@ def limited(tmp_path_factory):
         except Exception:
             time.sleep(.5)
     yield base, data
-    p.terminate(); p.wait()
+    stop(p)
 
 
 def _job(data, jid, status, created):

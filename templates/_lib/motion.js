@@ -56,6 +56,7 @@ window.M = (() => {
   // P.busy[name] = visual-detail profile from render/focus.py (windows, doors, rooflines score high;
   // sky, lawn and plain siding low). Zone 0 stays unless another is clearly calmer.
   const calmZone = (P, names, zones, bias = .8) => {
+    if (P.stackHook) return 0;                  // stacked hook: the text sits above the before card, on the backdrop
     const ps = names.map(n => (P.busy || {})[n]).filter(Boolean);
     if (!ps.length) return 0;
     const n = ps[0].length, bh = 1920 / n;
@@ -152,6 +153,18 @@ window.M = (() => {
     card('before@wide', g.before, F.before);
     if (g.k > 0 && g.after[1] < 1920) card('after@wide', g.after, F.after);
     return { layers, before: g.before, after: g.after, gap: g.gap, k: g.k, zoom: push };
+  };
+  // Stacked hook (P.stackHook: stacked and the sources are very low-res, so a full-bleed hook is a ~4-5x blow-up —
+  // the first frame a viewer judges). The before opens as the same card the reveal uses, in the same spot (the
+  // process card's), sharp and whole, over its own dark blurred copy; a slow pull-out (1.06 -> 1.0) lands exactly
+  // on the reveal's first framing, so a reel with no process shots carries the card straight into the reveal.
+  // The hook line sits above it (calmZone -> top); the peek card still promises the after.
+  const stackHook = (P, t, end, ft, text) => {
+    const G = stackGeo(P, text), box = [G.x, STACK.mid - G.h / 2, G.w, G.h];
+    const zoom = 1.06 - .06 * inOutSine(prog(t, 0, end)), fx = (P.wideFx || {}).before;
+    return [{ src: 'before', t: ft, zoom: 1.12, blur: 64, tone: { luma: 34, sat: 1.35, fall: .4, lift: P.accent } },
+            { color: '#000000', alpha: .45, box: [box[0], box[1] + 24, box[2], box[3]], radius: STACK.r + 6, boxFeather: 60 },
+            { src: 'before@wide', t: ft, box, radius: STACK.r, zoom, fx: fx === undefined ? .5 : fx, fy: .5, feather: 1.5 }];
   };
   // chips inside each card's top-left corner; AFTER rides in with its card
   const stackChips = (st, tagB, tagA, k) => {
@@ -365,5 +378,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();
