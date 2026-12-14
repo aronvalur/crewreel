@@ -27,6 +27,9 @@ customer's clips through Chrome's fake camera, 1080x1920). Then
 `python scripts/make_ad.py <reel.mp4> ad-b.mp4 --job roof --capture capture.mp4` (same template, concept B: capture at
 1.8x under "Your crew already has the camera." / "It tells them what to film and lines up the after.", cut into the
 reel 2 s before its poster frame with "You get this back.", offer card).
+VO (run 37): Blain, `assets/vo/ad-guided-camera_blain.mp3` (94 credits): "Your crew already has the camera. / Crewreel
+tells them what to film, and lines up the after. / You get back a reel that looks like an agency made it. / Seven days
+free." on the hook / capture / reveal / offer beats; make_ad passes it for B. C has no VO yet.
 Objection handled: "we're not content people".
 - 0–2 s  Hook: "Your crew already has the camera."
 - 2–8 s  Screen capture of the guided camera: shot list, before-ghost lining up the after, length ring turning green.

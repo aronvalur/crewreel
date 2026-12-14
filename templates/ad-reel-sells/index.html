@@ -73,7 +73,13 @@ const DEF_B = {
   hook: "Your crew\nalready has\nthe *camera*.",
   mid: "It tells them what to film and lines up the after.",
   noteLine: "You get this back.",
-  vo: [],                           // A's take says A's lines; B gets its own take later
+  // B's own take (assets/vo/ad-guided-camera_blain.mp3): hook / the capture / the reel's reveal / the offer
+  vo: [
+    { at: 0.35, text: "Your crew already has the camera." },
+    { at: 2.9, text: "Crewreel tells them what to film, and lines up the after." },
+    { at: 9.6, text: "You get back a reel that looks like an agency made it." },
+    { at: 13.5, text: "Seven days free." }
+  ],
 };
 // Concept C ("Not AI. Your work."): two customer reels (`reel`, `reel2`, different jobs), each from 2 s before its
 // reveal (`reelFrom`, `reel2From`); the second enters at the note beat. No alert.

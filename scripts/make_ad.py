@@ -13,6 +13,7 @@ import argparse, json, os, shutil, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the alert names the job the reel shows (a roof reel saying "from your driveway reel" would be a lie in an ad)
 VO_A = os.path.join(ROOT, "assets", "vo", "ad-reel-sells_blain.mp3")   # concept A's voice (one cached take)
+VO_B = os.path.join(ROOT, "assets", "vo", "ad-guided-camera_blain.mp3")  # concept B's
 JOBS = {"driveway": "Driveway", "house-wash": "House wash", "roof": "Roof", "windows": "Windows", "deck": "Deck"}
 
 
@@ -59,11 +60,12 @@ def ad_params(job, extra=None):
 
 
 def vo_args(extra):
-    """Concept A speaks its stock take; B and C have other copy (no take yet), and custom `vo` lines in --params
-    would not match the take, so those render with music + sfx only."""
-    if extra.get("concept") in ("B", "C") or "vo" in extra or not os.path.exists(VO_A):
+    """A and B speak their own cached takes; C has no take yet, and custom `vo` lines in --params would not match
+    a take, so those render with music + sfx only."""
+    take = {None: VO_A, "B": VO_B}.get(extra.get("concept"))
+    if not take or "vo" in extra or not os.path.exists(take):
         return []
-    return ["--vo-take", VO_A]
+    return ["--vo-take", take]
 
 
 def main():

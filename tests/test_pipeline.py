@@ -207,11 +207,11 @@ def test_ad_a_cues_the_reel_so_the_alert_lands_on_its_result(tmp_path, monkeypat
     assert make_ad.a_reel_from(str(reel)) == 0.0                    # short reel: from its start, as before
 
 
-def test_ad_a_speaks_its_take_b_and_c_stay_silent():
+def test_ad_a_and_b_speak_their_takes_c_stays_silent():
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
     import make_ad
     assert make_ad.vo_args({"reelFrom": 2.9}) == ["--vo-take", make_ad.VO_A]
-    assert make_ad.vo_args({"concept": "B"}) == [] and make_ad.vo_args({"concept": "C"}) == []
+    assert make_ad.vo_args({"concept": "B"}) == ["--vo-take", make_ad.VO_B] and make_ad.vo_args({"concept": "C"}) == []
     assert make_ad.vo_args({"vo": [{"at": 1, "text": "custom"}]}) == []     # a custom script doesn't match the take
 
 
@@ -228,5 +228,11 @@ def test_ad_a_take_splits_into_its_lines_on_their_beats(tmp_path):
     ends = [t["at"] + t["dur"] for t in timing]
     assert all(e + .2 < n["at"] for e, n in zip(ends, timing[1:]))
     assert ends[0] < 2.4 and 9.4 <= timing[3]["at"] and ends[3] < 13.0 and 13.0 <= timing[4]["at"] and ends[4] < 16.0
-    pf.write_text(json.dumps({"concept": "B"}))
+    pf.write_text(json.dumps({"concept": "B"}))                        # B: its own take, its own beats
+    lines = R.template_meta(os.path.join(ROOT, "templates", "ad-reel-sells", "index.html"), str(pf))["vo"]
+    timing, _ = audio.take_timing(os.path.join(ROOT, "assets", "vo", "ad-guided-camera_blain.mp3"), lines)
+    ends = [t["at"] + t["dur"] for t in timing]
+    assert len(timing) == 4 and all(e + .2 < n["at"] for e, n in zip(ends, timing[1:]))
+    assert ends[0] < 2.6 and 9.4 <= timing[2]["at"] and ends[2] < 13.0 and 13.0 <= timing[3]["at"] and ends[3] < 16.0
+    pf.write_text(json.dumps({"concept": "C"}))
     assert R.template_meta(os.path.join(ROOT, "templates", "ad-reel-sells", "index.html"), str(pf))["vo"] == []
