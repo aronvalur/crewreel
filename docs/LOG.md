@@ -844,9 +844,11 @@
     lands on the reveal's first framing, so photo-only reels carry one card from the first frame into the reveal.
     Real roof: the hook now shows the streaked roof under "Black streaks? That's algae." (was chimney bricks).
     Verified the video wide path on the highrise set (640x360 video before/after).
+  - Test hygiene: web tests + capture_film.py leaked a ~135 MB next-server per server start (npx killed, its
+    child not); a full suite with the web built ran the box out of memory. Process groups + killpg now.
   - Took the parallel 00:39 run's already-paid windows re-voice (method line now says the on-screen method); its
     patch is otherwise superseded (handoff says so).
-- Tests: 337 + 25 skipped -> **370 pass, 5 skipped** (web built and run). New: test_stacked (8), test_noprocess
+- Tests: 337 + 25 skipped -> **371 pass, 5 skipped** (web built and run). New: test_stacked (8), test_noprocess
   (3, incl. an end-to-end render from two photos), 3 ad tests, 2 web tests changed.
 - Self-check notes that changed direction: (a) ~25 min: ad A's strip showed the alert over the before -> fixed the
   cue before moving on; (b) ~1 h: the stacked layout made photo pairs look good, which raised "can a user even
