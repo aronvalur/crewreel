@@ -120,7 +120,8 @@ export default function NewReel() {
   return (
     <form onSubmit={submit} style={{ maxWidth: 720 }}>
       <h1>New reel</h1>
-      <p className="muted" style={{ marginTop: 6 }}>Three steps. Takes about a minute once you have the clips.</p>
+      <p className="muted" style={{ marginTop: 6 }}>Three steps. Takes about a minute once you have the clips.
+        Photos from a past job work too.</p>
       {quota?.blocked && (
         <div className="card limit" role="status" style={{ marginTop: 20 }}>
           <h2>No reels left this month</h2>

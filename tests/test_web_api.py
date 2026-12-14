@@ -57,13 +57,15 @@ def test_rejects_missing_clips_with_plain_message(server):
     assert code == 400 and body["error"] == "Still missing: Cleaning, After."
 
 
-def test_rejects_photo_for_video_slot_and_unknown_types(server):
+def test_photos_from_a_past_job_make_a_reel_and_unknown_types_are_refused(server):
+    """Run 37: every slot takes a photo (process shots too), so a past job's camera roll makes a reel."""
     base, _ = server
     jid = draft(base)
     for slot, name in (("before", "b.jpg"), ("action1", "a.jpg"), ("after", "c.jpg")):
         assert put(base, jid, slot, name, b"x")[0] == 200
     code, body = call(base, "POST", "/api/jobs", {"draft": jid, "template": "driveway"})
-    assert code == 400 and "Cleaning" in body["error"]
+    assert code == 201, body
+    jid = draft(base)
     assert put(base, jid, "before", "evil.sh", b"x")[0] == 400
     assert put(base, jid, "nope", "a.mp4", b"x")[0] == 400
 
