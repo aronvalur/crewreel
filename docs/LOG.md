@@ -836,6 +836,11 @@
     still splits). Photo-only reels: roof 10.8 s (stacked), driveway 9.4 s, siding 12 s (aligned rinse). New reel
     marks process shots optional; /start trial copy + FAQ: "a before and an after photo already on your phone".
   - Fix found by looking: windows/deck dropped the BEFORE chip after the cut (tightened test fails without it).
+  - Fix found by measuring: the scrim dimmed the stacked cards (real roof: after card at 50 % of its source
+    brightness, before at 71 %); the result line sits on the dark backdrop, so stacked reels drop the scrim from the
+    reveal on -> cards at 98–99 % of source. Golden frames added for roof stacked + driveway photo-only.
+  - Took the parallel 00:39 run's already-paid windows re-voice (method line now says the on-screen method); its
+    patch is otherwise superseded (handoff says so).
 - Tests: 337 + 25 skipped -> **370 pass, 5 skipped** (web built and run). New: test_stacked (7), test_noprocess
   (3, incl. an end-to-end render from two photos), 3 ad tests, 2 web tests changed.
 - Self-check notes that changed direction: (a) ~25 min: ad A's strip showed the alert over the before -> fixed the

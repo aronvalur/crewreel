@@ -74,7 +74,8 @@ const { chromium } = require('playwright');
     for (let t = 0; t < end; t += 1 / 30) {
       seek(t); const c = cards();
       if (c.some(l => l.src === 'after@wide') && firstAfter === null) firstAfter = t;
-      if (c.length) out.frames.push({ t, c: c.map(l => [l.src, l.box]), big: rect('big'), tb: rect('tagB'), ta: rect('tagA') });
+      if (c.length) out.frames.push({ t, c: c.map(l => [l.src, l.box]), big: rect('big'), tb: rect('tagB'), ta: rect('tagA'),
+                                     scrim: +getComputedStyle(document.getElementById('scrim')).opacity });
     }
     out.firstAfter = firstAfter;
     seek(end - 1 / 30); out.last = cards().map(l => [l.src, l.box]);
@@ -110,6 +111,8 @@ def test_stacked_reveal_in_every_template():
                 assert _inside(f["ta"], a, 8), (tpl, f["ta"], a)
         if tpl != "driveway":
             assert any(f["big"] for f in settled), tpl                       # the line is shown while stacked
+        stk = [f for f in r["frames"] if any(src == "before@wide" for src, _ in f["c"])]
+        assert stk and all(f["scrim"] == 0 for f in stk), (tpl, [f["scrim"] for f in stk][:5])   # no dimming
         held = [f for f in settled if f["t"] < r["firstAfter"] + 1.5]
         assert held and all(f["tb"] and f["ta"] for f in held), (tpl, [(f["t"], f["tb"], f["ta"]) for f in held][:3])
         # the join: the end card's first frame starts from the after card exactly where it was, the before card

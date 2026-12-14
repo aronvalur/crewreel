@@ -212,6 +212,10 @@ window.seek = function (t) {
   Captions.seek(t, P.voTiming, P.vo);
   EndCard.seek(t, T.details);
   M.scrimAt(t);                         // each half of the scrim only as dark as its text needs (motion.js)
+  // stacked: the text sits on the dark backdrop between the cards; a scrim would only dim the pictures (real roof:
+  // the after card at 50 % of its source brightness, the before at 71 %). Off from the reveal on (the end card
+  // brings its own dark backdrop).
+  if (STK && t >= T.action) $("scrim").style.opacity = 0;
 };
 window.seek(0);
 </script></body></html>

@@ -514,6 +514,8 @@ Every run reads this file and follows it. Reverse a decision only with a written
   reveal). `CREWREEL_NO_STACK=1` turns it off.
 - ElevenLabs: 34,699 characters left before this run (reset 2026-12-13); this run spent 202 credits / 399 chars
   (ad A + ad B takes). The parallel 00:39 run spent ~176 credits (its ad A take, unused; its windows take, applied).
+- **Stacked reels have no scrim from the reveal on.** The text sits on the dark blurred backdrop between the cards;
+  the scrim only dimmed the pictures (after card 50 % of source). The end card brings its own backdrop.
 - **The parallel run's patch is superseded, not applied** (handoff updated); only its paid windows take was taken.
   While two tasks overlap, a run that sees fresh commits from the other picks different work.
 - **Stacked reels' outputs:** poster = the reel's own frame at posterAt (cards + result line; the made 9:16 poster
