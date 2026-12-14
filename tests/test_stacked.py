@@ -110,6 +110,8 @@ def test_stacked_reveal_in_every_template():
                 assert _inside(f["ta"], a, 8), (tpl, f["ta"], a)
         if tpl != "driveway":
             assert any(f["big"] for f in settled), tpl                       # the line is shown while stacked
+        held = [f for f in settled if f["t"] < r["firstAfter"] + 1.5]
+        assert held and all(f["tb"] and f["ta"] for f in held), (tpl, [(f["t"], f["tb"], f["ta"]) for f in held][:3])
         # the join: the end card's first frame starts from the after card exactly where it was, the before card
         # still on (fading), and nothing full-frame-sharp flashes in
         la = dict((s, bx) for s, bx in r["last"])["after@wide"]
@@ -130,3 +132,28 @@ def test_stacked_cards_fit_the_4x5_feed_band():
             assert b[1] >= 285 + 20 and a[1] + a[3] <= 1635 - 20 and a[1] >= b[1] + b[3] + 20, (tpl, f)
             if f["big"]:
                 assert f["big"][1] >= b[1] + b[3] + 8 and f["big"][3] <= a[1] - 8, (tpl, f["big"])
+
+
+def test_stacked_photos_come_from_the_wide_originals(tmp_path):
+    """4:5 stacked (before above, after below, each the whole landscape width), 4:3 side by side; both full size."""
+    import still
+    b = np.zeros((506, 850, 3), np.uint8); b[:, :] = (200, 40, 40)
+    a = np.zeros((506, 850, 3), np.uint8); a[:, :] = (40, 40, 200)
+    b[:, :60] = (0, 255, 0)                                            # left edge marker: the tile keeps ~95 % of the width
+    f = cv2.imread(still.make_feed_wide(b, a, str(tmp_path / "f.jpg")))
+    assert f.shape == (1350, 1080, 3)
+    assert f[300, 540, 2] > 150 and f[1000, 540, 0] > 150              # BGR: before (red) on top, after (blue) below
+    assert f[300, 5, 1] > 200                                          # the before's own left edge is in the tile
+    s = cv2.imread(still.make_wide(b, a, str(tmp_path / "s.jpg"), .5, .5))
+    assert s.shape == (810, 1080, 3) and s[400, 200, 2] > 150 and s[400, 880, 0] > 150
+
+
+def test_wide_first_frame_reads_photo_and_video(tmp_path):
+    img = np.random.default_rng(2).integers(0, 255, (360, 640, 3), dtype=np.uint8)
+    cv2.imwrite(str(tmp_path / "w.png"), img)
+    assert render.wide_first_frame({"wide": str(tmp_path / "w.png")}).shape == (360, 640, 3)
+    v = str(tmp_path / "v.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=1280x720:rate=30:duration=1",
+                    "-pix_fmt", "yuv420p", v], check=True)
+    f = render.wide_first_frame({"src": v, "wide_pre": [], "wide_size": [1280, 720]})
+    assert f.shape == (720, 1280, 3) and f.std() > 10

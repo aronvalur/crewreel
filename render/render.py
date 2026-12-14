@@ -151,6 +151,18 @@ def detail_scale(r):
     return k if k >= 1.25 else 1.0
 
 
+def wide_first_frame(r):
+    """First frame of a clip's native-aspect copy (RGB): the saved photo, or the video re-decoded uncropped."""
+    if r.get("wide"):
+        return cv2.cvtColor(cv2.imread(r["wide"]), cv2.COLOR_BGR2RGB)
+    c = Clip(r["src"], 30, pre=r.get("wide_pre"), size=r["wide_size"])
+    try:
+        return c.frame(0).copy()
+    finally:
+        if c.proc:
+            c.proc.kill()
+
+
 STACK_PX = .8        # below this a landscape before/after is visibly upscaled at full bleed (1080p landscape: .56)
 
 
@@ -679,6 +691,13 @@ def main():
     if stack_pair(report, al["ok"]):
         params["stacked"] = True
         params["wideFx"] = {k: round(float(x), 3) for k, x in fixed.items()}   # cards centre where the 9:16 window did
+        # the crew's hint says what the reel did and how to get the full-screen reveal next time (the generic
+        # "will look soft" no longer describes the result)
+        for name in ("before", "after"):
+            report[name]["warnings"] = [w for w in report[name].get("warnings", []) if w["code"] not in ("low_res", "landscape")]
+        report["after"]["warnings"].append(dict(code="stacked", message=(
+            "The before and after were sideways and low resolution, so the reel shows them as two cards, one above "
+            "the other, to keep them sharp. For the full-screen reveal, film both upright with the Film button.")))
         print("stacked: before/after are landscape and soft at full bleed (src_px "
               f"{report['before']['src_px']:.2f} / {report['after']['src_px']:.2f}) -> stacked cards from the originals")
     stacked = params.get("stacked")                    # the stacked cards are the result shot; no punch-in after them
@@ -691,13 +710,22 @@ def main():
         try:
             kw = dict(proof=params.get("proof"), proof_before=params.get("proofBefore"),
                       proof_after=params.get("proofAfter"))
-            photo.make(fb, fr, os.path.splitext(args.out)[0] + ".still.jpg", al["ok"], **kw)
-            # and the 4:5 side-by-side version for a Facebook / Instagram photo post
-            photo.make_feed(fb, fr, os.path.splitext(args.out)[0] + ".still45.jpg", al["ok"], **kw)
-            made = os.path.splitext(args.out)[0] + ".poster.jpg"
-            if not al["ok"]:   # no frame of an unaligned reel shows both visits: its poster is made, not grabbed
+            base = os.path.splitext(args.out)[0]
+            if params.get("stacked"):
+                # the photos from the wide originals (4:3 side by side, 4:5 stacked); see still.py
+                wb, wa = wide_first_frame(report["before"]), wide_first_frame(report["after"])
+                wfx = params.get("wideFx") or {}
+                photo.make_wide(wb, wa, base + ".still.jpg", wfx.get("before", .5), wfx.get("after", .5))
+                photo.make_feed_wide(wb, wa, base + ".still45.jpg")
+            else:
+                photo.make(fb, fr, base + ".still.jpg", al["ok"], **kw)
+                # and the 4:5 side-by-side version for a Facebook / Instagram photo post
+                photo.make_feed(fb, fr, base + ".still45.jpg", al["ok"], **kw)
+            made = base + ".poster.jpg"
+            # a stacked reel has a frame with both visits whole (the cards + the result line): its own, like aligned
+            if not al["ok"] and not params.get("stacked"):   # else no frame shows both visits: the poster is made
                 photo.make_poster(fb, fr, made, proof_before=kw["proof_before"], proof_after=kw["proof_after"])
-            elif os.path.exists(made):                    # a re-render that now aligns: the reel's own frame again
+            elif os.path.exists(made):                    # aligned / stacked re-render: the reel's own frame again
                 os.remove(made)
         except Exception as e:                        # an extra output never sinks the reel
             print("still: skipped,", e)

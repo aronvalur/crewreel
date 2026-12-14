@@ -171,3 +171,44 @@ def make_poster(before, after, dest, proof_before=None, proof_after=None, zoom=1
     _chip(canvas, "AFTER", "b", pad=44, size=46)
     cv2.imwrite(dest, canvas, [cv2.IMWRITE_JPEG_QUALITY, 92])
     return dest
+
+
+# ---------- stacked reels (run 37): landscape before/after, from the native-aspect originals ----------
+# When the reel stacks its before/after (render: params["stacked"]), the 9:16 render-space frames are slices of a
+# landscape picture blown up 3-5x; these photos read the wide originals instead. The 4:5 goes back to stacked
+# tiles: run 28 dropped them for upright phone footage (each tile kept ~30 % of a portrait shot), but a landscape
+# shot fits a 1080x672 tile almost whole (bank roof: ~100 % of the width, the whole roof + chimney). The 4:3 keeps
+# its side-by-side layout, each tile centred where the reel's 9:16 window sat (fx), now at ~1.6x instead of ~4x.
+
+def _wide_view(img, fx, fy, out_w, out_h):
+    """The largest out-aspect window of img around (fx, fy) (cover), resized to out."""
+    h, w = img.shape[:2]
+    return view(img, fx, fy, w, w * out_h / out_w, out_w, out_h)
+
+
+def make_wide(before, after, dest, fx_before=.5, fx_after=.5):
+    """4:3 side-by-side from wide RGB originals; writes a 1080x810 JPEG."""
+    before, after = (cv2.cvtColor(np.ascontiguousarray(x), cv2.COLOR_RGB2BGR) for x in (before, after))
+    canvas = np.zeros((H, W, 3), np.uint8)
+    hw = W // 2
+    for img, fx, x in ((before, fx_before, 0), (after, fx_after, hw)):
+        canvas[:, x:x + hw] = _wide_view(img, fx, .5, hw, H)
+    _divider(canvas, hw)
+    _chip(canvas, "BEFORE", "b")
+    _chip(canvas, "AFTER", "a")
+    cv2.imwrite(dest, canvas, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    return dest
+
+
+def make_feed_wide(before, after, dest):
+    """4:5 stacked from wide RGB originals: before above, after below, each 1080 x 672; writes a 1080x1350 JPEG."""
+    before, after = (cv2.cvtColor(np.ascontiguousarray(x), cv2.COLOR_RGB2BGR) for x in (before, after))
+    canvas = np.zeros((FH, FW, 3), np.uint8)
+    hh = FH // 2
+    for img, y in ((before, 0), (after, hh)):
+        canvas[y:y + hh] = _wide_view(img, .5, .5, FW, hh)
+    _divider(canvas, hh, horizontal=True)
+    _chip(canvas, "BEFORE", "b", bottom=hh - DIV // 2)
+    _chip(canvas, "AFTER", "b")
+    cv2.imwrite(dest, canvas, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    return dest

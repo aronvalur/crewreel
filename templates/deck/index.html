@@ -291,9 +291,9 @@ window.seek = function (t) {
   const cA = wipeX === null ? -1e3 : cleanBy(t, 64 + aw + 20, ty);
   const cB = wipeX === null ? -1e3 : cleanBy(t, 1080 - 64 - bw - 20, ty);
   $("tagA").style.opacity = tagK * (P.aligned ? clamp(cA / 60) : fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
+  $("tagB").style.opacity = tagK * (P.aligned ? clamp(-cB / 60) : 1 - fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
   if (STK && inRev && window.__stack)                  // stacked: each card keeps its chip through the reveal
     M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * (1 - prog(t, T.reveal - .3, T.reveal)));
-  $("tagB").style.opacity = tagK * (P.aligned ? clamp(-cB / 60) : 1 - fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
 
   M.riseWords(bigWords, t, W1 + .25, { out: T.reveal, outDur: .3 });
   $("big").style.display = inRev ? "block" : "none";
