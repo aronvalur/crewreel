@@ -54,7 +54,16 @@ const DEF = {
   noteH: "New quote request", noteP: "Driveway · from your driveway reel",
   say: "Film the job.\nGet the *reel*.", btn: "Start free trial", fine: "7 days free · then $49/month",
   reelFrom: 0,                      // seconds into the reel the phone starts (the reel's own hook by default)
-  vo: []
+  // Concept A's voice (assets/vo/ad-reel-sells_blain.mp3, one take split on its pauses; make_ad passes it). Every
+  // line lands on its beat: the hook, the reel playing, the alert (9.4 s), the offer card (13 s). Not captioned:
+  // the on-screen copy already carries the ad with the sound off, and doubled text would crowd the phone.
+  vo: [
+    { at: 0.4, text: "You did the work." },
+    { at: 2.6, text: "Crewreel makes it look like it." },
+    { at: 4.6, text: "Film the job on your phone, and get back a finished reel with your name on it." },
+    { at: 9.6, text: "Then see which reels bring in quotes." },
+    { at: 13.5, text: "Seven days free." }
+  ]
 };
 // Concept B ("Filming takes 60 seconds"): PARAMS.concept = "B" + a `capture` clip (scripts/capture_film.py: the guided
 // camera filming the job's before, then the after over the before's ghost). The phone plays the capture fast
@@ -64,6 +73,7 @@ const DEF_B = {
   hook: "Your crew\nalready has\nthe *camera*.",
   mid: "It tells them what to film and lines up the after.",
   noteLine: "You get this back.",
+  vo: [],                           // A's take says A's lines; B gets its own take later
 };
 // Concept C ("Not AI. Your work."): two customer reels (`reel`, `reel2`, different jobs), each from 2 s before its
 // reveal (`reelFrom`, `reel2From`); the second enters at the note beat. No alert.
@@ -73,6 +83,7 @@ const DEF_C = {
   mid: "Every frame is your crew's footage.",
   noteLine: "Steadied, coloured, cut to music, with your name on it.",
   reel2From: 6.5,
+  vo: [],
 };
 const P = Object.assign({}, DEF, B ? DEF_B : C ? DEF_C : {}, window.PARAMS || {});
 const T = { hook: 2.4, note: 9.4, end: 13.0, total: 16.5 };

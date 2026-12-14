@@ -12,22 +12,58 @@ import argparse, json, os, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the alert names the job the reel shows (a roof reel saying "from your driveway reel" would be a lie in an ad)
+VO_A = os.path.join(ROOT, "assets", "vo", "ad-reel-sells_blain.mp3")   # concept A's voice (one cached take)
 JOBS = {"driveway": "Driveway", "house-wash": "House wash", "roof": "Roof", "windows": "Windows", "deck": "Deck"}
 
 
-def reveal_at(reel):
-    """Where B cuts into the reel: 2 s before its poster frame (the template's own 'still that sells'), so the phone
-    shows the reveal happening. From <reel>.meta.json next to the reel (render.py writes it); else 6.5 s."""
+def poster_at(reel):
+    """The reel's poster frame (the template's own 'still that sells': the clean result), from <reel>.meta.json
+    next to the reel (render.py writes it); else 8.5 s."""
     try:
-        return max(0.0, float(json.load(open(os.path.splitext(reel)[0] + ".meta.json"))["posterAt"]) - 2.0)
+        return float(json.load(open(os.path.splitext(reel)[0] + ".meta.json"))["posterAt"])
     except (OSError, ValueError, KeyError, TypeError):
-        return 6.5
+        return 8.5
+
+
+def reveal_at(reel):
+    """Where B cuts into the reel: 2 s before its poster frame, so the phone shows the reveal happening."""
+    return max(0.0, poster_at(reel) - 2.0)
+
+
+def duration(path):
+    try:
+        return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                                    capture_output=True, text=True, check=True).stdout)
+    except (subprocess.CalledProcessError, ValueError, OSError):
+        return 0.0
+
+
+A_ALERT_REEL = 9.0      # ad A: reel seconds from the phone's start (ad .4 s) to the alert beat (ad 9.4 s)
+A_PHONE_REEL = 13.1     # reel seconds the phone needs (until it drops away at ad 13 s, + a margin)
+
+
+def a_reel_from(reel):
+    """Concept A cues the reel so the quote alert lands on its poster frame: the clean result first, then the
+    quote request (the ad's story). Played from 0 a long reel showed the before under the alert (real roof bank
+    reel: reveal at reel 10 s = ad 10.4 s, after the alert). The cost is the reel's own hook, which the ad's hook
+    covers anyway; as the phone drops away it shows the reel's own 'Get a free quote' end card."""
+    frm = max(0.0, poster_at(reel) - A_ALERT_REEL)
+    d = duration(reel)
+    return round(min(frm, max(0.0, d - A_PHONE_REEL)) if d else frm, 2)
 
 
 def ad_params(job, extra=None):
     p = {"noteP": f"{JOBS[job]} · from your {JOBS[job].lower()} reel"}
     p.update(extra or {})
     return p
+
+
+def vo_args(extra):
+    """Concept A speaks its stock take; B and C have other copy (no take yet), and custom `vo` lines in --params
+    would not match the take, so those render with music + sfx only."""
+    if extra.get("concept") in ("B", "C") or "vo" in extra or not os.path.exists(VO_A):
+        return []
+    return ["--vo-take", VO_A]
 
 
 def main():
@@ -51,9 +87,11 @@ def main():
             # first reel: the 9 s ending just past its poster frame (never into its end card); second: its reveal
             extra = {"concept": "C", "reelFrom": max(0.0, reveal_at(a.reel) - 6.6),   # ends .4 s past its poster
                      "reel2From": max(0.0, reveal_at(a.reel2) - .5), **extra}
+        else:
+            extra = {"reelFrom": a_reel_from(a.reel), **extra}
         json.dump(ad_params(a.job, extra), open(pf, "w"))
         cmd = [sys.executable, os.path.join(ROOT, "render", "render.py"), os.path.join(ROOT, "templates", "ad-reel-sells"),
-               os.path.join(d, "in"), a.out, "--params", pf]
+               os.path.join(d, "in"), a.out, "--params", pf] + vo_args(extra)
         sys.exit(subprocess.run(cmd).returncode)
     finally:
         shutil.rmtree(d, ignore_errors=True)

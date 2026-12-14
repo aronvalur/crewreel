@@ -9,16 +9,17 @@ footage in any ad (DECISIONS).
 ## A — "The reel did the selling" (campaign `reel-sells`) — BUILT (run 32)
 Render: `python scripts/make_ad.py <customer-reel.mp4> ad-a.mp4 --job roof [--params ad.json]` (templates/ad-reel-sells, 16.5 s,
 −14 LUFS, music bed + sfx, every line on screen so it works muted). Copy in params: `noteP` should name the job
-("Roof · from your roof reel"). No VO yet (credit floor); add one take when the budget allows. Draft below kept for the
-VO / variant B, C.
+("Roof · from your roof reel"). VO (run 37): Blain, one cached take (`assets/vo/ad-reel-sells_blain.mp3`, 108 credits), five lines on the beats
+(hook / reel / reel / alert / offer), not captioned; make_ad passes it for A only. The reel is cued so the alert
+lands on its poster frame (the clean result), and the phone shows the reel's own quote button as it drops away.
 Audience: owners of pressure-washing / soft-wash businesses, 1–10 staff.
 - 0–2 s  Hook on screen: "This 20-second reel got 4 quote requests." (only with real numbers from a real customer;
   otherwise "Your best job of the week. Posted in 5 minutes.")
 - 2–9 s  The real customer reel playing inside a phone frame, slightly zoomed on the reveal.
 - 9–14 s Phone notification slides in: "New quote request · Driveway · from your driveway reel" (the app's real alert).
 - 14–18 s End card: Crewreel wordmark, "Film the job. Get the reel. 7 days free." Button: "Start free trial".
-- VO: "You did the work. Crewreel makes it look like it. Film the job on your phone, get back a finished reel with
-  your name on it, and see which reels bring in quotes. Seven days free."
+- VO (recorded): "You did the work. / Crewreel makes it look like it. / Film the job on your phone, and get back a
+  finished reel with your name on it. / Then see which reels bring in quotes. / Seven days free."
 
 ## B — "Filming takes 60 seconds" (campaign `guided-camera`) — BUILT (run 32)
 Capture: `python scripts/capture_film.py <before> <after> capture.mp4` (needs `next build`; the real Film UI over the

@@ -190,3 +190,43 @@ def test_ad_alert_names_the_reels_job():
     import make_ad
     assert make_ad.ad_params("roof")["noteP"] == "Roof · from your roof reel"
     assert make_ad.ad_params("house-wash", {"hook": "x"}) == {"noteP": "House wash · from your house wash reel", "hook": "x"}
+
+
+def test_ad_a_cues_the_reel_so_the_alert_lands_on_its_result(tmp_path, monkeypatch):
+    """Concept A: the quote alert (ad 9.4 s = reel 9 s after the phone starts) lands on the reel's poster frame;
+    the phone never asks for reel time past the reel's end; B / C keep their own cues."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import make_ad
+    reel = tmp_path / "roof.mp4"
+    (tmp_path / "roof.meta.json").write_text(json.dumps({"posterAt": 12.4}))
+    monkeypatch.setattr(make_ad, "duration", lambda p: 18.0)
+    assert make_ad.a_reel_from(str(reel)) == 3.4                    # poster at the alert beat
+    monkeypatch.setattr(make_ad, "duration", lambda p: 16.0)       # held-wide roof reel: 2 s shorter
+    assert make_ad.a_reel_from(str(reel)) == 2.9                    # capped: the phone never runs off the reel
+    (tmp_path / "roof.meta.json").write_text(json.dumps({"posterAt": 7.0}))
+    assert make_ad.a_reel_from(str(reel)) == 0.0                    # short reel: from its start, as before
+
+
+def test_ad_a_speaks_its_take_b_and_c_stay_silent():
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import make_ad
+    assert make_ad.vo_args({"reelFrom": 2.9}) == ["--vo-take", make_ad.VO_A]
+    assert make_ad.vo_args({"concept": "B"}) == [] and make_ad.vo_args({"concept": "C"}) == []
+    assert make_ad.vo_args({"vo": [{"at": 1, "text": "custom"}]}) == []     # a custom script doesn't match the take
+
+
+def test_ad_a_take_splits_into_its_lines_on_their_beats(tmp_path):
+    """The cached ad take holds exactly A's lines (split on its pauses); each line ends before the next starts and
+    before the beat it belongs to changes (alert line inside the alert, offer line inside the offer card)."""
+    import render as R
+    take = os.path.join(ROOT, "assets", "vo", "ad-reel-sells_blain.mp3")
+    pf = tmp_path / "p.json"
+    pf.write_text("{}")
+    lines = R.template_meta(os.path.join(ROOT, "templates", "ad-reel-sells", "index.html"), str(pf))["vo"]
+    timing, clips = audio.take_timing(take, lines)
+    assert len(timing) == len(lines) == 5
+    ends = [t["at"] + t["dur"] for t in timing]
+    assert all(e + .2 < n["at"] for e, n in zip(ends, timing[1:]))
+    assert ends[0] < 2.4 and 9.4 <= timing[3]["at"] and ends[3] < 13.0 and 13.0 <= timing[4]["at"] and ends[4] < 16.0
+    pf.write_text(json.dumps({"concept": "B"}))
+    assert R.template_meta(os.path.join(ROOT, "templates", "ad-reel-sells", "index.html"), str(pf))["vo"] == []
