@@ -89,10 +89,18 @@ const DEF_C = {
   mid: "Every frame is your crew's footage.",
   noteLine: "Steadied, coloured, cut to music, with your name on it.",
   reel2From: 6.5,
-  vo: [],
+  // C's own take (assets/vo/ad-real-footage_blain.mp3, 89 credits, run 39): hook (held to 4.2 s, T below), the copy
+  // line under the first reel, the note line over the second (its beat starts at 9.0 s for C), the offer
+  vo: [
+    { at: 0.35, text: "No AI video. Just your work, edited properly." },
+    { at: 4.5, text: "Every frame is your crew's footage." },
+    { at: 9.1, text: "Steadied, coloured, cut to music, with your name on it." },
+    { at: 13.8, text: "Seven days free." }
+  ],
 };
 const P = Object.assign({}, DEF, B ? DEF_B : C ? DEF_C : {}, window.PARAMS || {});
-const T = { hook: 2.4, note: 9.4, end: 13.0, total: 16.5 };
+// C: its spoken hook is 3.8 s and its note line 3.8 s, so the hook holds longer and the second reel comes in sooner
+const T = { hook: C ? 4.2 : 2.4, note: C ? 9.0 : 9.4, end: 13.0, total: 16.5 };
 const CAP = 1.8;                    // capture playback speed (B): ~17 s of capture fits 9 s with no slow-down
 window.META = { fps: 30, duration: T.total, sources: B ? ["capture", "reel"] : C ? ["reel", "reel2"] : ["reel"],
   cuts: [T.end].concat(B || C ? [T.note] : []),

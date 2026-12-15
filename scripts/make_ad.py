@@ -14,6 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the alert names the job the reel shows (a roof reel saying "from your driveway reel" would be a lie in an ad)
 VO_A = os.path.join(ROOT, "assets", "vo", "ad-reel-sells_blain.mp3")   # concept A's voice (one cached take)
 VO_B = os.path.join(ROOT, "assets", "vo", "ad-guided-camera_blain.mp3")  # concept B's
+VO_C = os.path.join(ROOT, "assets", "vo", "ad-real-footage_blain.mp3")   # concept C's (run 39)
 JOBS = {"driveway": "Driveway", "house-wash": "House wash", "roof": "Roof", "windows": "Windows", "deck": "Deck"}
 
 
@@ -60,9 +61,9 @@ def ad_params(job, extra=None):
 
 
 def vo_args(extra):
-    """A and B speak their own cached takes; C has no take yet, and custom `vo` lines in --params would not match
-    a take, so those render with music + sfx only."""
-    take = {None: VO_A, "B": VO_B}.get(extra.get("concept"))
+    """A, B and C each speak their own cached take; custom `vo` lines in --params would not match a take, so those
+    render with music + sfx only."""
+    take = {None: VO_A, "B": VO_B, "C": VO_C}.get(extra.get("concept"))
     if not take or "vo" in extra or not os.path.exists(take):
         return []
     return ["--vo-take", take]
@@ -87,7 +88,7 @@ def main():
         elif a.reel2:
             shutil.copy(a.reel2, os.path.join(d, "in", "reel2" + os.path.splitext(a.reel2)[1].lower()))
             # first reel: the 9 s ending just past its poster frame (never into its end card); second: its reveal
-            extra = {"concept": "C", "reelFrom": max(0.0, reveal_at(a.reel) - 6.6),   # ends .4 s past its poster
+            extra = {"concept": "C", "reelFrom": max(0.0, reveal_at(a.reel) - 6.2),   # ends .4 s past its poster (C's note beat: 9.0 s)
                      "reel2From": max(0.0, reveal_at(a.reel2) - .5), **extra}
         else:
             extra = {"reelFrom": a_reel_from(a.reel), **extra}

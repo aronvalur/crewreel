@@ -29,7 +29,7 @@ customer's clips through Chrome's fake camera, 1080x1920). Then
 reel 2 s before its poster frame with "You get this back.", offer card).
 VO (run 37): Blain, `assets/vo/ad-guided-camera_blain.mp3` (94 credits): "Your crew already has the camera. / Crewreel
 tells them what to film, and lines up the after. / You get back a reel that looks like an agency made it. / Seven days
-free." on the hook / capture / reveal / offer beats; make_ad passes it for B. C has no VO yet.
+free." on the hook / capture / reveal / offer beats; make_ad passes it for B.
 Objection handled: "we're not content people".
 - 0–2 s  Hook: "Your crew already has the camera."
 - 2–8 s  Screen capture of the guided camera: shot list, before-ghost lining up the after, length ring turning green.
@@ -42,6 +42,9 @@ Objection handled: "we're not content people".
 `python scripts/make_ad.py <reel.mp4> ad-c.mp4 --job driveway --reel2 <roof reel.mp4>` (two different jobs; the
 first plays the 9 s ending just past its poster frame, the second from 2.5 s before its poster frame).
 For people tired of AI-video tools.
+VO (run 39): Blain, `assets/vo/ad-real-footage_blain.mp3` (89 credits): "No AI video. Just your work, edited properly. /
+Every frame is your crew's footage. / Steadied, coloured, cut to music, with your name on it. / Seven days free." C holds
+its hook to 4.2 s (and its note beat starts at 9.0 s) so the spoken hook and the on-screen hook end together; make_ad passes the take for C.
 - 0–2 s  Hook: "No AI video. Just your work, edited properly."
 - 2–12 s Two real reels back to back (different job types), each cut to its reveal.
 - 12–17 s Copy line: "Every frame is your footage. We steady it, colour it, cut it to music and put your name on it."
