@@ -117,3 +117,16 @@ def test_own_label_hides_our_chip(tpl):
         capture_output=True, text=True, check=True, cwd=ROOT).stdout)
     assert run({"ownLabel": {"after": True}}) == {"b": "visible", "a": "hidden"}
     assert run({}) == {"b": "visible", "a": "visible"}
+
+
+def test_window_clear_moves_the_slice_off_a_kept_label():
+    """Run 39: real pool after (506x496, AFTER at x 358-501): a 9:16 slice is .55 of the width, so moving its
+    centre from .50 to ~.43 leaves the label out of the reel entirely."""
+    box = [358, 109, 143, 31]
+    nx = labels.window_clear([box], 506, 496, .50)
+    ww = 496 * 9 / 16 / 506
+    assert nx is not None and nx + ww / 2 <= 358 / 506 and abs(nx - .50) < .1
+    assert labels.window_clear([box], 506, 496, .30) == .30                    # already clear: unchanged
+    assert labels.window_clear([box], 400, 700, .5) is None                    # portrait: the slice is the photo
+    assert labels.window_clear([[200, 100, 100, 30]], 506, 496, .5) is None    # label mid-picture: can't avoid
+    assert labels.window_clear([box], 506, 496, .50, max_shift=.02) is None    # too far from the chosen subject

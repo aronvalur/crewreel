@@ -174,3 +174,21 @@ def clean_sources(srcs, out_dir, image_ext):
         entry["crop"] = c
         info[n] = entry
     return new, info
+
+
+def window_clear(boxes, w, h, fx, aspect=9 / 16, max_shift=.2):
+    """A label kept on a landscape-ish photo (too big to crop) may still fall outside the 9:16 slice the reel
+    shows: the slice is full height and only (h * aspect) / w of the width. Returns a window centre (fraction of
+    the width) within max_shift of fx whose slice clears every box, fx itself if it already does, or None (the
+    label can't be left out: portrait photo, label in the middle, or too far a move from the chosen subject)."""
+    ww = h * aspect / w
+    if ww >= 1:
+        return None
+    lo, hi = ww / 2, 1 - ww / 2
+    spans = [(b[0] / w, (b[0] + b[2]) / w) for b in boxes]
+    clear = lambda c: all(c + ww / 2 <= x0 or c - ww / 2 >= x1 for x0, x1 in spans)
+    if clear(fx):
+        return fx
+    cands = [x0 - ww / 2 - .005 for x0, _ in spans] + [x1 + ww / 2 + .005 for _, x1 in spans]
+    ok = [c for c in cands if lo <= c <= hi and abs(c - fx) <= max_shift and clear(c)]
+    return round(min(ok, key=lambda c: abs(c - fx)), 4) if ok else None

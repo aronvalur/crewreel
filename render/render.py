@@ -615,6 +615,18 @@ def main():
             fixed = {k: x for k, x in zip(("before", "after"), pw) if x is not None}
             if fixed:
                 print("pair window:", " ".join(f"{k} x={x:.2f}" for k, x in fixed.items()))
+    # a kept label (too big to crop) can often still be left out of the 9:16 slice by moving the window a little
+    # (real pool: the after's AFTER sat .2 of the width right of centre, and the slice showed its "A" at the edge)
+    for n, bl in burned.items():
+        if bl.get("kept") and n in fixed:
+            try:
+                ih, iw = labels._load(orig[n]).shape[:2]
+                nx = labels.window_clear([x["box"] for x in bl["found"]], iw, ih, fixed[n])
+            except Exception:
+                nx = None
+            if nx is not None:
+                print(f"labels {n}: window {fixed[n]:.2f} -> {nx:.2f}, the label stays out of the reel")
+                fixed[n], bl["avoided"] = nx, True
     for name, path in srcs.items():
         f = os.path.basename(orig[name])
         ext = os.path.splitext(path)[1]
@@ -627,7 +639,7 @@ def main():
         r = report[name]
         if name in burned:
             r["labels"] = burned[name]
-            if burned[name].get("kept"):
+            if burned[name].get("kept") and not burned[name].get("avoided"):
                 r["warnings"].append(dict(code="burned_label", message=(
                     "This photo has a label or watermark printed on it, too big to crop off, so the reel shows "
                     "two labels. Upload the original photo, without text on it: the reel adds its own.")))
@@ -636,7 +648,7 @@ def main():
         for wmsg in r["warnings"]:
             print(f"  ! {name}: {wmsg['message']}")
     footage = mezz
-    own = {n: True for n in ("before", "after") if (burned.get(n) or {}).get("kept")}
+    own = {n: True for n in ("before", "after") if (burned.get(n) or {}).get("kept") and not burned[n].get("avoided")}
     if own:
         params["ownLabel"] = own
 
@@ -716,6 +728,10 @@ def main():
     if stack_pair(report, al["ok"]):
         params["stacked"] = True
         params["wideFx"] = {k: round(float(x), 3) for k, x in fixed.items()}   # cards centre where the 9:16 window did
+        # the cards show the whole photo: a label the 9:16 window left out is back in view, so ours stays hidden
+        for n, bl in burned.items():
+            if bl.get("avoided") and n in ("before", "after"):
+                params.setdefault("ownLabel", {})[n] = True
         # the hook's AFTER peek reads the wide after too, framed on it: the 9:16 slice is centred where both visits
         # share structure, which on a cleaning job is often what didn't get cleaned (real roof: the slice sat on
         # the chimney, so the peek promised bricks instead of clean shingles)

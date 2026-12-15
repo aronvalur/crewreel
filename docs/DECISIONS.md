@@ -544,3 +544,16 @@ Every run reads this file and follows it. Reverse a decision only with a written
   subject: a van, a sign). No tesseract -> nothing changes.
 - A label too big to crop stays: our chip for that side is hidden (P.ownLabel) and the crew is told to upload the
   original. One label, theirs, beats two.
+
+## 2026-12-15 — stacked motion, stacked peek, Ad C voice (run 39)
+- **Stacked cards move at constant speed** from the stacked hook's first frame to the end card (motion.js
+  stackPush: 1.035 + 0.011/s, the after card 1.45x faster, capped at 1.12). No eased starts or stops: an eased
+  pull-out meeting an eased push is a visible freeze. Kept small because gallery photos are often ~850 px wide
+  (already ~1.14x in the 968 px card).
+- **The stacked peek reads the wide after**, framed on the wide picture by focus.card_framing (default scoring;
+  ground scoring only for driveway / deck, as elsewhere — ground mode framed lawn on the fence). The 9:16 slice is
+  chosen where both visits share structure, which on a cleaning job is often the part that wasn't cleaned.
+- **Ad C has a voice** (Blain, 89 credits). C holds its hook to 4.2 s and starts its note beat at 9.0 s so each
+  spoken line sits on its own on-screen line; A and B timings unchanged.
+- **Two nightly tasks**: the 00:39 run's patch is applied by the 01:13 run each night it can't push (handoff
+  doc in the Project). Keep doing that until Aron turns one task off.
