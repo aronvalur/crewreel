@@ -876,3 +876,34 @@
 - Tests: +12 (test_labels).
 - Not done: push -> patch `claude/crewreel-patches/run38-2026-12-15.patch`. No ElevenLabs spend.
 - Grade: A- (smaller scope). A visible amateur tell is gone from most real gallery photos.
+
+## 2026-12-15 — run 39 (01:13 "nightly build"; push worked)
+- Applied run 38's patch first (00:39 run, no push): burned-in label cropping, recreated from the Project patch
+  and committed (882da2f); its 12 tests pass here.
+- Self-review (real bank fetched; photo-only roof, drive, pool, stucco rendered; per-frame motion measured; full
+  suite 362 pass / 25 skipped). Weakest: (1) **photo-only stacked reels freeze**: 34 still frames on the real roof
+  (longest 24 = 0.8 s): the hook's eased pull-out met the reveal's eased push at zero speed before the cut, and the
+  reveal's 4 s push left its last second dead still; (2) **the hook's AFTER peek promised the wrong thing**: on the
+  roof it showed a brick chimney under "Black streaks? That's algae." (the 9:16 slice sits where both visits share
+  structure = what wasn't cleaned); (3) **pool's kept AFTER label**: a stray green "A" at the reveal's edge for
+  ~3 s; plus Ad C still silent.
+- Shipped:
+  - **Stacked cards never stop** (all five templates): one constant-rate push from the hook's first frame through
+    the reveal into the end card; the after card pushes 1.45x faster (it comes forward). Real roof photo-only:
+    still frames 34 -> 5 (longest run 24 -> 4 frames, only the end card's settle).
+  - **Stacked peek reads the wide after**, framed on the wide picture (P.peekWide). Real roof: clean shingles
+    beside the streaked before card (was the chimney). Stucco: clean wall.
+  - **Kept labels left out of the slice**: when a label too big to crop sits where a small move of the 9:16 window
+    clears it (≤ .2 of the width), the window moves, our chip comes back, the crew hint goes. Real pool: window
+    .50 -> .43, no stray "A"; AFTER chip back on reveal / peek / end card. Stacked reels keep ownLabel.
+  - **Ad C speaks** (Blain, 89 credits): hook / copy line / note line / offer, each on its own beat (C: hook held to
+    4.2 s, note beat at 9.0 s). Test Ad C on bank reels: -14.3 LUFS. All three ads now have a voice.
+- Tests: full suite **374 pass, 25 skipped** (web not built) (new: test_labels 13 incl. window_clear, 5 never-stop,
+  5 peek, Ad C take timing). Both new stacked tests fail on the old code.
+- Self-check notes that changed direction: (a) ~25 min: measuring frame-to-frame motion (not just looking at a
+  contact sheet) is what showed the freeze; (b) ~1 h 35: the peek fix first looked like a framing-score problem
+  (objectness rewards the chimney) — the experiment showed the 9:16 slice itself was the chimney, so the fix moved
+  to the wide reader instead of retuning scores (ground scoring would have framed lawn on the fence); (c) ~2 h:
+  checked a second set (pool, stucco) so today's changes weren't tuned to one roof; it surfaced the label fix.
+- Grade: A (holds). Every photo-only reel now moves from first frame to end card, the hook shows the promise it
+  states, and all three ads speak. Still no customer footage, not online. ElevenLabs: 89 credits (budget 400).
