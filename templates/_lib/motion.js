@@ -9,6 +9,17 @@ window.M = (() => {
   const prog = (t, a, b) => clamp((t - a) / (b - a));
   const lerp = (a, b, k) => a + (b - a) * k;
   const $ = id => document.getElementById(id);
+  // A photo that kept its own burned-in BEFORE / AFTER label (render/labels.py: too big to crop off) gets no chip of
+  // ours on top: P.ownLabel = { before: true, after: true }. visibility, so the templates' inline opacity can't
+  // bring it back; the chip ids are shared by all five templates, the end card and the peek card.
+  const OWN = { before: "#tagB, .ec-chip.b", after: "#tagA, #peekChip, .ec-chip.a" };
+  const own = (window.PARAMS || {}).ownLabel || {};
+  const ownCss = Object.keys(OWN).filter(k => own[k]).map(k => OWN[k]).join(", ");
+  if (ownCss) {
+    const st = document.createElement("style");
+    st.textContent = ownCss + " { visibility: hidden !important; }";
+    (document.head || document.documentElement).appendChild(st);
+  }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // Split text into word spans (\n = line break). *word* = accent word.
   const words = (el, text) => {

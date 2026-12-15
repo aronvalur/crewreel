@@ -1,0 +1,176 @@
+"""Burned-in text on a contractor's gallery photos: a "BEFORE" / "AFTER" label (or a web address watermark) that
+an app or a previous post stamped onto the picture. Left on, the reel shows two labels on one picture — ours
+(the chip) over or beside theirs — which reads as amateur. Most real before/after photos online carry one (the
+real bank: roof, stucco, siding, door, pool, deck2, fence).
+
+find(): OCR (tesseract, optional: no binary -> no labels found, nothing changes) on two binarised copies (near-white
+text, near-black text) so the photo's texture doesn't drown the letters. Only confident hits count: a word that
+reads as BEFORE / AFTER, or a long confident word (a watermark URL), in the outer band of the picture.
+plan(): the smallest crop off one side per label that clears it, within a budget; a before/after photo pair of
+the same shape shares one crop so the two cards still match and an aligned pair stays aligned.
+"""
+import csv
+import io
+import os
+import shutil
+import subprocess
+import tempfile
+
+import cv2
+import numpy as np
+
+LABEL_WORDS = ("BEFORE", "AFTER")
+MIN_CONF_LABEL = 80        # real labels read at 92-96, noise at <= 75 (bank)
+MIN_CONF_MARK = 85         # a watermark: long word, very confident (SupremeCrete.com 88)
+EDGE = .3                  # a label sits in the outer 30 % of the picture (text in the middle is the subject's own)
+MAX_LOSS = .22             # crop at most this much of the width or of the height
+PAD = .015                 # clear the letters by this much of the side
+
+
+def available():
+    return shutil.which("tesseract") is not None
+
+
+def _similar(word, target):
+    w = "".join(c for c in word.upper() if c.isalpha())
+    if len(w) < 4:
+        return False
+    if w in target or target.startswith(w):          # "BEFO", "EFORE" (first letter clipped) count
+        return True
+    if target[1:].startswith(w):
+        return True
+    # one wrong letter (OCR on a busy background)
+    return len(w) == len(target) and sum(a != b for a, b in zip(w, target)) <= 1
+
+
+def _ocr(bw):
+    fd, path = tempfile.mkstemp(suffix=".png")
+    os.close(fd)
+    try:
+        cv2.imwrite(path, bw)
+        out = subprocess.run(["tesseract", path, "-", "--psm", "11", "tsv"], capture_output=True, text=True,
+                             timeout=60).stdout
+    finally:
+        os.unlink(path)
+    rows = csv.DictReader(io.StringIO(out), delimiter="\t", quoting=csv.QUOTE_NONE)
+    return [(r["text"].strip(), int(r["left"]), int(r["top"]), int(r["width"]), int(r["height"]), float(r["conf"]))
+            for r in rows if r.get("text") and r["text"].strip() and float(r.get("conf") or -1) >= 0]
+
+
+def find(rgb):
+    """[{text, kind: label|mark, box: [x, y, w, h] in source px}] for burned-in text at the picture's edges."""
+    if not available():
+        return []
+    h, w = rgb.shape[:2]
+    s = max(1.0, 1400 / max(h, w))
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    hits = []
+    for m in ((hsv[..., 2] > 205) & (hsv[..., 1] < 50), hsv[..., 2] < 40):
+        bw = np.where(m, 0, 255).astype(np.uint8)
+        bw = cv2.resize(bw, None, fx=s, fy=s, interpolation=cv2.INTER_NEAREST)
+        bw = cv2.copyMakeBorder(bw, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255)
+        for t, x, y, ww, hh, c in _ocr(bw):
+            box = [round((x - 20) / s), round((y - 20) / s), round(ww / s), round(hh / s)]
+            label = c >= MIN_CONF_LABEL and any(_similar(t, L) for L in LABEL_WORDS)
+            mark = not label and c >= MIN_CONF_MARK and sum(ch.isalnum() for ch in t) >= 6
+            if not (label or mark):
+                continue
+            x0, y0, x1, y1 = box[0], box[1], box[0] + box[2], box[1] + box[3]
+            if not (y1 <= h * EDGE or y0 >= h * (1 - EDGE) or x1 <= w * EDGE or x0 >= w * (1 - EDGE)):
+                continue
+            hits.append(dict(text=t, kind="label" if label else "mark", box=box))
+    return hits
+
+
+def _crop_for(box, w, h):
+    """The cheapest single-side crop (fractions l, t, r, b) that clears one box."""
+    x, y, bw, bh = box
+    opts = [((y + bh) / h + PAD, "t"), (1 - y / h + PAD, "b"), ((x + bw) / w + PAD, "l"), (1 - x / w + PAD, "r")]
+    loss, side = min(opts)
+    return side, loss
+
+
+def plan(hits, w, h):
+    """{l, t, r, b} fractions to cut, or None if no hit or if clearing them costs more than MAX_LOSS per axis."""
+    if not hits:
+        return None
+    c = dict(l=0.0, t=0.0, r=0.0, b=0.0)
+    for hit in hits:
+        side, loss = _crop_for(hit["box"], w, h)
+        c[side] = max(c[side], loss)
+    if c["l"] + c["r"] > MAX_LOSS or c["t"] + c["b"] > MAX_LOSS:
+        return None
+    return {k: round(v, 4) for k, v in c.items()}
+
+
+def union(a, b):
+    if a is None or b is None:
+        return a or b
+    u = {k: max(a[k], b[k]) for k in a}
+    return None if u["l"] + u["r"] > MAX_LOSS or u["t"] + u["b"] > MAX_LOSS else u
+
+
+def apply(rgb, c):
+    h, w = rgb.shape[:2]
+    x0, x1 = int(round(c["l"] * w)), w - int(round(c["r"] * w))
+    y0, y1 = int(round(c["t"] * h)), h - int(round(c["b"] * h))
+    return rgb[y0:y1, x0:x1]
+
+
+def _load(path):
+    from PIL import Image, ImageOps
+    return np.asarray(ImageOps.exif_transpose(Image.open(path)).convert("RGB"))
+
+
+def clean_sources(srcs, out_dir, image_ext):
+    """Crop burned-in labels off the photo uploads. srcs: {name: path}. Returns (new srcs, report {name: info}):
+    a cleaned copy (PNG, lossless) replaces each photo that had a clearable label; a photo whose label can't be
+    cleared within budget keeps it and gets info["kept"] (the crew hint says to upload the original)."""
+    if not available():
+        return srcs, {}
+    found, imgs = {}, {}
+    for name, p in srcs.items():
+        if not p.lower().endswith(image_ext):
+            continue
+        try:
+            a = _load(p)
+        except Exception:
+            continue
+        hits = find(a)
+        if hits:
+            imgs[name], found[name] = a, hits
+    if not found:
+        return srcs, {}
+    crops = {n: plan(found[n], imgs[n].shape[1], imgs[n].shape[0]) for n in found}
+    # a photo pair of one shape (within 3 % aspect) shares the crop: the stacked cards stay the same size and an
+    # aligned pair keeps its registration
+    pair = [n for n in ("before", "after") if n in srcs and srcs[n].lower().endswith(image_ext)]
+    if len(pair) == 2 and any(n in found for n in pair):
+        dims = {}
+        for n in pair:
+            dims[n] = imgs[n].shape[:2] if n in imgs else _load(srcs[n]).shape[:2]
+        ar = [dims[n][1] / dims[n][0] for n in pair]
+        if abs(ar[0] / ar[1] - 1) < .03:
+            u = union(crops.get("before"), crops.get("after")) if all(crops.get(n) or n not in found for n in pair) \
+                else None
+            if u is not None:
+                for n in pair:
+                    if n not in imgs:
+                        imgs[n] = _load(srcs[n])
+                    crops[n] = u
+    os.makedirs(out_dir, exist_ok=True)
+    from PIL import Image
+    new, info = dict(srcs), {}
+    for n, c in crops.items():
+        entry = dict(found=[dict(text=x["text"], kind=x["kind"], box=x["box"]) for x in found.get(n, [])])
+        if c is None:
+            if n in found:
+                entry["kept"] = True
+                info[n] = entry
+            continue
+        out = os.path.join(out_dir, n + ".png")
+        Image.fromarray(np.ascontiguousarray(apply(imgs[n], c))).save(out)
+        new[n] = out
+        entry["crop"] = c
+        info[n] = entry
+    return new, info

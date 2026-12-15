@@ -857,3 +857,22 @@
 - Grade: A (holds; arguably the best run in a while). The reveal of every gallery-photo job is visibly better, a
   trial user can get a reel from their camera roll, and two of three ads now have a voice. Still no customer
   footage, not online. ElevenLabs: 202 credits / 399 chars (budget 400).
+
+## 2026-12-15 — run 38 (00:39 "daily build"; NO push access -> patch in the Project, applied by run 39)
+- Self-review (real bank fetched; photo-only roof + driveway rendered, contact sheets + full-res frames). Weakest:
+  (1) **two labels on one picture**: most real gallery photos carry a burned-in BEFORE / AFTER (roof, stucco,
+  siding, door, fence, deck2, pool) or a watermark (drive: SupremeCrete.com), and the reel put its own chip right on
+  top (roof: "BEFORE" chip over a giant "BEFORE"). Every bank reel so far had it; a contractor's camera roll will
+  too. (2) photo-only reels spend ~35 % on the end card (roof 3 s of 10.8 s, ~1 s of an empty card between the hook
+  fading and the reveal); (3) Ad C still silent.
+- Shipped:
+  - **render/labels.py**: finds burned-in labels / watermarks (tesseract on binarised copies, edge band, confident
+    words only; ~1 s per set) and crops them off before anything else sees the photo (pair window, ingest, wide
+    readers, poster). Pair shares one crop. Bank: roof, stucco, siding, door, fence, drive cleared; 0 false
+    positives on deck / windows / the noisy textures.
+  - Too big to crop (deck2 before, pool after): kept, our chip for that side hidden (P.ownLabel via motion.js, all
+    templates), crew hint "upload the original photo, without text".
+  - CI / render workflows install tesseract-ocr; README notes it as optional.
+- Tests: +12 (test_labels).
+- Not done: push -> patch `claude/crewreel-patches/run38-2026-12-15.patch`. No ElevenLabs spend.
+- Grade: A- (smaller scope). A visible amateur tell is gone from most real gallery photos.

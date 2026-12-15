@@ -3,7 +3,7 @@
 Your crew films the job, and you get back an agency-quality reel that brings in quote requests.
 
 ## Render a reel locally
-Needs: Python 3.11+ (numpy, opencv-python, pillow, pytest), Node 20+ with `playwright` (Chromium), ffmpeg.
+Needs: Python 3.11+ (numpy, opencv-python, pillow, pytest), Node 20+ with `playwright` (Chromium), ffmpeg; optional `tesseract` (crops burned-in BEFORE/AFTER labels off gallery photos).
 
 ```sh
 python scripts/gen_placeholder.py pavers footage/driveway     # test footage only, never for customers

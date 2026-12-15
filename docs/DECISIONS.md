@@ -534,3 +534,13 @@ Every run reads this file and follows it. Reverse a decision only with a written
   line follows .7 s later. Reels run ~9.5–11 s. Reason: a trial user's fastest first reel is a before + after
   already on their phone; requiring a process clip meant "go film a job first". The Film flow still asks for the
   process shots and they still make the better reel (motion, sound, the method line).
+
+## 2026-12-15 — burned-in labels (run 38)
+- Gallery photos stamped "BEFORE" / "AFTER" (or a watermark URL) are cropped clean before ingest, not inpainted:
+  inpainting a 200 px word leaves a smudge and edits the real picture; a crop only removes an edge. Cheapest single
+  side per label, ≤ 22 % of the width or height; a same-shape before/after pair shares one crop (matching stacked
+  cards, aligned pairs stay registered). Detection: tesseract on near-white and near-black binarised copies,
+  confident (≥ 80) BEFORE/AFTER-like words or ≥ 85 long words, outer 30 % only (text in the middle belongs to the
+  subject: a van, a sign). No tesseract -> nothing changes.
+- A label too big to crop stays: our chip for that side is hidden (P.ownLabel) and the crew is told to upload the
+  original. One label, theirs, beats two.

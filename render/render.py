@@ -24,6 +24,7 @@ import focus
 import boards
 import panes
 import ingest
+import labels
 import match
 import stabilize
 import still as photo
@@ -584,7 +585,19 @@ def main():
     mezz = os.path.join(work, "mezz")
     os.makedirs(mezz, exist_ok=True)
     report = {}
-    srcs = {os.path.splitext(f)[0]: os.path.join(args.footage, f) for f in sorted(os.listdir(args.footage))}
+    srcs = {}
+    for f in sorted(os.listdir(args.footage)):          # first file per name wins (as ingest always did)
+        srcs.setdefault(os.path.splitext(f)[0], os.path.join(args.footage, f))
+    orig = dict(srcs)
+    # gallery photos often carry a burned-in BEFORE / AFTER label or a watermark: crop it off (render/labels.py)
+    try:
+        srcs, burned = labels.clean_sources(srcs, os.path.join(work, "clean"), ingest.IMAGE_EXT)
+    except Exception as e:                            # never let the clean-up sink a render
+        burned = {}
+        print("labels: skipped,", e)
+    for n, b in burned.items():
+        print(f"labels {n}: " + ", ".join(x["text"] for x in b["found"])
+              + (f" -> crop {b['crop']}" if b.get("crop") else " -> kept (too big to crop)"))
     # landscape before + after: one still window on the same piece of surface in both (not two action crops)
     fixed = {}
     if "before" in srcs and "after" in srcs:
@@ -601,20 +614,30 @@ def main():
             fixed = {k: x for k, x in zip(("before", "after"), pw) if x is not None}
             if fixed:
                 print("pair window:", " ".join(f"{k} x={x:.2f}" for k, x in fixed.items()))
-    for f in sorted(os.listdir(args.footage)):
-        name, ext = os.path.splitext(f)
+    for name, path in srcs.items():
+        f = os.path.basename(orig[name])
+        ext = os.path.splitext(path)[1]
         if ext.lower() not in (".mp4", ".mov", ".m4v", ".webm", ".mkv") + ingest.IMAGE_EXT or name in report:
             continue
         out = os.path.join(mezz, name + (".png" if ext.lower() in ingest.IMAGE_EXT else ".mp4"))
-        report[name] = ingest.ingest(os.path.join(args.footage, f), out, max_seconds=30, fixed_x=fixed.get(name),
+        report[name] = ingest.ingest(path, out, max_seconds=30, fixed_x=fixed.get(name),
                                      fit=name.startswith("action"))
-        report[name]["src"] = os.path.abspath(os.path.join(args.footage, f))
+        report[name]["src"] = os.path.abspath(path)
         r = report[name]
+        if name in burned:
+            r["labels"] = burned[name]
+            if burned[name].get("kept"):
+                r["warnings"].append(dict(code="burned_label", message=(
+                    "This photo has a label or watermark printed on it, too big to crop off, so the reel shows "
+                    "two labels. Upload the original photo, without text on it: the reel adds its own.")))
         print(f"ingest {f}: {r['kind']} hdr={r.get('hdr', False)} crop={r['crop']} pan={'yes' if r.get('pan') else 'no'}"
               + (f" framed={r['framed']}" if r.get("framed") else ""))
         for wmsg in r["warnings"]:
             print(f"  ! {name}: {wmsg['message']}")
     footage = mezz
+    own = {n: True for n in ("before", "after") if (burned.get(n) or {}).get("kept")}
+    if own:
+        params["ownLabel"] = own
 
     # 2. alignment first: the template needs to know whether a split reveal is possible
     b, a = find_clip(footage, "before"), find_clip(footage, "after")
