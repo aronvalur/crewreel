@@ -1,6 +1,7 @@
 """Stacked before/after (run 37): landscape before/after that would be soft at full bleed are shown whole as two
 cards, read from native-aspect copies; the after card grows into the end card's proof card."""
 import json, os, subprocess, sys
+import pytest
 import numpy as np
 import cv2
 
@@ -199,3 +200,42 @@ def test_stacked_hook_opens_on_the_before_card_and_carries_into_the_reveal():
         assert r["reveal"] and max(abs(a - b) for a, b in zip(last["box"], r["reveal"]["box"])) < 1.5, (tpl, last, r["reveal"])
         assert abs(last["zoom"] - r["reveal"]["zoom"]) < .01, (tpl, last["zoom"], r["reveal"]["zoom"])
 
+
+
+PUSH_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, params] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + tpl);
+  console.log(JSON.stringify(await p.evaluate(() => {
+    const z = src => { const c = window.__plan.layers.find(l => l.src === src && l.box); return c ? c.zoom : null; };
+    const out = [];
+    // sample until the before card leaves (the end card's entrance takes it): every template's reveal end
+    for (let t = .05; t < META.duration; t += .1) { seek(t); const zb = z('before@wide');
+      // the end card's proof tiles are their own before@wide layers on their own framing: stop there
+      if (out.length && (zb === null || zb < out[out.length - 1][1] - .01)) break;
+      out.push([+t.toFixed(2), zb, z('after@wide')]); }
+    return out;
+  })));
+  await b.close();
+})();"""
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "windows", "deck"])
+def test_stacked_photo_only_cards_never_stop(tpl):
+    """Run 39: a photo-only stacked reel is one constant push from the first frame to the end card. It used to
+    freeze where the hook's eased pull-out met the reveal's eased push (real roof: ~0.6 s still) and sat dead still
+    for the reveal's last second. Every 0.1 s step the before card moves; the after card moves faster; small zoom."""
+    base = {"aligned": False, "stacked": True, "stackHook": True, "closeScale": .35, "noProcess": True,
+            "proofBefore": {"fx": .5, "fy": .5, "zoom": 1.12}, "proofAfter": {"fx": .5, "fy": .5, "zoom": 1.12}}
+    r = json.loads(subprocess.run(["node", "-e", PUSH_JS, json.dumps([f"{ROOT}/templates/{tpl}/index.html", base])],
+                                  capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    zb = [(t, b) for t, b, _ in r if b is not None]
+    assert len(zb) > 40, (tpl, len(zb))
+    for (t0, a), (t1, b) in zip(zb, zb[1:]):
+        assert b - a > .0005, (tpl, t0, a, b)                   # never a still step
+    assert 1.0 <= zb[0][1] < 1.02 and zb[-1][1] <= 1.12, (tpl, zb[0], zb[-1])
+    za = [(t, a, b) for t, b, a in r if a is not None and b is not None]
+    assert za and za[-1][1] > za[-1][2], (tpl, za[-1])          # the after comes forward

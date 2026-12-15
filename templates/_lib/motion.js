@@ -153,26 +153,34 @@ window.M = (() => {
     return { k, before: [G.x, yb, G.w, G.h], after: [G.x, ya, G.w, G.h], gap: [G.top + G.h, G.gap] };
   };
   // t0 = reveal section start, tc = the reveal cut, ft = footage time, fx = { before, after }, text = has a result line
+  // Push: one constant-rate push from the stacked hook's first frame to the end card (run 39). It used to be a
+  // pull-out in the hook (eased to a stop) and an eased 4 s push in the reveal: the two met at zero speed (real
+  // roof, photo-only: ~0.6 s frozen before the cut) and the reveal sat dead still for its last second. Constant
+  // speed never stops; the after card pushes a little faster than the before (depth: the result comes forward).
+  // Kept small: gallery photos are often ~850 px wide, already ~1.14x in a 968 px card.
+  const STACK_PUSH = { at0: 1.035, rate: .011, after: 1.45, max: 1.12 };
+  const stackPush = (t, t0, after) => clamp(STACK_PUSH.at0 + STACK_PUSH.rate * (after ? STACK_PUSH.after : 1) * (t - t0),
+                                            1, STACK_PUSH.max);
   const stack = (P, t, t0, tc, ft, fx, text) => {
     const g = stackBoxes(P, t, tc, text), F = fx || {}, layers = [];
-    const push = 1 + .04 * inOutSine(prog(t, t0, t0 + 4));     // slow push: the cards never sit dead still
-    const card = (src, box, f) => {
+    const zb = stackPush(t, t0, false), za = stackPush(t, Math.max(t0, tc), true);   // the after starts on its cut
+    const card = (src, box, f, zoom) => {
       layers.push({ color: '#000000', alpha: .45, box: [box[0], box[1] + 24, box[2], box[3]], radius: STACK.r + 6, boxFeather: 60 });
-      layers.push({ src, t: ft, box, radius: STACK.r, zoom: push, fx: f === undefined ? .5 : f, fy: .5, feather: 1.5 });
+      layers.push({ src, t: ft, box, radius: STACK.r, zoom, fx: f === undefined ? .5 : f, fy: .5, feather: 1.5 });
     };
     layers.push({ src: t < tc ? 'before' : 'after', t: ft, zoom: 1.12, blur: 64, tone: { luma: 34, sat: 1.35, fall: .4, lift: P.accent } });
-    card('before@wide', g.before, F.before);
-    if (g.k > 0 && g.after[1] < 1920) card('after@wide', g.after, F.after);
-    return { layers, before: g.before, after: g.after, gap: g.gap, k: g.k, zoom: push };
+    card('before@wide', g.before, F.before, zb);
+    if (g.k > 0 && g.after[1] < 1920) card('after@wide', g.after, F.after, za);
+    return { layers, before: g.before, after: g.after, gap: g.gap, k: g.k, zoom: za, zoomB: zb };
   };
   // Stacked hook (P.stackHook: stacked and the sources are very low-res, so a full-bleed hook is a ~4-5x blow-up —
   // the first frame a viewer judges). The before opens as the same card the reveal uses, in the same spot (the
-  // process card's), sharp and whole, over its own dark blurred copy; a slow pull-out (1.06 -> 1.0) lands exactly
-  // on the reveal's first framing, so a reel with no process shots carries the card straight into the reveal.
+  // process card's), sharp and whole, over its own dark blurred copy; the stack's constant push (stackPush) is already
+  // moving and lands on the reveal's first framing at full speed, so a reel with no process shots carries the card straight into the reveal.
   // The hook line sits above it (calmZone -> top); the peek card still promises the after.
   const stackHook = (P, t, end, ft, text) => {
     const G = stackGeo(P, text), box = [G.x, STACK.mid - G.h / 2, G.w, G.h];
-    const zoom = 1.06 - .06 * inOutSine(prog(t, 0, end)), fx = (P.wideFx || {}).before;
+    const zoom = stackPush(t, end, false), fx = (P.wideFx || {}).before;   // the reveal's push, already moving
     return [{ src: 'before', t: ft, zoom: 1.12, blur: 64, tone: { luma: 34, sat: 1.35, fall: .4, lift: P.accent } },
             { color: '#000000', alpha: .45, box: [box[0], box[1] + 24, box[2], box[3]], radius: STACK.r + 6, boxFeather: 60 },
             { src: 'before@wide', t: ft, box, radius: STACK.r, zoom, fx: fx === undefined ? .5 : fx, fy: .5, feather: 1.5 }];
@@ -194,7 +202,7 @@ window.M = (() => {
     EndCard.from(last.after, STACK.r, { after: 'after@wide', before: 'before@wide', fxA: fa, fxB: fb });
     const L = EndCard.layers(t, start, { src: 'after@wide', t: ft, zoom: last.zoom, fx: fa, fy: .5 });
     const k = 1 - EndCard.entrance(t, start);
-    if (k > .002) L.push({ src: 'before@wide', t: ft, box: last.before, radius: STACK.r, zoom: last.zoom, fx: fb, fy: .5,
+    if (k > .002) L.push({ src: 'before@wide', t: ft, box: last.before, radius: STACK.r, zoom: last.zoomB || last.zoom, fx: fb, fy: .5,
                            feather: 1.5, alpha: k });
     return L;
   };
