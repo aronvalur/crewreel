@@ -252,10 +252,12 @@ window.M = (() => {
     Object.assign(ring.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: r + 'px', opacity: k });
     chip.style.left = (x + 16) + 'px'; chip.style.top = (y + h - 16 - chip.offsetHeight) + 'px';
     chip.style.opacity = k * outExpo(prog(t, start + .25, start + .65));
-    const f = P.proofAfter || P.proof || { fx: .5, fy: .55, zoom: 1.12 };
+    // stacked reels: the wide after, framed on it by the renderer (P.peekWide), not the 9:16 slice (run 39)
+    const wide = P.stacked && P.peekWide;
+    const f = wide || P.proofAfter || P.proof || { fx: .5, fy: .55, zoom: 1.12 };
     // shadow a touch wider than the card + deeper: concrete-on-concrete (after card over the before) needs it to read
     return [{ color: '#000000', alpha: .55 * k, box: [x - 8, y + 12, w + 16, h + 14], radius: r + 8, boxFeather: 40 },
-            { src: 'after', t, box, radius: r, zoom: (f.zoom || 1.12) + .04 * prog(t, start, end), fx: f.fx, fy: f.fy,
+            { src: wide ? 'after@wide' : 'after', t, box, radius: r, zoom: (f.zoom || 1.12) + .04 * prog(t, start, end), fx: f.fx, fy: f.fy,
               feather: 1.5, alpha: k }];
   };
   // The stock VO take says each template's default hook / method / result. When the crew rewrote one of those

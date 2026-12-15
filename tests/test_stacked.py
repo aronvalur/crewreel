@@ -239,3 +239,36 @@ def test_stacked_photo_only_cards_never_stop(tpl):
     assert 1.0 <= zb[0][1] < 1.02 and zb[-1][1] <= 1.12, (tpl, zb[0], zb[-1])
     za = [(t, a, b) for t, b, a in r if a is not None and b is not None]
     assert za and za[-1][1] > za[-1][2], (tpl, za[-1])          # the after comes forward
+
+
+PEEK_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, params] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + tpl);
+  console.log(JSON.stringify(await p.evaluate(() => {
+    seek(Math.min(1.8, T.hook - .4));
+    return window.__plan.layers.filter(l => l.box && l.radius === 32 * (l.box[2] / 340) || (l.box && Math.abs(l.box[2] / l.box[3] - 340 / 480) < .02))
+      .filter(l => l.src).map(l => ({ src: l.src, fx: l.fx, zoom: l.zoom }));
+  })));
+  await b.close();
+})();"""
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "windows", "deck"])
+def test_stacked_peek_reads_the_wide_after(tpl):
+    """Run 39: a stacked reel's AFTER peek is framed on the wide after (P.peekWide), not on the 9:16 slice — the
+    slice sits where the visits share structure, often what wasn't cleaned (real roof: a brick chimney under
+    'Black streaks? That's algae.'). Unstacked reels keep the 9:16 after."""
+    base = {"aligned": False, "stacked": True, "stackHook": True, "closeScale": .35, "noProcess": True,
+            "proofBefore": {"fx": .5, "fy": .5, "zoom": 1.12}, "proofAfter": {"fx": .3, "fy": .5, "zoom": 1.12},
+            "peekWide": {"fx": .56, "fy": .5, "zoom": 1.0}}
+    run = lambda p: json.loads(subprocess.run(["node", "-e", PEEK_JS, json.dumps([f"{ROOT}/templates/{tpl}/index.html", p])],
+                                              capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    pk = run(base)
+    assert pk and all(l["src"] == "after@wide" and l["fx"] == .56 and l["zoom"] < 1.05 for l in pk), (tpl, pk)
+    flat = {k: v for k, v in base.items() if k not in ("stacked", "stackHook", "peekWide")}
+    pk = run(flat)
+    assert pk and all(l["src"] == "after" and l["fx"] == .3 for l in pk), (tpl, pk)

@@ -412,6 +412,7 @@ def passes_alpha(p):
 
 
 _FRONTS = {}
+PEEK_ASPECT = 340 / 480        # motion.js PEEK (w / h)
 GROUND = ("driveway", "deck")   # templates whose subject is the ground: end-card framing aims at the surface
 RUN_WET = .16   # how much a run of water darkens the dirty surface it runs over (it wets the grime, it doesn't clean it)
 
@@ -715,6 +716,19 @@ def main():
     if stack_pair(report, al["ok"]):
         params["stacked"] = True
         params["wideFx"] = {k: round(float(x), 3) for k, x in fixed.items()}   # cards centre where the 9:16 window did
+        # the hook's AFTER peek reads the wide after too, framed on it: the 9:16 slice is centred where both visits
+        # share structure, which on a cleaning job is often what didn't get cleaned (real roof: the slice sat on
+        # the chimney, so the peek promised bricks instead of clean shingles)
+        try:
+            wa = wide_first_frame(report["after"])
+            vw = PEEK_ASPECT * wa.shape[0] / wa.shape[1]
+            if vw < 1:
+                gnd = os.path.basename(os.path.normpath(args.template)) in GROUND
+                pk = focus.card_framing(wa, 1.0, view_w=vw, view_h=1.0, shade=True, ground=gnd)
+                params["peekWide"] = dict(fx=pk["fx"], fy=pk["fy"], zoom=1.0)
+                print(f"stacked: peek on the wide after at x={pk['fx']:.2f}")
+        except Exception as e:                        # the peek falls back to the 9:16 after
+            print("stacked: peek framing skipped,", e)
         # very low-res: the full-bleed hook would be a 4-5x blow-up too -> the hook opens on the before card
         if min(report["before"]["src_px"], report["after"]["src_px"]) < STACK_HOOK_PX:
             params["stackHook"] = True
