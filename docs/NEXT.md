@@ -17,8 +17,9 @@
    (solved for registered and stacked pairs). Judge on real footage first.
 7. In-place card: deck could wipe board by board and windows pane by pane when seams / panes are found on the
    registered picture (boards.seams / panes.grid on the wide copies); today deck rinses, windows get one pull.
-8. Driveway stacked (two cards): the "Same morning." caption sits on the after card; give it the gap like the others.
-9. Photo-only end card share (~28 %). Scrim floor 0.3 by eye on a real phone under IG's own bottom UI.
-10. Real-footage bank: wanted same-spot pairs above all (Openverse searched in run 40: nothing new under CC BY /
+8. Photo-only end card share (~28 %). Scrim floor 0.3 by eye on a real phone under IG's own bottom UI.
+9. Real-footage bank: wanted same-spot pairs above all (Openverse searched in run 40: nothing new under CC BY /
    BY-SA), a dirty -> clean windows pair, a moving driveway clip with sound. Later: style cards with thumbnails,
    landing showcase + OG image, email alerts once a Resend domain exists, music by ear, Stripe.
+10. Full suite takes ~13 min on 2 cores: run the Playwright template tests in parallel (pytest-xdist) so a run can afford
+   it more often.

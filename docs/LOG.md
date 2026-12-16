@@ -930,11 +930,14 @@
   - **Stacked reels with process shots: the after arrives .9 s in** (was ~2.3 s of the before alone), 1.2 s shorter.
   - Collage hairlines shaved off before/after photos; end-card name keeps its descenders; long hooks / result lines
     shrink to fit above or between the cards (a 3-4 line hook ran over the picture).
+  - Driveway's "Same morning." caption sits between / above the cards instead of on the clean concrete.
   - New reel page says a past job's photos work, and that same-place photos are cleaned on screen.
-- Tests: new test_registered (46), match.level, goldens for the in-place card. TESTLINE
+- Tests: full suite **432 pass, 5 skipped** (web built and run); CI green. New: test_registered (37), match.level,
+  goldens for the in-place card.
 - Evidence and its limits: only **one** real same-spot pair exists in the bank (siding). Recall measured on 8 real
   photos with synthetic grime + a step aside: 18 / 24 register; the misses are featureless stucco / concrete, which
-  fall back to two cards. All 9 real different-spot pairs (+ 2 new ones) are rejected, incl. the washer who moved.
+  fall back to two cards. The 8 real pairs shot from different
+  spots (+ 2 new ones) are rejected, and so is the windows pair, where the washer moved between the photos.
 - Self-check notes that changed direction: (a) ~25 min: the deck2 pair looked aligned in the first experiment; a tile
   check showed parallax, so the gate went up instead of down; (b) ~50 min: the first in-place render was technically
   right and looked wrong (a grey lane) -> the light match, not the wipe, was the problem; (c) ~1 h 10: upscaled siding
