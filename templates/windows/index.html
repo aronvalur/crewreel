@@ -94,13 +94,16 @@ const TEASE = GRID ? (() => {
   const c = PANES.findIndex(p => f.fx >= XS[p.c] && f.fx <= XS[p.c + 1] && f.fy >= YS[p.r] && f.fy <= YS[p.r + 1]);
   return c < 0 ? 0 : c;
 })() : null;
-const TC = P.noProcess && !P.aligned ? T.action + .6 : W1 - .05;                    // the reveal's impact; unaligned footage cuts here
+// a gallery pair that lines up as a whole picture is cleaned in place, in its card (motion.js regWipe; null otherwise)
+const RW = M.regWipe(P, { kind: "squeegee", at: T.action, w0: W0, w1: W1, seed: 0, fx: M.focusAt(P, 0, { fx: .5 }).fx });
+const TC = RW ? RW.impact : P.noProcess && !P.aligned ? T.action + .6 : W1 - .05;                    // the reveal's impact; unaligned footage cuts here
 // (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
 const TAGS_OUT = P.aligned ? W1 - .1 : W1 + .7;   // after a cut the AFTER tag needs a moment to be read
+M.syncVo(P, T.action, T.reveal, TC);          // unaligned: the result line lands with the after
 window.META = { fps: 30, duration: T.total, sources: M.sourcesFor(P, ["before", "after", "action1", "action2"]),
-  cuts: [T.hook, T.a1, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [W1 - .05], vo: P.vo,
+  cuts: [T.hook, T.a1, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [P.aligned ? W1 - .05 : TC], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
-  poster: P.aligned ? (NP > 1 ? W0 + Math.floor(NP / 2) * STAG + BD * .5 : W0 + .55 * SPAN) : T.reveal - .6,
+  poster: P.aligned ? (NP > 1 ? W0 + Math.floor(NP / 2) * STAG + BD * .5 : W0 + .55 * SPAN) : RW ? RW.poster : T.reveal - .6,
   sfx: (TEASE !== null ? [{ at: TZ.at, dur: TZ.dur, kind: "squeegee" }] : [{ at: Math.min(1, T.hook * .38) - .08, dur: .45, kind: "peek" }]).concat(NP > 1 ? PANES.map((_, i) => ({ at: W0 + i * STAG, dur: BD, kind: "squeegee" })).filter((_, i) => i !== TEASE) : [{ at: W0, dur: W1 - W0, kind: "squeegee" }])
     .concat(P.aligned && (P.focus || []).length && P.closeScale === undefined ? [{ at: CW0, dur: CSPAN, kind: "squeegee" }] : []) };
 // footage cut -> screen fraction under a layer's zoom toward (fx, fy) (same crop as the compositor)
@@ -167,7 +170,7 @@ function closeView() {
 }
 const pushAt = t => 1.02 + .05 * inOutSine(prog(t, W1, T.reveal));
 // unaligned: no tool sound over a still before; one whoosh into the zoom-through cut
-if (!P.aligned) META.sfx = [{ at: Math.min(1, T.hook * .38) - .08, dur: .45, kind: "peek" }, { at: TC - .32, dur: .55, kind: "whoosh" }];
+if (!P.aligned) META.sfx = RW ? RW.sfx : [{ at: Math.min(1, T.hook * .38) - .08, dur: .45, kind: "peek" }, { at: TC - .32, dur: .55, kind: "whoosh" }];
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;
@@ -302,7 +305,7 @@ window.seek = function (t) {
   if (STK && inRev && window.__stack)                  // stacked: each card keeps its chip through the reveal
     M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * (1 - prog(t, T.reveal - .3, T.reveal)));
 
-  M.riseWords(bigWords, t, P.noProcess && !P.aligned ? TC + .7 : W1 + .25, { out: T.reveal, outDur: .3 });
+  M.riseWords(bigWords, t, RW ? RW.w1 + .15 : P.noProcess && !P.aligned ? TC + .7 : W1 + .25, { out: T.reveal, outDur: .3 });
   $("big").style.display = inRev ? "block" : "none";
   if (STK && inRev && window.__stack) M.stackText($("big"), window.__stack);   // between the cards
 

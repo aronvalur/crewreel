@@ -182,6 +182,39 @@ def stack_pair(report, aligned):
     return min(b.get("src_px", 1), a.get("src_px", 1)) < STACK_PX
 
 
+def register_photos(report, burned):
+    """Line up a soft landscape before/after photo pair as whole pictures (align.register_wide). On success the
+    native-aspect copies ('before@wide' / 'after@wide') become the registered, colour-matched crops -> dict(tiles,
+    cover, kind, size, focus, match); None when the photos weren't taken from the same spot, or for video (a handheld
+    clip drifts off a still registration)."""
+    rb, ra = report["before"], report["after"]
+    if os.environ.get("CREWREEL_NO_REGISTER") or not (rb.get("wide") and ra.get("wide")):
+        return None
+    wb, wa = wide_first_frame(rb), wide_first_frame(ra)
+
+    def avoid(n, r, im):
+        bl = burned.get(n) or {}
+        if not bl.get("kept"):
+            return []
+        k, (x0, y0) = im.shape[1] / r["src_size"][0], r["crop"][:2]
+        return [((x - x0) * k, (y - y0) * k, w * k, h * k) for x, y, w, h in (f["box"] for f in bl["found"])]
+    reg = align.register_wide(wb, wa, avoid("before", rb, wb), avoid("after", ra, wa))
+    if not reg:
+        return None
+    fb, fa = reg["before"], reg["after"]
+    cm = match.estimate(fb, fa, registered=True) if not os.environ.get("CREWREEL_NO_MATCH") else dict(before_lut=None, after_lut=None, why="off")
+    fb, fa = match.apply(fb, cm["before_lut"]), match.apply(fa, cm["after_lut"])
+    for r, f in ((rb, fb), (ra, fa)):
+        Image.fromarray(np.ascontiguousarray(f)).save(r["wide"])
+        r["wide_size"] = [f.shape[1], f.shape[0]]
+    for n in ("before", "after"):                     # the shared rectangle was cut around any kept label
+        if (burned.get(n) or {}).get("kept"):
+            burned[n]["avoided"] = True
+            report[n]["warnings"] = [w for w in report[n].get("warnings", []) if w["code"] != "burned_label"]
+    return dict(tiles=reg["tiles"], cover=reg["cover"], kind=reg["kind"], size=rb["wide_size"],
+                focus=focus.change_points(fb, fa), match=cm["why"])
+
+
 def needed_seconds(plan, name):
     """Latest clip time a template asks of source `name` (how long the crew's clip must be)."""
     ts = [L.get("t", 0) for fp in plan["frames"] for L in fp["layers"] if L.get("src") == name]
@@ -648,15 +681,27 @@ def main():
         for wmsg in r["warnings"]:
             print(f"  ! {name}: {wmsg['message']}")
     footage = mezz
-    own = {n: True for n in ("before", "after") if (burned.get(n) or {}).get("kept") and not burned[n].get("avoided")}
-    if own:
-        params["ownLabel"] = own
-
     # 2. alignment first: the template needs to know whether a split reveal is possible
     b, a = find_clip(footage, "before"), find_clip(footage, "after")
     al = align.plan_alignment(first_frame(b), first_frame(a)) if b and a else dict(ok=False, zoom=1, score=0)
+    # a soft landscape photo pair that lines up as a whole picture is cleaned in place in its card: better than two
+    # cards, and better than a 3-5x blown-up 9:16 slice even when the slices align
+    reg = None
+    if b and a and stack_pair(report, False):
+        try:
+            reg = register_photos(report, burned)
+        except Exception as e:                        # never let it sink a render: stacked cards still work
+            print("registered: skipped,", e)
+    if reg:
+        al = dict(before=None, after=None, zoom=1.0, score=reg["tiles"], ok=False, kind=None)
+        params["registered"] = dict(aspect=round(reg["size"][0] / reg["size"][1], 4))
+        print(f"registered: the whole photos line up (tiles {reg['tiles']:.2f}, {reg['cover']:.0%} of the width, "
+              f"{reg['kind']}) -> cleaned in place; colour match: {reg['match']}")
+    own = {n: True for n in ("before", "after") if (burned.get(n) or {}).get("kept") and not burned[n].get("avoided")}
+    if own:
+        params["ownLabel"] = own
     params["aligned"] = bool(al["ok"])
-    if b and a and not al["ok"] and "after" in report:
+    if b and a and not al["ok"] and not reg and "after" in report:
         # the one re-shoot tip that changes the reel the most: lined-up visits get the wipe / rinse / squeegee reveal
         report["after"].setdefault("warnings", []).append(dict(code="not_lined_up", message=(
             "The after wasn't filmed from the same spot as the before, so the reel cuts from one to the other. "
@@ -719,7 +764,7 @@ def main():
                                                  near_fy=tile["fy"], inside=(tile["fx"], tile["fy"], 1 / za, focus.TILE_H / za))
             print("card:", f"after ({tile['fx']:.2f},{tile['fy']:.2f}) x{za:.2f}", f"before ({pb['fx']:.2f},"
                   f"{pb['fy']:.2f}) x{zb:.2f}", f"matched s={off[0]:.2f}" if off else "own framing")
-        params["focus"] = focus.detail_points(fr)       # close-ups on real detail, not a fixed (maybe blown-out) spot
+        params["focus"] = reg["focus"] if reg else focus.detail_points(fr)       # close-ups on real detail, not a fixed (maybe blown-out) spot
         print("focus (after only):", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
     # close-ups that would show nothing: a punch-in on blank clean surface (unaligned, no detail found) or on a
     # low-res upload (mush at 1.6x) becomes a calm result hold (templates: M.close)
@@ -727,10 +772,10 @@ def main():
     soft = (report.get("after") or {}).get("src_px", 1) < .55
     if stack_pair(report, al["ok"]):
         params["stacked"] = True
-        params["wideFx"] = {k: round(float(x), 3) for k, x in fixed.items()}   # cards centre where the 9:16 window did
+        params["wideFx"] = {} if reg else {k: round(float(x), 3) for k, x in fixed.items()}   # cards centre where the 9:16 window did
         # the cards show the whole photo: a label the 9:16 window left out is back in view, so ours stays hidden
         for n, bl in burned.items():
-            if bl.get("avoided") and n in ("before", "after"):
+            if bl.get("avoided") and n in ("before", "after") and not reg:   # (registered: cut around the label)
                 params.setdefault("ownLabel", {})[n] = True
         # the hook's AFTER peek reads the wide after too, framed on it: the 9:16 slice is centred where both visits
         # share structure, which on a cleaning job is often what didn't get cleaned (real roof: the slice sat on
@@ -746,7 +791,7 @@ def main():
         except Exception as e:                        # the peek falls back to the 9:16 after
             print("stacked: peek framing skipped,", e)
         # very low-res: the full-bleed hook would be a 4-5x blow-up too -> the hook opens on the before card
-        if min(report["before"]["src_px"], report["after"]["src_px"]) < STACK_HOOK_PX:
+        if reg or min(report["before"]["src_px"], report["after"]["src_px"]) < STACK_HOOK_PX:
             params["stackHook"] = True
             print("stacked: the hook opens on the before card too (full bleed would be soft)")
         # the crew's hint says what the reel did and how to get the full-screen reveal next time (the generic
@@ -754,6 +799,9 @@ def main():
         for name in ("before", "after"):
             report[name]["warnings"] = [w for w in report[name].get("warnings", []) if w["code"] not in ("low_res", "landscape")]
         report["after"]["warnings"].append(dict(code="stacked", message=(
+            "Nice: the before and after were taken from the same spot, so the reel cleans the photo in place. They were "
+            "sideways and low resolution, so it plays as a card; film both upright with the Film button and it fills "
+            "the screen.") if reg else (
             "The before and after were sideways and low resolution, so the reel shows them as two cards, one above "
             "the other, to keep them sharp. For the full-screen reveal, film both upright with the Film button.")))
         print("stacked: before/after are landscape and soft at full bleed (src_px "
@@ -773,7 +821,7 @@ def main():
                 # the photos from the wide originals (4:3 side by side, 4:5 stacked); see still.py
                 wb, wa = wide_first_frame(report["before"]), wide_first_frame(report["after"])
                 wfx = params.get("wideFx") or {}
-                photo.make_wide(wb, wa, base + ".still.jpg", wfx.get("before", .5), wfx.get("after", .5))
+                photo.make_wide(wb, wa, base + ".still.jpg", wfx.get("before", .5), wfx.get("after", .5), one_view=bool(reg))
                 photo.make_feed_wide(wb, wa, base + ".still45.jpg")
             else:
                 photo.make(fb, fr, base + ".still.jpg", al["ok"], **kw)

@@ -127,6 +127,82 @@ window.M = (() => {
     const pre = t < tc, u = pre ? prog(t, tc - d, tc) : 1 - prog(t, tc, tc + d * 1.6), e = u * u * u;
     return { src: pre ? 'before' : 'after', ...base, zoom: (base.zoom || 1) * (1 + .3 * e), blur: 36 * e };
   };
+  // In-place clean (P.registered, run 40): a landscape gallery pair that lines up as a whole picture (align.register_wide).
+  // Two cards side by side ask the viewer to compare; here the one card the hook opened on comes clean in front of
+  // them, with the trade's own tool: a rinse (house, roof, deck), surface-cleaner passes (driveway), a squeegee pull
+  // (windows). Same box as the hook card and the process cards, so nothing moves but the dirt. 'before@wide' and
+  // 'after@wide' are already registered and cut to one shape by the renderer, so both always share zoom and centre.
+  // regWipe() is called once per template (null when the pair isn't registered); stack / stackHook / stackEnd /
+  // stackChips / stackText then draw this instead of the two cards. o = { kind, at (section start), w0, w1, seed, fx }.
+  let REG = null;
+  const regWipe = (P, o) => {
+    if (!(P.registered && P.stacked && !P.aligned)) return (REG = null);
+    const w0 = P.noProcess ? o.at + .15 : o.w0, w1 = w0 + (o.w1 - o.w0), as = P.registered.aspect || 968 / 646;
+    const h = Math.min(646, Math.round(STACK.w / as)), w = Math.min(STACK.w, Math.round(h * as));
+    const box = [(1080 - w) / 2, STACK.mid - h / 2, w, h];
+    // hook teaser: one lane / one stripe comes clean while the hook reads (a pane pull would be the whole reveal on
+    // a window, so windows keep the peek card)
+    const tease = o.kind === 'squeegee' ? null : { at: 1.0, dur: .9, fx: clamp(o.fx === undefined ? .5 : o.fx, .28, .72) };
+    const sound = { rinse: 'rinse', surface: 'surface', squeegee: 'squeegee' }[o.kind];
+    REG = { kind: o.kind, w0, w1, box, tease, seed: o.seed || 0, impact: w1 - .1, poster: w0 + .55 * (w1 - w0),
+            sfx: [tease ? { at: tease.at - .05, dur: tease.dur + .2, kind: sound } : { at: 1 - .08, dur: .45, kind: 'peek' },
+                  { at: w0 - .05, dur: w1 - w0 + .3, kind: sound }] };
+    return REG;
+  };
+  const regRamp = k => .4 * k + .6 * inOutSine(k);          // near-steady: a rinse is read, not flashed
+  // mask props of the clean picture at wipe progress k (0..1) across the card; lane = [x0, x1] (0..1 of the card)
+  const regMask = (R, k, lane) => {
+    const [x, y, w, h] = R.box, q = regRamp(k);
+    if (R.kind === 'surface') {
+      const n = lane ? 1 : 3, r = lane ? (lane[1] - lane[0]) * w / 2 : w / 6 * 1.12, e = r + 12, strokes = [];
+      for (let i = 0; i < n; i++) {
+        const u = clamp(k * n - i); if (u <= 0) break;
+        const v = .12 * u + .88 * inOutSine(u), up = i % 2 === 0, cx = lane ? (lane[0] + lane[1]) / 2 : (i + .5) / 3;
+        const from = up ? y + h + e : y - e, to = up ? y - e : y + h + e;
+        strokes.push([(x + cx * w) / 1080, from / 1920, (from + (to - from) * v) / 1920]);
+      }
+      return { passes: { r, feather: 7, strokes } };
+    }
+    if (R.kind === 'squeegee') return { mask: [-1, (x - 14 + (w + 28) * inOutCubic(k)) / 1080], feather: 6 };
+    const amp = lane ? 34 : 56, L = { vmask: [-1, (y - amp - 20 + (h + 2 * amp + 40) * q) / 1920], vfeather: 16,
+      ragged: { amp, seed: R.seed + (lane ? 3 : 0) }, wet: lane ? 70 : 110 };
+    if (lane) Object.assign(L, { mask: [(x + lane[0] * w) / 1080, (x + lane[1] * w) / 1080], feather: 30 });
+    return L;
+  };
+  const regLayers = (P, t, ft, zoom) => {
+    const R = REG, b = R.box, k = prog(t, R.w0, R.w1), bg = { t: ft, zoom: 1.12, blur: 64, tone: { luma: 34, sat: 1.35, fall: .4, lift: P.accent } };
+    const card = { t: ft, box: b, radius: STACK.r, zoom, fx: .5, fy: .5, feather: 1.5 }, L = [];
+    if (k < 1) L.push({ src: 'before', ...bg });
+    if (k > 0) L.push({ src: 'after', ...bg, ...(k < 1 ? { alpha: k } : {}) });   // no cut: the backdrop turns with the wipe
+    L.push({ color: '#000000', alpha: .45, box: [b[0], b[1] + 24, b[2], b[3]], radius: STACK.r + 6, boxFeather: 60 });
+    if (k < 1) {
+      L.push({ src: 'before@wide', ...card });
+      const T = R.tease, tk = T ? prog(t, T.at, T.at + T.dur) : 0;
+      if (tk > 0) {                                           // the lane follows the picture under the push
+        const z = zoom, at = v => .5 + (v - .5) * z, lane = [at(T.fx - .095), at(T.fx + .095)];
+        const m = tk < 1 || R.kind === 'surface' ? regMask(R, tk, lane)
+          : { mask: lane.map(v => (b[0] + v * b[2]) / 1080), feather: 30 };
+        L.push({ src: 'after@wide', ...card, ...m });
+      }
+      if (k > 0) L.push({ src: 'after@wide', ...card, ...regMask(R, k) });
+    } else L.push({ src: 'after@wide', ...card });
+    regBlade(k);
+    return L;
+  };
+  // the squeegee itself, drawn over the glass (windows)
+  const regBlade = k => {
+    if (!REG || REG.kind !== 'squeegee') return;
+    let e = $('regBlade');
+    if (!e) {
+      e = document.createElement('div'); e.id = 'regBlade'; e.className = 'blade';
+      e.innerHTML = '<div class="wet"></div><div class="ch"></div><div class="rb"></div>'; document.body.append(e);
+    }
+    const [x, y, w, h] = REG.box, on = k > 0 && k < 1;
+    e.style.display = on ? 'block' : 'none';
+    if (on) Object.assign(e.style, { left: (x - 14 + (w + 28) * inOutCubic(k)) + 'px', top: y + 'px', height: h + 'px',
+                                     opacity: clamp(Math.min(k, 1 - k) / .06) });
+  };
+
   // Stacked before/after (P.stacked: the renderer found both visits landscape and soft at full bleed — gallery
   // photos, 720p/1080p landscape video). The classic contractor post, in the reel's card language: two 3:2 cards,
   // the process cards' size (968 px, radius 28), read from native-aspect copies ('before@wide' / 'after@wide') over
@@ -162,6 +238,11 @@ window.M = (() => {
   const stackPush = (t, t0, after) => clamp(STACK_PUSH.at0 + STACK_PUSH.rate * (after ? STACK_PUSH.after : 1) * (t - t0),
                                             1, STACK_PUSH.max);
   const stack = (P, t, t0, tc, ft, fx, text) => {
+    if (REG) {                                              // in-place clean: one card, one push, both visits in it
+      const zoom = stackPush(t, t0, false);
+      return { layers: regLayers(P, t, ft, zoom), before: REG.box, after: REG.box, gap: null, k: 1, zoom, zoomB: zoom,
+               reg: prog(t, REG.w0, REG.w1) };
+    }
     const g = stackBoxes(P, t, tc, text), F = fx || {}, layers = [];
     const zb = stackPush(t, t0, false), za = stackPush(t, Math.max(t0, tc), true);   // the after starts on its cut
     const card = (src, box, f, zoom) => {
@@ -179,6 +260,7 @@ window.M = (() => {
   // moving and lands on the reveal's first framing at full speed, so a reel with no process shots carries the card straight into the reveal.
   // The hook line sits above it (calmZone -> top); the peek card still promises the after.
   const stackHook = (P, t, end, ft, text) => {
+    if (REG) return regLayers(P, t, ft, stackPush(t, end, false));
     const G = stackGeo(P, text), box = [G.x, STACK.mid - G.h / 2, G.w, G.h];
     const zoom = stackPush(t, end, false), fx = (P.wideFx || {}).before;   // the reveal's push, already moving
     return [{ src: 'before', t: ft, zoom: 1.12, blur: 64, tone: { luma: 34, sat: 1.35, fall: .4, lift: P.accent } },
@@ -188,11 +270,24 @@ window.M = (() => {
   // chips inside each card's top-left corner; AFTER rides in with its card
   const stackChips = (st, tagB, tagA, k) => {
     const put = (el, b) => Object.assign(el.style, { left: (b[0] + 24) + 'px', right: 'auto', top: (b[1] + 24) + 'px', bottom: 'auto' });
+    if (st.reg !== undefined) {
+      // in place: AFTER top-left once the clean has passed it, BEFORE bottom-right until it gets there (both tools
+      // reach that corner last)
+      const b = st.after, [ka, kb] = { rinse: [.36, .74], surface: [.36, .68], squeegee: [.45, .6] }[REG.kind];
+      put(tagA, b);
+      Object.assign(tagB.style, { left: 'auto', right: (1080 - b[0] - b[2] + 24) + 'px', top: 'auto', bottom: (1920 - b[1] - b[3] + 24) + 'px' });
+      tagA.style.opacity = k * clamp((st.reg - ka) / .08); tagB.style.opacity = k * clamp((kb - st.reg) / .08);
+      return;
+    }
     put(tagB, st.before); put(tagA, st.after);
     tagB.style.opacity = k; tagA.style.opacity = k * st.k;
   };
   // the result line, centred in the gap between the cards
   const stackText = (el, st) => {
+    if (st.reg !== undefined) {                              // in place: above the card, where the hook line was
+      Object.assign(el.style, { top: Math.round(st.after[1] - 60 - el.offsetHeight) + 'px', bottom: 'auto' });
+      return;
+    }
     Object.assign(el.style, { top: Math.round(st.gap[0] + (st.gap[1] - el.offsetHeight) / 2) + 'px', bottom: 'auto' });
   };
   // the end card's join: the after card grows into the proof card (EndCard.from) and the before card fades as it
@@ -202,7 +297,7 @@ window.M = (() => {
     EndCard.from(last.after, STACK.r, { after: 'after@wide', before: 'before@wide', fxA: fa, fxB: fb });
     const L = EndCard.layers(t, start, { src: 'after@wide', t: ft, zoom: last.zoom, fx: fa, fy: .5 });
     const k = 1 - EndCard.entrance(t, start);
-    if (k > .002) L.push({ src: 'before@wide', t: ft, box: last.before, radius: STACK.r, zoom: last.zoomB || last.zoom, fx: fb, fy: .5,
+    if (k > .002 && !REG) L.push({ src: 'before@wide', t: ft, box: last.before, radius: STACK.r, zoom: last.zoomB || last.zoom, fx: fb, fy: .5,
                            feather: 1.5, alpha: k });
     return L;
   };
@@ -218,6 +313,17 @@ window.M = (() => {
     P.vo = (P.vo || []).map(l => l.at >= a && l.at < b ? Object.assign({}, l, { drop: true, caption: false })
       : l.at >= b ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
     return dt;
+  };
+  // Unaligned reels: the result line is spoken as the after lands. The stock times were set for the aligned reveal's
+  // impact; a photo-only reel cuts ~1.7 s sooner (the line, the thump and the music's drop all came late, over an
+  // after that had been on screen for two seconds), and the driveway's "Same morning." came .7 s before its cut.
+  // Never before 1.4 s into the reveal section: the longest hook line (deck, 3.8 s) is still finishing until then.
+  const syncVo = (P, at, end, tc) => {
+    if (P.aligned) return;
+    const i = P.vo.findIndex(l => !l.drop && l.at >= at && l.at < end);
+    if (i < 0) return;
+    const t = Math.max(tc + .35, P.noProcess ? at + 1.4 : 0);
+    P.vo = P.vo.map((l, j) => j === i ? Object.assign({}, l, { at: +t.toFixed(2) }) : l);
   };
   // META.sources without the process clips when there are none
   const sourcesFor = (P, names) => P.noProcess ? names.filter(n => !/^action/.test(n)) : names;
@@ -239,6 +345,7 @@ window.M = (() => {
       Object.assign(chip.style, { fontSize: '24px', letterSpacing: '4px', padding: '11px 16px 10px', borderRadius: '10px', opacity: 0 });
       document.body.append(ring, chip);
     }
+    if (REG && REG.tease) on = false;                         // the clean lane in the card is the promise
     const kin = outExpo(prog(t, start, start + .55)), kout = inOutSine(prog(t, end - .35, end));
     const k = on ? kin * (1 - kout) : 0;
     ring.style.display = chip.style.display = k > 0 ? 'block' : 'none';
@@ -399,5 +506,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { regWipe, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

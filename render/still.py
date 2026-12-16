@@ -186,12 +186,16 @@ def _wide_view(img, fx, fy, out_w, out_h):
     return view(img, fx, fy, w, w * out_h / out_w, out_w, out_h)
 
 
-def make_wide(before, after, dest, fx_before=.5, fx_after=.5):
-    """4:3 side-by-side from wide RGB originals; writes a 1080x810 JPEG."""
+def make_wide(before, after, dest, fx_before=.5, fx_after=.5, one_view=False):
+    """4:3 side-by-side from wide RGB originals; writes a 1080x810 JPEG. one_view: the two are registered (the reel
+    cleans them in place) -> one picture split down the middle, the surface carrying straight across the divider."""
     before, after = (cv2.cvtColor(np.ascontiguousarray(x), cv2.COLOR_RGB2BGR) for x in (before, after))
     canvas = np.zeros((H, W, 3), np.uint8)
     hw = W // 2
-    for img, fx, x in ((before, fx_before, 0), (after, fx_after, hw)):
+    if one_view:
+        canvas[:, :hw] = _wide_view(before, .5, .5, W, H)[:, :hw]
+        canvas[:, hw:] = _wide_view(after, .5, .5, W, H)[:, hw:]
+    for img, fx, x in () if one_view else ((before, fx_before, 0), (after, fx_after, hw)):
         canvas[:, x:x + hw] = _wide_view(img, fx, .5, hw, H)
     _divider(canvas, hw)
     _chip(canvas, "BEFORE", "b")

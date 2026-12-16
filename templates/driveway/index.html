@@ -68,12 +68,15 @@ const P0 = T.reveal + .1, PD = .38;                      // first pass starts, s
 // driveway is the most thumb-stopping picture this trade has, and it promises the reveal without spending it.
 // Same disc size as up close, scaled to the wide shot (200 px at 1.65x ~ 130 px at ~1.05x).
 const TZ = { r: 130, feather: 6, at: 1.05, dur: .75 };
-const TC = P.noProcess && !P.aligned ? T.action + .6 : T.action + 1.2;                    // unaligned footage: the before -> after cut
+// a gallery pair that lines up as a whole picture is cleaned in place, in its card (motion.js regWipe; null otherwise)
+const RW = M.regWipe(P, { kind: "surface", at: T.action, w0: T.action + .35, w1: T.action + 2.15, seed: 0, fx: M.focusAt(P, 0, { fx: .5 }).fx });
+const TC = RW ? RW.impact : P.noProcess && !P.aligned ? T.action + .6 : T.action + 1.2;                    // unaligned footage: the before -> after cut
 // (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
+M.syncVo(P, T.action, T.reveal, TC);          // unaligned: the result line lands with the after
 window.META = { fps: 30, duration: T.total, sources: M.sourcesFor(P, ["before", "after", "action1"]),
-  cuts: [T.hook, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [T.action + 0.05], vo: P.vo,
+  cuts: [T.hook, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [P.aligned ? T.action + .05 : TC], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
-  poster: P.aligned ? T.action + .86 * (T.reveal - T.action) : T.reveal - .6,
+  poster: P.aligned ? T.action + .86 * (T.reveal - T.action) : RW ? RW.poster : T.reveal - .6,
   sfx: P.aligned ? [{ at: TZ.at - .05, dur: TZ.dur + .15, kind: "surface" },
                     { at: P0 - .05, dur: PASS.length * PD + .15, kind: "surface" }] : [] };
 // the teaser stripe at time t: pushed up (away from the camera) through the spot where the clean-up shows most,
@@ -98,7 +101,7 @@ function strokes(t) {
   return out;
 }
 // unaligned: no tool sound over a still before; one whoosh into the zoom-through cut
-if (!P.aligned) META.sfx = [{ at: Math.min(1, T.hook * .38) - .08, dur: .45, kind: "peek" }, { at: TC - .32, dur: .55, kind: "whoosh" }];
+if (!P.aligned) META.sfx = RW ? RW.sfx : [{ at: Math.min(1, T.hook * .38) - .08, dur: .45, kind: "peek" }, { at: TC - .32, dur: .55, kind: "whoosh" }];
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;

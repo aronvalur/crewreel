@@ -50,14 +50,26 @@ def _trimmed_mean(x):
     return float(x[m].mean()) if m.any() else float(x.mean())
 
 
-def estimate(before, after, stable_pct=35, min_stable=.10, keep=.6):
-    """before/after: render-space RGB uint8 frames (same framing). -> dict(gain, before_lut, after_lut, why)."""
+def estimate(before, after, stable_pct=35, min_stable=.10, keep=.6, registered=False):
+    """before/after: render-space RGB uint8 frames (same framing). -> dict(gain, before_lut, after_lut, why).
+
+    registered: the two are whole pictures lined up to a pixel or two (align.register_wide). Then the light can be read
+    off the cleanest things in the before — its brightest quarter: white trim, the least dirty siding — pixel by pixel,
+    with the median (grime coming off elsewhere doesn't move it). Real siding pair: trim and siding agree on -.31 log
+    (the after was shot a third of a stop darker), so the clean lane no longer reads as a shadow on the wall."""
     b = cv2.resize(before, (focus.SW, focus.SH), interpolation=cv2.INTER_AREA)
     a = cv2.resize(after, (focus.SW, focus.SH), interpolation=cv2.INTER_AREA)
     d = focus.change_map(before, after)
     ok = (b.min(2) > 12) & (a.min(2) > 12) & (b.max(2) < 245) & (a.max(2) < 245)
     if ok.mean() < min_stable:
         return dict(gain=[1.0] * 3, before_lut=None, after_lut=None, why="too few usable pixels")
+    # near-black pixels (window glass, shadow gaps) say nothing about the light: their after/before ratio is noise and
+    # reflections. On the real siding pair they filled the "unchanged" set (21 % of the frame under 2 % linear light)
+    # and their spread (.53) vetoed the match, though trim and siding agreed on one ~-.25 exposure shift.
+    lum = np.array([.2126, .7152, .0722], np.float32)
+    lit = ok & (_lin(b) @ lum > .08) & (_lin(a) @ lum > .08)
+    if lit.mean() >= .25:
+        ok = lit
     thr = np.percentile(d[ok], stable_pct)
     stable = ok & (d <= thr)
     if stable.mean() < min_stable:
@@ -68,12 +80,16 @@ def estimate(before, after, stable_pct=35, min_stable=.10, keep=.6):
     # then a match would grade the clean-up away and mis-colour the rest, so back off.
     Y = np.array([.2126, .7152, .0722], np.float32)
     yb, ya = cv2.GaussianBlur(bl @ Y, (0, 0), 2), cv2.GaussianBlur(al @ Y, (0, 0), 2)
+    if registered:
+        stable = ok & (yb >= np.percentile(yb[ok], 75))
     r = np.log(np.maximum(ya[stable], 1e-4) / np.maximum(yb[stable], 1e-4))
-    spread = float(np.subtract(*np.percentile(r, [90, 10])))
+    spread = float(np.subtract(*np.percentile(r, [75, 25] if registered else [90, 10])))
     trust = float(np.clip((.30 - spread) / (.30 - .12), 0, 1))
     if trust == 0:
         return dict(gain=[1.0] * 3, before_lut=None, after_lut=None, why=f"light change not uniform (spread {spread:.2f})")
     g = np.array([_trimmed_mean(al[..., c][stable]) / max(_trimmed_mean(bl[..., c][stable]), 1e-4) for c in range(3)])
+    if registered:
+        g = np.array([np.median(al[..., c][stable] / np.maximum(bl[..., c][stable], 1e-3)) for c in range(3)])
     # split into exposure (luma) and white balance (chroma ratios), cap each
     y = float(np.clip(g @ np.array([.2126, .7152, .0722]), 1 / 1.25, 1.25))
     wb = np.clip(g / max(g @ np.array([.2126, .7152, .0722]), 1e-4), 1 / 1.12, 1.12)

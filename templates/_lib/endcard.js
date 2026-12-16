@@ -69,7 +69,8 @@ window.EndCard = (() => {
   // and then widening it into its tile zoomed in and back out (real fence: the lattice left the top of the card for
   // ~.8 s and came back; high-rise: a shadow band). So the after shrinks straight into its tile — the divider rides
   // the card's entrance — and the before slides in beside it; the after never shows less than its tile does.
-  const SBS = () => P.aligned === false && !!(P.proofBefore && P.proofAfter);
+  const REG = () => P.registered && P.stacked && P.aligned === false;   // one registered picture, split by the divider
+  const SBS = () => P.aligned === false && !REG() && !!(P.proofBefore && P.proofAfter);
   const divX = e => SBS() ? .5 * cardK(e) : .5 * M.inOutCubic(M.prog(e, .55, 1.35));
   // card rectangle in screen px at entrance k (0 = the whole frame, 1 = BOX) and its corner radius
   // FROM: a stacked reveal's after card ([x, y, w, h], radius) the card grows out of instead of the whole frame
@@ -131,7 +132,13 @@ window.EndCard = (() => {
     const inCard = { t: at, box, radius: g.r, zoom: z, fx, fy, feather: 1.5 };
     const x = divX(e);
     const AS = SRC.after, BS = SRC.before;
-    if (P.aligned !== false) {
+    if (REG()) {
+      // the card the reveal cleaned in place, split down the middle: same picture both sides, the last shot's push
+      // carried on (never re-framed, so it never jumps or zooms back out)
+      const c = Object.assign(inCard, { zoom: Math.max(fr.zoom, 1) + .012 * e, fx: .5, fy: .5 });
+      L.push({ src: BS, ...c });
+      L.push({ src: AS, ...c, mask: [x > 0 ? (box[0] + x * box[2]) / 1080 : -1, 2] });
+    } else if (P.aligned !== false) {
       L.push({ src: 'before', ...inCard });
       L.push({ src: 'after', ...inCard, mask: [x > 0 ? (box[0] + x * box[2]) / 1080 : -1, 2] });
     } else {

@@ -344,3 +344,170 @@ def plan_alignment(before_rgb, after_rgb):
     if sim:
         return sim
     return dict(before=None, after=None, zoom=1.0, score=score, ok=False, kind=None)
+
+
+# ---------- whole-photo registration (run 40): landscape gallery photos taken from (nearly) the same spot ----------
+# plan_alignment() judges the 9:16 slices, centred crops where both visits are cut to one shared zoom. A gallery pair
+# often lines up as a whole picture and fails there: the real siding pair (after shot ~14 % wider, window .14 vs .15)
+# scores .82 tile by tile on the whole photo, but its slices kept too little shared frame, so the reel showed two
+# separate cards although the crew had stood in the same spot. Here the before stays as shot, the after is warped onto
+# it, and both are cut to the largest card-shaped rectangle they share (anywhere in the frame, not centred).
+REG_TILES = .5         # far stricter than MIN_TILES: in a card that is cleaned in place any misfit shows at the front
+REG_COVER = .55        # the shared rectangle keeps at least this much of the before's width
+MOVED = .01            # share of the picture that flips pale -> dark, and dark -> pale, before something has moved
+REG_MAG = 1.7          # and the after is never magnified past this against the before's pixels
+CARD_ASPECTS = (968 / 646, 1.67, 1.85)     # the process cards' 3:2 first; wider when the shared strip is low
+
+
+def card_rect(valid, aspect=CARD_ASPECTS[0], want=None, steps=40):
+    """Largest rectangle of `aspect` (w / h) made only of True pixels of `valid`, nearest `want` (cx, cy in 0..1) among
+    equals. -> (x, y, w, h) in px, or None."""
+    h, w = valid.shape
+    bad = cv2.integral((~valid).astype(np.uint8))
+    cx, cy = want or (.5, .5)
+    for k in np.linspace(1, .3, steps):
+        rw = min(w, h * aspect) * k
+        iw, ih = int(rw), int(rw / aspect)
+        if iw < 8 or ih < 8:
+            return None
+        xs, ys = np.arange(0, w - iw + 1, 2), np.arange(0, h - ih + 1, 2)
+        n = bad[ys + ih][:, xs + iw] - bad[ys][:, xs + iw] - bad[ys + ih][:, xs] + bad[ys][:, xs]
+        ok = np.argwhere(n == 0)
+        if len(ok):
+            d = (xs[ok[:, 1]] + iw / 2 - cx * w) ** 2 + (ys[ok[:, 0]] + ih / 2 - cy * h) ** 2
+            j, i = ok[int(d.argmin())]
+            return int(xs[i]), int(ys[j]), iw, ih
+    return None
+
+
+def _orient(g):
+    g = cv2.GaussianBlur(g.astype(np.float32), (0, 0), 1.5)
+    gx, gy = cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)
+    m, th = np.hypot(gx, gy), np.arctan2(gy, gx)
+    w = np.clip(m / (np.percentile(m, 70) + 1e-6), 0, 1)
+    return np.cos(2 * th) * w, np.sin(2 * th) * w, w
+
+
+def wide_fit(gb, ga, nx=4, ny=3):
+    """(median tile agreement, conflict) of two registered grey crops. conflict = some tile is full of structure in
+    both pictures and the structures disagree: something moved between the visits (real windows set: the washer hangs
+    in a different spot), and a wipe across it would cut that thing in two. A tile that is empty in one of them (grime
+    texture -> plain clean wall) is not a conflict."""
+    B, A = _orient(gb), _orient(ga)
+    h, w = gb.shape
+    c, eb, ea = [], [], []
+    for i in range(ny):
+        for j in range(nx):
+            s = (slice(i * h // ny, (i + 1) * h // ny), slice(j * w // nx, (j + 1) * w // nx))
+            c.append(float((B[0][s] * A[0][s] + B[1][s] * A[1][s]).sum()
+                           / (np.sqrt((B[2][s] ** 2).sum() * (A[2][s] ** 2).sum()) + 1e-6)))
+            eb.append(float(B[2][s].mean())); ea.append(float(A[2][s].mean()))
+    mb, ma = np.median(eb), np.median(ea)
+    # a thing that moved turns pale to dark where it went and dark to pale where it was; a clean-up turns one way
+    d = cv2.GaussianBlur(ga.astype(np.float32), (0, 0), 3) - cv2.GaussianBlur(gb.astype(np.float32), (0, 0), 3)
+    d -= np.median(d)
+    if os.environ.get("ALIGN_DEBUG"): print("wide moved", round(float((d > 60).mean()), 4), round(float((d < -60).mean()), 4))
+    if min((d > 60).mean(), (d < -60).mean()) > MOVED:
+        return float(np.median(c)), True
+    conflict = any(v < .3 and x > .6 * mb and y > .6 * ma for v, x, y in zip(c, eb, ea))
+    return float(np.median(c)), conflict
+
+
+def _polish(b, a, H):
+    """Refine an after -> before homography on edge maps (a SIFT affine on the real siding pair: .40 -> .88)."""
+    eb, ea = _edges(b)[0], _edges(a)[0]
+    X = np.linalg.inv(np.asarray(H, np.float64))
+    for lv in (2, 1):
+        D = np.diag([1 / lv, 1 / lv, 1.0])
+        try:
+            _, Y = cv2.findTransformECC(cv2.resize(eb, None, fx=1 / lv, fy=1 / lv, interpolation=cv2.INTER_AREA),
+                                        cv2.resize(ea, None, fx=1 / lv, fy=1 / lv, interpolation=cv2.INTER_AREA),
+                                        (D @ X @ np.linalg.inv(D)).astype(np.float32), cv2.MOTION_HOMOGRAPHY,
+                                        (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 120, 1e-6), None, 5)
+            X = np.linalg.inv(D) @ Y.astype(np.float64) @ D
+        except cv2.error:
+            return H
+    return np.linalg.inv(X)
+
+
+def _wide_candidates(b, a):
+    """After -> before warps (3x3, WORK-size px) worth testing: SIFT homography, SIFT affine, the edge / ECC estimate."""
+    h, w = b.shape[:2]
+    gb, ga = cv2.cvtColor(b, cv2.COLOR_RGB2GRAY), cv2.cvtColor(a, cv2.COLOR_RGB2GRAY)
+    eq = cv2.createCLAHE(2.0, (8, 8))
+    sift = cv2.SIFT_create(6000)
+    kb, db = sift.detectAndCompute(eq.apply(gb), None)
+    ka, da = sift.detectAndCompute(eq.apply(ga), None)
+    if db is not None and da is not None and len(kb) > 12 and len(ka) > 12:
+        good = [m for m, n in (p for p in cv2.BFMatcher().knnMatch(da, db, k=2) if len(p) == 2) if m.distance < .8 * n.distance]
+        if len(good) >= 12:
+            src, dst = np.float32([ka[m.queryIdx].pt for m in good]), np.float32([kb[m.trainIdx].pt for m in good])
+            cv2.setRNGSeed(0)
+            H, inl = cv2.findHomography(src, dst, cv2.RANSAC, 3.0)
+            if H is not None and inl is not None and int(inl.sum()) >= 14:
+                yield "homography", H
+            cv2.setRNGSeed(0)
+            A, inl = cv2.estimateAffine2D(src, dst, method=cv2.RANSAC, ransacReprojThreshold=4)
+            if A is not None and inl is not None and int(inl.sum()) >= 12 and _gentle(A, 1.15, .1):
+                yield "affine", np.vstack([A, [0, 0, 1]])
+    # few features in common (grey boards -> oiled boards): the edge / ECC estimate, on equal-height strips. The two can
+    # have lost a different strip to a label crop (real deck2: the after's bottom 19 %), so top, middle and bottom.
+    n = min(h, a.shape[0])
+    for u in sorted({0.0, .5, 1.0} if abs(h - a.shape[0]) > 4 else {0.0}):
+        yb, ya = int((h - n) * u), int((a.shape[0] - n) * u)
+        M, _ = estimate(b[yb:yb + n], a[ya:ya + n])
+        if M is not None:
+            yield "similarity", np.array([[1, 0, 0], [0, 1, yb], [0, 0, 1.0]]) @ np.vstack([M, [0, 0, 1]]) @ np.array(
+                [[1, 0, 0], [0, 1, -ya], [0, 0, 1.0]])
+
+
+def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_w=1500):
+    """Line up two whole landscape photos (RGB). -> dict(before, after (RGB crops of one size, an aspect of CARD_ASPECTS),
+    tiles, cover, kind) or None when they weren't taken from the same spot. avoid_*: boxes (x, y, w, h in px of that
+    photo: kept burned-in labels) the shared rectangle must leave out."""
+    hb, wb = before.shape[:2]
+    ha, wa = after.shape[:2]
+    sb, sa = work / wb, work / wa
+    b = cv2.resize(before, (work, int(round(hb * sb))), interpolation=cv2.INTER_AREA if sb < 1 else cv2.INTER_CUBIC)
+    a = cv2.resize(after, (work, int(round(ha * sa))), interpolation=cv2.INTER_AREA if sa < 1 else cv2.INTER_CUBIC)
+    h = b.shape[0]
+    gb, ga = cv2.cvtColor(b, cv2.COLOR_RGB2GRAY), cv2.cvtColor(a, cv2.COLOR_RGB2GRAY)
+    va, vb = np.ones(a.shape[:2], np.uint8), np.ones(b.shape[:2], np.uint8)
+    for m, boxes, s in ((vb, avoid_before, sb), (va, avoid_after, sa)):
+        for x, y, w_, h_ in boxes:
+            p = 6
+            m[max(0, int(y * s) - p):int((y + h_) * s) + p, max(0, int(x * s) - p):int((x + w_) * s) + p] = 0
+    best = None
+    dbg = os.environ.get("ALIGN_DEBUG")
+    for kind, H0 in _wide_candidates(b, a):
+        if best and best["tiles"] > .5:
+            break                                       # already a clear fit: skip the slow estimates
+        for Hm in (H0, _polish(b, a, H0)):
+            if abs(Hm[2, 2]) < 1e-9 or not np.all(np.isfinite(Hm)):
+                continue
+            Hm = Hm / Hm[2, 2]
+            valid = (warp(va, Hm, (work, h), flags=cv2.INTER_NEAREST) > 0) & (vb > 0)
+            valid = cv2.erode(valid.astype(np.uint8), np.ones((5, 5), np.uint8), borderType=cv2.BORDER_CONSTANT, borderValue=1) > 0
+            # the shape that shows the most of the shared picture (a wider card must win clearly: 3:2 is the family)
+            rs = [(q[2] * q[3] * (1 if i == 0 else .92), q) for i, q in enumerate(card_rect(valid, v) for v in CARD_ASPECTS) if q]
+            if not rs:
+                continue
+            x, y, rw, rh = r = max(rs)[1]
+            T = np.array([[1, 0, -x], [0, 1, -y], [0, 0, 1.0]])
+            tiles, conflict = wide_fit(gb[y:y + rh, x:x + rw], _warp(ga, T @ Hm, (rw, rh)))
+            mag = _max_mag(Hm, a.shape[1], a.shape[0]) * sa / sb   # the after's own pixels against the before's
+            cover = rw / work
+            if dbg: print("wide", kind, r, "tiles", round(tiles, 3), "conflict", conflict, "cover", round(cover, 2), "mag", round(mag, 2))
+            if tiles >= REG_TILES and not conflict and cover >= REG_COVER and mag <= REG_MAG and (best is None or tiles > best["tiles"]):
+                best = dict(kind=kind, H=Hm, rect=r, tiles=tiles, cover=cover)
+    if best is None:
+        return None
+    x, y, rw, rh = best["rect"]
+    ow = int(round(min(out_w, max(1080, rw / sb)) / 2)) * 2
+    oh = int(round(ow * rh / rw / 2)) * 2
+    k = ow / rw
+    C = np.diag([k, k, 1.0]) @ np.array([[1, 0, -x], [0, 1, -y], [0, 0, 1.0]])     # work px of the before -> card px
+    flags = dict(flags=cv2.INTER_AREA if k * sb < 1 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    return dict(before=warp(before, C @ np.diag([sb, sb, 1.0]), (ow, oh), **flags),
+                after=warp(after, C @ best["H"] @ np.diag([sa, sa, 1.0]), (ow, oh), **flags),
+                tiles=round(best["tiles"], 3), cover=round(best["cover"], 3), kind=best["kind"])

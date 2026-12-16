@@ -97,6 +97,9 @@ SETS = {
 }
 
 
+# photo-only jobs (a past job's camera roll: a before + an after, no process shot), derived from the sets above
+for _n, _of in (("roofpo", "roof"), ("sidingpo", "siding"), ("fencepo", "fence"), ("deckpo", "deck2")):
+    SETS[_n] = (SETS[_of][0], {k: v for k, v in SETS[_of][1].items() if not k.startswith("action")})
 SETS["sidestep"] = ("house-wash", {})     # derived from siding in fetch() (sidestep): not downloaded
 
 
@@ -169,7 +172,7 @@ def render(names):
                             "--vo-take", os.path.join(ROOT, "assets", "vo", tpl + "_blain.mp3")],
                            capture_output=True, text=True, env=dict(os.environ, CREWREEL_HOMOG="1"))
         keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
-                                                                    "panes", "colour", "close-ups", "homography", "card", "still", "nat", "stacked"))]
+                                                                    "panes", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered"))]
         print(f"== {name} ({tpl}) rc={r.returncode}", *keep, sep="\n  ")
         if not r.returncode:   # one contact sheet per reel (1 frame/s, two rows): what to look at first
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(out, name + ".mp4"), "-vf",

@@ -69,16 +69,19 @@ const RUN = 110 / 1920;                                  // how far the runs lea
 const TZ = { at: 1.0, dur: .9 };
 const TEASE = P.aligned ? M.clamp(M.focusAt(P, 0, { fx: .5 }).fx, .3, .7) : null;
 const LANE = Object.assign({}, FRONT, { ragged: { amp: 70, seed: 3 } });
-const TC = P.noProcess && !P.aligned ? T.action + .6 : W1 - .1;                    // the reveal's impact; unaligned footage cuts here
+// a gallery pair that lines up as a whole picture is cleaned in place, in its card (motion.js regWipe; null otherwise)
+const RW = M.regWipe(P, { kind: "rinse", at: T.action, w0: W0, w1: W1, seed: 0, fx: M.focusAt(P, 0, { fx: .5 }).fx });
+const TC = RW ? RW.impact : P.noProcess && !P.aligned ? T.action + .6 : W1 - .1;                    // the reveal's impact; unaligned footage cuts here
 // (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
 const TAGS_OUT = P.aligned ? W1 : W1 + .7;   // after a cut the AFTER tag needs a moment to be read
+M.syncVo(P, T.action, T.reveal, TC);          // unaligned: the result line lands with the after
 window.META = { fps: 30, duration: T.total, sources: M.sourcesFor(P, ["before", "after", "action1", "action2"]),
-  cuts: [T.hook, T.a1, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [W1 - .1], vo: P.vo,
+  cuts: [T.hook, T.a1, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [P.aligned ? W1 - .1 : TC], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
-  poster: P.aligned ? (W0 + W1) / 2 : T.reveal - .6,
+  poster: P.aligned ? (W0 + W1) / 2 : RW ? RW.poster : T.reveal - .6,
   sfx: (TEASE !== null ? [{ at: TZ.at - .05, dur: TZ.dur + .25, kind: "rinse" }] : []).concat([{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }]).concat(P.aligned && (P.focus || []).length && P.closeScale === undefined ? [{ at: T.reveal + .2, dur: 1.0, kind: "rinse" }] : []) };
 // unaligned: no tool sound over a still before; one whoosh into the zoom-through cut
-if (!P.aligned) META.sfx = [{ at: Math.min(1, T.hook * .38) - .08, dur: .45, kind: "peek" }, { at: TC - .32, dur: .55, kind: "whoosh" }];
+if (!P.aligned) META.sfx = RW ? RW.sfx : [{ at: Math.min(1, T.hook * .38) - .08, dur: .45, kind: "peek" }, { at: TC - .32, dur: .55, kind: "whoosh" }];
 document.documentElement.style.setProperty("--accent", P.accent);
 const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI) or 4:5 feed crop
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;
@@ -195,7 +198,7 @@ window.seek = function (t) {
     M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * (1 - prog(t, T.reveal - .3, T.reveal)));
   $("tagA").style.display = $("tagB").style.display = inRev ? "block" : "none";
 
-  M.riseWords(bigWords, t, P.noProcess && !P.aligned ? TC + .7 : W1 + .3, { out: T.reveal, outDur: .3 });
+  M.riseWords(bigWords, t, RW ? RW.w1 + .15 : P.noProcess && !P.aligned ? TC + .7 : W1 + .3, { out: T.reveal, outDur: .3 });
   $("big").style.display = inRev ? "block" : "none";
   if (STK && inRev && window.__stack) M.stackText($("big"), window.__stack);   // between the cards
 
