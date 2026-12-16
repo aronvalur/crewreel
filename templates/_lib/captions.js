@@ -49,10 +49,10 @@ window.Captions = (() => {
       const fadeIn = M.clamp((rel - c[0].t0 + 0.05) / 0.1), fadeOut = 1 - M.clamp((rel - L.dur - 0.2) / 0.15);
       root.innerHTML = '<span class="cap-in">' + c.map(w => `<span class="w${rel >= w.t0 && rel < w.t1 + 0.08 ? ' on' : ''}">${M.esc(w.w.replace(/[.,;:]$/, ''))}</span>`).join(' ') + '</span>';
       root.style.display = 'block';
-      // cleaned in place: the caption sits above the card on the dark backdrop, never over the clean surface
-      const card = M.regCard();
-      if (card) root.style.bottom = (1920 - card[1] + 64) + 'px';
-      root.style.setProperty('--capa', card ? 0 : backdrop(root.offsetTop, root.offsetTop + root.offsetHeight).toFixed(3));
+      // card reels: on the dark backdrop above / between the cards, never over the clean surface
+      const mid = M.capSpot(window.PARAMS || {});
+      if (mid !== null) Object.assign(root.style, { bottom: 'auto', top: Math.round(mid - root.offsetHeight / 2) + 'px' });
+      root.style.setProperty('--capa', mid !== null ? 0 : backdrop(root.offsetTop, root.offsetTop + root.offsetHeight).toFixed(3));
       root.style.opacity = Math.min(fadeIn, fadeOut);
       root.style.transform = `translateY(${(1 - M.outExpo(fadeIn)) * 18}px)`;
     });

@@ -239,3 +239,44 @@ def test_stacked_after_comes_soon_when_the_process_was_shown(tpl):
     assert 1.6 < r["end"] - cut < 4.2                                    # both cards held long enough, not longer
     vo = [l["at"] for l in r["meta"]["vo"]]
     assert vo == sorted(vo) and vo[-1] >= r["end"] - .01                 # the CTA line moved with the end card
+
+
+def test_brighter_after_is_the_cleanup_not_the_light():
+    """A wholly dirty surface: nothing in the before is clean, so a brighter after must not be graded back down."""
+    a = wall(dirt=False)
+    b = np.clip(a * .74, 0, 255).astype(np.uint8)
+    m = match.estimate(b, a, registered=True)
+    assert m["gain"][1] <= match.estimate(b, a)["gain"][1] + 1e-6      # no stronger than the conservative rule
+
+
+@pytest.mark.parametrize("tpl", TPLS)
+def test_feed_and_long_copy_stay_off_the_card(tpl):
+    long = {"hook": "Eight years of black algae on the north side.\n*Gone* by lunch", "result": "Wonderful white walls,\nwow. Wow."}
+    for extra in ({"frame": "feed"}, long, dict(long, frame="feed")):
+        r = play(tpl, noProcess=True, **extra)
+        for f in r["out"]:
+            if f["t"] >= r["end"] or not f["L"]:
+                continue
+            card = next(l["box"] for l in f["L"] if l["src"].endswith("@wide") and l["box"][2] > 500)
+            for k in ("hook", "big"):
+                if f[k] and f[k]["o"] > .05:
+                    assert f[k]["r"][3] <= card[1] - 16, (tpl, extra.get("frame"), k, f["t"], f[k]["r"], card)
+                    assert f[k]["r"][1] >= (300 if extra.get("frame") == "feed" else 240), (tpl, k, f[k]["r"])
+
+
+@pytest.mark.parametrize("reg", [None, {"aspect": 1.5}])
+def test_driveway_caption_never_sits_on_a_card(reg):
+    js = JS.replace("ta: rect('tagA') }", "ta: rect('tagA'), cap: rect('cap') }")
+    words = [{"w": "Same", "t0": 0, "t1": .3}, {"w": "morning.", "t0": .3, "t1": .7}]
+    for no_process in (True, False):
+        base = dict(registered=reg, noProcess=no_process)
+        at = play("driveway", **base)["meta"]["vo"][2]["at"]
+        tim = [{"at": 0, "dur": .1, "words": []}, {"at": 0, "dur": .1, "words": []}, {"at": at, "dur": .7, "words": words}]
+        r = json.loads(subprocess.run(["node", "-e", js, f"{ROOT}/templates/driveway/index.html", json.dumps(dict(base, voTiming=tim))],
+                                      capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+        seen = [f for f in r["out"] if f["cap"] and f["cap"]["o"] > .9]
+        assert len(seen) > 10
+        for f in seen:
+            for l in f["L"]:
+                y0, y1 = l["box"][1], l["box"][1] + l["box"][3]
+                assert f["cap"]["r"][3] <= y0 + 1 or f["cap"]["r"][1] >= y1 - 1, (reg, no_process, f["t"], f["cap"]["r"], l["box"])

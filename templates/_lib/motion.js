@@ -85,7 +85,26 @@ window.M = (() => {
   // scrim is tuned for average footage; over pale sky / sunlit siding white hooks and accent words go soft. Where the
   // brightest clip runs pale in the top text zone (st..st+460) or the bottom one, a deeper gradient fades in there
   // (--sct / --scb 0..1 on #scrim). Dark ground: unchanged. Call at the end of relayout().
+  // Text that shares the screen with a card (stacked / in-place reels) has a fixed room: the hook + the byline above the
+  // hook card, the result line above the card or in the gap between the two. Three- and four-line copy (the form allows
+  // 60 characters) ran over the picture: it is set smaller until it fits, never below 60 %. Called from scrimFit, i.e.
+  // at the end of every template's relayout, once the fonts are in.
+  const cardFit = P => {
+    if (!P.stacked || P.aligned) return;
+    const st = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 330;
+    const fit = (el, room) => {
+      if (!el) return;
+      const d = el.style.display; el.style.display = 'block'; el.style.fontSize = '';
+      const f0 = parseFloat(getComputedStyle(el).fontSize);
+      for (let f = f0; el.offsetHeight > room && f > f0 * .6; f -= 2) el.style.fontSize = f + 'px';
+      el.style.display = d;
+    };
+    const G = stackGeo(P, !!$('big')), top = REG ? REG.box[1] : STACK.mid - G.h / 2;
+    if (P.stackHook) fit($('hook'), top - 28 - st - 30 - 58);          // 30 + 58: the byline under it
+    if ($('big')) fit($('big'), REG ? top - 60 - st : G.gap - 32);
+  };
   const scrimFit = P => {
+    cardFit(P);
     const el = $('scrim'), light = Object.values(P.light || {});
     if (!el) return;
     scrimEnv = null;                     // text moved: measure the scrim envelope again
@@ -149,7 +168,6 @@ window.M = (() => {
                   { at: w0 - .05, dur: w1 - w0 + .3, kind: sound }] };
     return REG;
   };
-  const regCard = () => REG && REG.box;
   const regRamp = k => .4 * k + .6 * inOutSine(k);          // near-steady: a rinse is read, not flashed
   // mask props of the clean picture at wipe progress k (0..1) across the card; lane = [x0, x1] (0..1 of the card)
   const regMask = (R, k, lane) => {
@@ -224,6 +242,15 @@ window.M = (() => {
     const h = feed ? Math.min(STACK.h, Math.floor((FEED_Y1 - FEED_Y0 - 48 - gap) / 2)) : STACK.h, w = Math.round(h * STACK.w / STACK.h);
     const cy = feed ? (FEED_Y0 + FEED_Y1) / 2 : STACK.cy;
     return { gap, h, w, top: Math.round(cy - (2 * h + gap) / 2), x: (1080 - w) / 2 };
+  };
+  // where a caption goes on a card reel (screen px, its middle), or null = the usual spot: above the card that is
+  // cleaned in place, or in the gap between the two cards when the template opened one for it (driveway: no result
+  // line of its own, so its "Same morning." sat on the clean concrete)
+  const capSpot = P => {
+    if (REG) return REG.box[1] - 104;
+    if (!P.stacked || P.aligned || $('big')) return null;
+    const G = stackGeo(P, true);
+    return G.top + G.h + G.gap / 2;
   };
   const stackBoxes = (P, t, tc, text) => {
     const G = stackGeo(P, text), k = outExpo(prog(t, tc - .04, tc + .6));
@@ -522,5 +549,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { tightStack, regWipe, regCard, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

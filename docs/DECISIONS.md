@@ -557,3 +557,23 @@ Every run reads this file and follows it. Reverse a decision only with a written
   spoken line sits on its own on-screen line; A and B timings unchanged.
 - **Two nightly tasks**: the 00:39 run's patch is applied by the 01:13 run each night it can't push (handoff
   doc in the Project). Keep doing that until Aron turns one task off.
+
+## 2026-12-16 — cleaned in place (run 40)
+- **Photo pairs are registered as whole pictures** (align.register_wide), not only as 9:16 slices. Candidates: SIFT
+  homography, SIFT affine, the edge / ECC estimate, each polished with ECC. Gate: median tile agreement >= .5 measured
+  against the plainer picture (mould adds edges), shared rectangle >= 55 % of the photo, magnification <= 1.7x, and
+  nothing "moved" (pale -> dark and dark -> pale each on > 1 % of the picture; a clean-up turns one way). Strict on
+  purpose: inside one card any misfit shows; a miss only costs the two-card layout. `CREWREEL_NO_REGISTER=1` = off.
+- **Soft landscape + registered = one card cleaned with the trade's tool** (motion.js regWipe), in the hook card's own
+  box; replaces both the two cards and the 3-5x blown-up aligned slice. Deck rinses, windows get one squeegee pull.
+- **Sharp photos + registered = a full-screen window where the most dirt came off**, also when the centred slices
+  align by themselves.
+- **Light match, registered pairs:** read off the brightest quarter of the before (trim, least dirty), median, cap
+  +-35 %. Only when the after is the darker one; a brighter after uses the old conservative rule (most of it is the work).
+- **Exposure lift for unaligned pairs** (match.level): 98th percentile to 225, at most +35 % light, the same rule for
+  each photo on its own, never relative to the other, no colour change. A normal edit, not a flattering one.
+- **Unaligned reels: impact, music drop and result line follow the actual cut** (M.syncVo; not before 1.4 s into a
+  photo-only reveal, the longest hook line is still finishing).
+- **Stacked with process shots: the after .9 s in, section 1.2 s shorter** (driveway .3 s: it already cut at 1.2 s).
+- Text above or between cards shrinks to fit (down to 60 %) rather than overlap the picture.
+- No ElevenLabs credits spent.

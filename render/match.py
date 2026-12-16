@@ -91,6 +91,10 @@ def estimate(before, after, stable_pct=35, min_stable=.10, keep=.6, registered=F
     if registered:
         g = np.array([np.median(al[..., c][stable] / np.maximum(bl[..., c][stable], 1e-3)) for c in range(3)])
     # split into exposure (luma) and white balance (chroma ratios), cap each
+    if registered and float(g @ np.array([.2126, .7152, .0722])) > 1:
+        # the after is the brighter one. Its brightest quarter was dirty too (a whole roof, a whole drive), so most of
+        # that is the clean-up itself: grading it out would hide the work. Only what surely didn't change counts.
+        return estimate(before, after, stable_pct, min_stable, keep)
     cap = 1.35 if registered else 1.25
     y = float(np.clip(g @ np.array([.2126, .7152, .0722]), 1 / cap, cap))
     wb = np.clip(g / max(g @ np.array([.2126, .7152, .0722]), 1e-4), 1 / 1.12, 1.12)

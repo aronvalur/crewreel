@@ -907,3 +907,37 @@
   checked a second set (pool, stucco) so today's changes weren't tuned to one roof; it surfaced the label fix.
 - Grade: A (holds). Every photo-only reel now moves from first frame to end card, the hook shows the promise it
   states, and all three ads speak. Still no customer footage, not online. ElevenLabs: 89 credits (budget 400).
+
+## 2026-12-16 — run 40 (01:13 "nightly build"; push worked; no sign of the 00:39 run tonight)
+- Self-review (no uploads in the Project; real bank fetched; stucco, siding, photo-only roof / siding / fence / drive
+  rendered). Weakest: (1) **the siding pair was shot from the same spot and the reel showed two cards anyway**:
+  alignment only ever looks at the 9:16 slices; (2) **the clean stripe looked like a shadow**: the siding after was
+  shot a third of a stop darker and the light match backed off (its "unchanged" set was black window glass); (3)
+  **photo-only reels: thump, music drop and result line ~1.7 s after the cut** (still timed to the aligned reveal).
+  Found on the way: white collage dividers down the edge of most before/after cards, the end card's business name with
+  the tails of g / y cut off, a close-up aimed at a window reflection instead of the mould.
+- Shipped:
+  - **Cleaned in place.** Photos are registered as whole pictures (align.register_wide). Soft landscape pairs: the one
+    card the hook opened on comes clean with the trade's tool (rinse / surface-cleaner passes / squeegee), one lane
+    already clean in the hook, half-clean poster, the same picture split by the divider on the end card. Sharp photos
+    (12 MP): a full-screen 9:16 window cut where the clean-up shows, even if the centred slices would align (they sat
+    on the clean side of the wall). Real siding: tiles agree .93; proof score 1 -> 10.
+  - **Light match for registered pairs** reads the before's cleanest quarter (trim): siding lane goes from "shadow" to
+    clean. A brighter after is never graded down this way.
+  - **Close-ups / proof aim at lost speckle** (mould), not at changed reflections.
+  - **Unaligned pairs: each photo lifted to a normal exposure** on its own highlights (match.level, max +35 %).
+  - **Sound on the cut** for every unaligned reel (thump, music drop, result line; driveway's "Same morning." too).
+  - **Stacked reels with process shots: the after arrives .9 s in** (was ~2.3 s of the before alone), 1.2 s shorter.
+  - Collage hairlines shaved off before/after photos; end-card name keeps its descenders; long hooks / result lines
+    shrink to fit above or between the cards (a 3-4 line hook ran over the picture).
+  - New reel page says a past job's photos work, and that same-place photos are cleaned on screen.
+- Tests: new test_registered (46), match.level, goldens for the in-place card. TESTLINE
+- Evidence and its limits: only **one** real same-spot pair exists in the bank (siding). Recall measured on 8 real
+  photos with synthetic grime + a step aside: 18 / 24 register; the misses are featureless stucco / concrete, which
+  fall back to two cards. All 9 real different-spot pairs (+ 2 new ones) are rejected, incl. the washer who moved.
+- Self-check notes that changed direction: (a) ~25 min: the deck2 pair looked aligned in the first experiment; a tile
+  check showed parallax, so the gate went up instead of down; (b) ~50 min: the first in-place render was technically
+  right and looked wrong (a grey lane) -> the light match, not the wipe, was the problem; (c) ~1 h 10: upscaled siding
+  to 12 MP to see what a real phone photo gets, which showed the full-screen path had the same two faults.
+- Grade: A (up: the best reveal this product has had). The dirt now comes off in front of the viewer from two old
+  photos. Still no customer footage, not online. 0 ElevenLabs credits.

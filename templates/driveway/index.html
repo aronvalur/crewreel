@@ -59,6 +59,7 @@ const REVEAL_END = { src: "after", t: revealT(T.reveal), zoom: 1.05, fx: .5, fy:
 // the end card grows out of the after card, on the same native-aspect readers
 const STK = P.stacked && !P.aligned;
 const WFX = P.wideFx || {};
+const CAPGAP = P.vo.some(l => l.caption && !l.mute && !l.drop);   // room between the cards for "Same morning."
 // Up close the clean-up is done the way a driveway really is: a rotary surface cleaner pushed in overlapping
 // passes (up, back down, up again), each leaving a clean swath with a round front where the disc is. These
 // stripes are what driveway customers recognise and share.
@@ -161,7 +162,7 @@ window.seek = function (t) {
       layers.push({ src: "before", t: revealT(t), zoom: 1.02 });
       layers.push({ src: "after", t: revealT(t), zoom: 1.02, mask: [x, 1] });
     } else if (STK) {
-      const st = M.stack(P, t, T.action, TC, revealT(t), WFX);
+      const st = M.stack(P, t, T.action, TC, revealT(t), WFX, CAPGAP);
       layers.push(...st.layers);
       window.__stack = st;
       window.__x = null;
@@ -181,12 +182,12 @@ window.seek = function (t) {
     } else layers.push({ src: "after", t: 2.2 + (t - s) * .5, ...base });
   } else if (STK && HELD) {
     // the after card grows into the proof card; the before card leaves as it lands
-    layers.push(...M.stackEnd(P, t, T.close, M.stack(P, T.reveal, T.action, TC, revealT(T.reveal), WFX), revealT(T.reveal), WFX));
+    layers.push(...M.stackEnd(P, t, T.close, M.stack(P, T.reveal, T.action, TC, revealT(T.reveal), WFX, CAPGAP), revealT(T.reveal), WFX));
   } else {
     layers.push(...EndCard.layers(t, T.close, HELD ? REVEAL_END : { src: "after", t: 2.2 + (T.close - T.reveal) * .5, ...closeView(T.close) }));
   }
   // very low-res stacked footage: the hook opens on the before card instead of a blown-up full bleed (motion.js)
-  if (P.stackHook && !P.aligned && t < T.hook) layers.splice(0, layers.length, ...M.stackHook(P, t, T.hook, t, false), ...PK);
+  if (P.stackHook && !P.aligned && t < T.hook) layers.splice(0, layers.length, ...M.stackHook(P, t, T.hook, t, CAPGAP), ...PK);
   window.__plan = { layers };
 
   // ---- graphics ----

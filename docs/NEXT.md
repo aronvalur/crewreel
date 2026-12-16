@@ -1,25 +1,24 @@
 # Next (ranked)
 1. Real footage (NEEDS_ARON #1): **every run, check the Project "Software" uploads** (Projects tool, project_info
    -> file uploads; project_read downloads an image) for `<job>-before/after.*` photos; render them with the job's
-   template into footage_cc/real/ (gitignored, never published). A before + an after photo from any past job is
-   enough. Judge on real gallery photos: stacked vs full bleed for a sharp 12 MP landscape (the 9:16 slice keeps
-   ~42 % of the scene — decide by eye), photo-only timing, label cropping, the peek framing. Then real phone video.
-2. Ads A/B/C with the first real reel: all three now speak. Render all three, look at every frame at phone size,
-   listen once; Aron reviews and runs them (NEEDS_ARON #6). B's capture needs `next build`.
-3. Going online (NEEDS_ARON #2). Only with Aron's explicit OK on customer data in the private repo: rework the
+   template into footage_cc/real/ (gitignored, never published). First thing to judge: does a real same-spot pair
+   register (`registered:` line), does the in-place clean read at phone size, is the light match right. Only one real
+   same-spot pair has been through it (siding).
+2. In-place clean for **video** pairs: landscape 720p / 1080p clips from one spot still become two cards
+   (register_photos / register_full take photos only). Needs the registration warp per frame (Clip warp + stabilize).
+3. Ads A/B/C with the first real reel: all three speak. Render all three, look at every frame at phone size, listen
+   once; Aron reviews and runs them (NEEDS_ARON #6). B's capture needs `next build`.
+4. Going online (NEEDS_ARON #2). Only with Aron's explicit OK on customer data in the private repo: rework the
    run-34 proposal so leads / sign-ups / push keys are never in git history, then ship. Don't re-attempt without it.
-4. Hook window on landscape befores frames shared structure, not what the hook names (the pair window picks
-   what both visits share — often what wasn't cleaned: the roof's chimney). Solved for stacked reels (cards +
-   wide peek); still open for full-bleed hooks / reveals of src_px .45–.8 landscape: weight the pair window by
-   the job surface (change between visits) more than by shared edges. Judge on real footage first.
-5. Stacked reels with process shots: the before card sits alone ~1.6 s (house wash stucco 9.0 -> 10.8 s) before
-   the after rises in. Consider TC sooner for stacked (the process cards already showed the work).
-6. Photo-only end card share (~28 %: roof 3 s of 10.8). Hold for now (the CTA needs reading time); revisit with
-   a real watch-time signal once ads run.
-7. Scrim by eye on a real phone: is the 0.3 floor right under IG's own bottom UI?
-8. Real-footage bank every run (`python scripts/realbank.py fetch`). Wanted: a dirty -> clean windows pair, a
-   same-spot driveway pair, a moving driveway clip with sound, a sharp (>= 2000 px) landscape photo pair.
-9. Peek card framing on real footage; homography magnification cap 1.3x vs 4K detail; framed-photo inset for
-   dark/light edge bands (door's brick top course).
-10. New-reel style cards with 2-frame thumbnails once real reels exist; landing showcase + OG image; quote / sign-up
-   email alerts once a Resend domain exists; music by ear (Aron's one listen); Stripe.
+5. Registration misses on featureless surfaces (stucco, pool concrete: right warp, tile agreement ~.23, gate .5).
+   Weighting tiles by how much structure they hold may separate them from false pairs (deck2 parallax: .26). Don't
+   lower the gate without that: a misfit inside the card is worse than two cards.
+6. Hook window on unaligned landscape befores of src_px .45-.8 still frames shared structure, not the dirt
+   (solved for registered and stacked pairs). Judge on real footage first.
+7. In-place card: deck could wipe board by board and windows pane by pane when seams / panes are found on the
+   registered picture (boards.seams / panes.grid on the wide copies); today deck rinses, windows get one pull.
+8. Driveway stacked (two cards): the "Same morning." caption sits on the after card; give it the gap like the others.
+9. Photo-only end card share (~28 %). Scrim floor 0.3 by eye on a real phone under IG's own bottom UI.
+10. Real-footage bank: wanted same-spot pairs above all (Openverse searched in run 40: nothing new under CC BY /
+   BY-SA), a dirty -> clean windows pair, a moving driveway clip with sound. Later: style cards with thumbnails,
+   landing showcase + OG image, email alerts once a Resend domain exists, music by ear, Stripe.
