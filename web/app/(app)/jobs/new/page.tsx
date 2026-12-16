@@ -149,7 +149,8 @@ export default function NewReel() {
       <section className="section">
         <h2>2. Footage</h2>
         <p className="muted small">Phone upright. Before and after from the same spot so we can line them up. Film here and we&apos;ll
-          guide you; clips stay on this phone until you send them, so you can film the after later.</p>
+          guide you; clips stay on this phone until you send them, so you can film the after later. Photos from a past job
+          work too: pick a before and an after taken from about the same place, and the reel cleans the photo on screen.</p>
         <div className="slots">
           {tpl.slots.map(s => (
             <SlotInput key={tpl.id + s.name} slot={s} file={files[s.name]}

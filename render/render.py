@@ -859,7 +859,7 @@ def main():
         for name in ("before", "after"):
             report[name]["warnings"] = [w for w in report[name].get("warnings", []) if w["code"] not in ("low_res", "landscape")]
         report["after"]["warnings"].append(dict(code="stacked", message=(
-            "Nice: the before and after were taken from the same spot, so the reel cleans the photo in place. They were "
+            "The before and after were taken from the same spot, so the reel cleans the photo in place. They were "
             "sideways and low resolution, so it plays as a card; film both upright with the Film button and it fills "
             "the screen.") if reg else (
             "The before and after were sideways and low resolution, so the reel shows them as two cards, one above "
