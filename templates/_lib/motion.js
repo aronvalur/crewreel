@@ -149,6 +149,7 @@ window.M = (() => {
                   { at: w0 - .05, dur: w1 - w0 + .3, kind: sound }] };
     return REG;
   };
+  const regCard = () => REG && REG.box;
   const regRamp = k => .4 * k + .6 * inOutSine(k);          // near-steady: a rinse is read, not flashed
   // mask props of the clean picture at wipe progress k (0..1) across the card; lane = [x0, x1] (0..1 of the card)
   const regMask = (R, k, lane) => {
@@ -163,7 +164,7 @@ window.M = (() => {
       }
       return { passes: { r, feather: 7, strokes } };
     }
-    if (R.kind === 'squeegee') return { mask: [-1, (x - 14 + (w + 28) * inOutCubic(k)) / 1080], feather: 6 };
+    if (R.kind === 'squeegee') return { mask: [-1, (x + 8 + (w - 16) * inOutCubic(k)) / 1080], feather: 6 };
     const amp = lane ? 34 : 56, L = { vmask: [-1, (y - amp - 20 + (h + 2 * amp + 40) * q) / 1920], vfeather: 16,
       ragged: { amp, seed: R.seed + (lane ? 3 : 0) }, wet: lane ? 70 : 110 };
     if (lane) Object.assign(L, { mask: [(x + lane[0] * w) / 1080, (x + lane[1] * w) / 1080], feather: 30 });
@@ -192,14 +193,16 @@ window.M = (() => {
   // the squeegee itself, drawn over the glass (windows)
   const regBlade = k => {
     if (!REG || REG.kind !== 'squeegee') return;
-    let e = $('regBlade');
-    if (!e) {
+    let e = $('regBlade'), c = $('regClip');
+    if (!e) {                                               // clipped to the card, so its sheen never leaves the glass
+      c = document.createElement('div'); c.id = 'regClip';
+      Object.assign(c.style, { position: 'absolute', overflow: 'hidden', borderRadius: STACK.r + 'px' });
       e = document.createElement('div'); e.id = 'regBlade'; e.className = 'blade';
-      e.innerHTML = '<div class="wet"></div><div class="ch"></div><div class="rb"></div>'; document.body.append(e);
+      e.innerHTML = '<div class="wet"></div><div class="ch"></div><div class="rb"></div>'; c.append(e); document.body.append(c);
     }
     const [x, y, w, h] = REG.box, on = k > 0 && k < 1;
-    e.style.display = on ? 'block' : 'none';
-    if (on) Object.assign(e.style, { left: (x - 14 + (w + 28) * inOutCubic(k)) + 'px', top: y + 'px', height: h + 'px',
+    Object.assign(c.style, { display: on ? 'block' : 'none', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    if (on) Object.assign(e.style, { display: 'block', left: (8 + (w - 16) * inOutCubic(k)) + 'px', top: 0, height: h + 'px',
                                      opacity: clamp(Math.min(k, 1 - k) / .06) });
   };
 
@@ -506,5 +509,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { regWipe, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { regWipe, regCard, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

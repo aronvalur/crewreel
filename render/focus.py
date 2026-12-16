@@ -50,6 +50,24 @@ def change_map(before, after):
     return d
 
 
+def cleaned_map(before, after, glass=False):
+    """change_map for a pair lined up to a pixel or two: plus the fine speckle that is gone. Mould on siding hardly
+    moves the wall's average tone, so change_map missed it and the close-up went to the reflections that changed in a
+    dark window (siding at 12 MP: 'Up close' on a black pane). Where both visits are dark the change counts less,
+    except when the glass is the job (glass=True)."""
+    d = change_map(before, after)
+    size = (2 * SW, 2 * SH)
+    g = [cv2.cvtColor(cv2.resize(x, size, interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY).astype(np.float32)
+         for x in (before, after)]
+    hp = [np.sqrt(cv2.GaussianBlur((x - cv2.GaussianBlur(x, (0, 0), 3)) ** 2, (0, 0), 8)) for x in g]
+    lost = np.clip(hp[0] - hp[1], 0, None) * np.clip(1.5 - hp[1] / (np.median(hp[1]) + 1e-3) / 2, 0, 1)
+    d = d + 2 * cv2.resize(lost, (SW, SH), interpolation=cv2.INTER_AREA)
+    if not glass:
+        lum = cv2.GaussianBlur(np.maximum(_small(np.ascontiguousarray(before)).mean(2), _small(after).mean(2)).astype(np.float32), (0, 0), 3)
+        d = d * np.clip((lum - 50) / 50, .15, 1)
+    return d
+
+
 def objectness(img):
     """0..1 per analysis pixel: how much it belongs to a distinct object (dark window on pale siding, a door,
     a gutter line). Flat surfaces -> ~0."""
@@ -88,13 +106,13 @@ def fits(obj, vw, vh):
     return np.clip(obj - big, 0, 1)
 
 
-def change_points(before, after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
+def change_points(before, after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75, change=None):
     """Up to n focus points (fx, fy in 0..1) where the clean-up is most visible in a push-in of `zoom`.
 
     Each point is the centre of the zoomed view with the most change inside it. Views stay inside the
     frame and clear of the UI safe zones (top 300 / bottom 520 px) where possible. Returns
     [dict(fx, fy, score)] (score = mean change in the view, 0..~60) — may be empty if nothing changed."""
-    d = change_map(before, after)
+    d = change_map(before, after) if change is None else change
     vw, vh = int(SW / zoom), int(SH / zoom)
     win = cv2.boxFilter(d, -1, (vw, vh), normalize=True, borderType=cv2.BORDER_CONSTANT)
     # centre-weighted: among views that contain the change, prefer the one centred on it
@@ -165,14 +183,14 @@ def detail_points(after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
 PROOF_ZOOM, PROOF_H = 1.22, 681 / 1920
 
 
-def proof_point(before, after, zoom=PROOF_ZOOM):
+def proof_point(before, after, zoom=PROOF_ZOOM, change=None):
     """Framing (fx, fy, score) for the end card's before|after proof, or None if nothing changed.
 
     The card splits one view down the middle: before on the left, after on the right. It only proves anything
     when BOTH halves hold the clean-up (a left half of plain wall shows no 'before'), so a view scores by the
     weaker half's change. Views that slice through a window/door/roofline are penalised harder than for a
     close-up: the proof is the last, longest-held frame of the reel."""
-    d = change_map(before, after)
+    d = change_map(before, after) if change is None else change
     vw, vh = int(SW / zoom), int(SH * PROOF_H / zoom)
     half = cv2.boxFilter(d, -1, (vw // 2, vh), normalize=True, borderType=cv2.BORDER_CONSTANT)
     q = vw // 4

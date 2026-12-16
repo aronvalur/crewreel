@@ -91,14 +91,16 @@ def estimate(before, after, stable_pct=35, min_stable=.10, keep=.6, registered=F
     if registered:
         g = np.array([np.median(al[..., c][stable] / np.maximum(bl[..., c][stable], 1e-3)) for c in range(3)])
     # split into exposure (luma) and white balance (chroma ratios), cap each
-    y = float(np.clip(g @ np.array([.2126, .7152, .0722]), 1 / 1.25, 1.25))
+    cap = 1.35 if registered else 1.25
+    y = float(np.clip(g @ np.array([.2126, .7152, .0722]), 1 / cap, cap))
     wb = np.clip(g / max(g @ np.array([.2126, .7152, .0722]), 1e-4), 1 / 1.12, 1.12)
     g = (y * wb) ** trust
     if np.allclose(g, 1, atol=.015):
         return dict(gain=[1.0] * 3, before_lut=None, after_lut=None, why="already matched")
-    # safety: the clean-up (most-changed pixels) keeps most of its lightness change
+    # safety: the clean-up (most-changed pixels) keeps most of its lightness change. Not for a registered pair whose
+    # after was shot darker: lifting it can only show the clean-up better, and there the "change" is the light itself
     hot = ok & (d >= np.percentile(d[ok], 90)) & (d > 4)
-    if hot.sum() > 50:
+    if hot.sum() > 50 and not (registered and y < 1):
         d0 = float((_lightness(a)[hot] - _lightness(b)[hot]).mean())
         s = 1.0
         for _ in range(12):

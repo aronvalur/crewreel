@@ -39,7 +39,7 @@ window.EndCard = (() => {
     for (; fs > 50 && biz.scrollWidth > biz.clientWidth + 1; fs -= 2) biz.style.fontSize = fs + 'px';
     if (biz.scrollWidth > biz.clientWidth + 1) {        // still too long: two balanced lines
       biz.style.whiteSpace = 'normal'; biz.style.textWrap = 'balance';
-      for (fs = 56; fs > 38 && (biz.scrollHeight > 2.1 * fs * 1.02 || biz.scrollWidth > biz.clientWidth + 1); fs -= 2)
+      for (fs = 56; fs > 38 && (biz.scrollHeight > 2.3 * fs * 1.02 || biz.scrollWidth > biz.clientWidth + 1); fs -= 2)
         biz.style.fontSize = fs + 'px';
     }
     const cta = document.querySelector('#end .cta');

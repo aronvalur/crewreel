@@ -13,7 +13,11 @@ window.Byline = (() => {
   // sits under the hook wherever relayout() put it (top or low zone)
   const place = () => {
     const h = document.getElementById('hook');
+    // templates show the hook after this runs: on a direct seek it is still display:none and measures 0 (the name
+    // landed at the top of the screen, under the app's own bar)
+    const d = h.style.display; h.style.display = 'block';
     el.style.top = (h.offsetTop + h.offsetHeight + 30) + 'px';
+    h.style.display = d;
   };
   const seek = (t, start, end) => {
     const on = t >= start - .01 && t < end;

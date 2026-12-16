@@ -200,10 +200,11 @@ def should_frame(w, h):
     return aspect > W / H * 1.03 and aspect > 1.2 and (h / H < FRAME_MAX_PX or aspect > FRAME_MIN_ASPECT)
 
 
-def trim_hairline(a, frac=.04, tol=8, step=25):
+def hairline(a, frac=.04, tol=8, step=25):
     """Shave a flat border (a re-export's white / grey frame, thinner than detect_bars' 2 % floor or not black)
     off each side of a photo: on a framed card's rounded edge it reads as a sloppy outline. A border is a run of
-    flat lines from the edge that ends in a jump of > `step` levels into the picture (flat sky doesn't)."""
+    flat lines from the edge that ends in a jump of > `step` levels into the picture (flat sky doesn't).
+    -> (top, bottom, left, right) lines to cut."""
     h, w = a.shape[:2]
     g = a.astype(np.float32).mean(axis=2)
 
@@ -231,7 +232,12 @@ def trim_hairline(a, frac=.04, tol=8, step=25):
     my, mx = max(2, int(h * frac)), max(2, int(w * frac))
     t, b = run(g, my), run(g[::-1], my)
     l, r = run(g.T, mx), run(g.T[::-1], mx)
-    return a[t:h - b, l:w - r]
+    return t, b, l, r
+
+
+def trim_hairline(a, **kw):
+    t, b, l, r = hairline(a, **kw)
+    return a[t:a.shape[0] - b, l:a.shape[1] - r]
 
 
 def card_geometry(w=None, h=None):
@@ -388,8 +394,15 @@ def ingest_image(src, out, fixed_x=None, fit=False):
     a = np.asarray(im)
     x0, y0, x1, y1 = detect_bars([a])
     a = a[y0:y1, x0:x1]
+    framed = fit and fixed_x is None and should_frame(a.shape[1], a.shape[0])
+    if not framed:
+        # a before / after cut out of a side-by-side collage keeps a few px of its white divider (12 of the bank's 22
+        # photos): a white line down the card's edge, and in the end card's after tile
+        t_, b_, l_, r_ = hairline(a)
+        x0, y0, x1, y1 = x0 + l_, y0 + t_, x1 - r_, y1 - b_
+        a = a[t_:a.shape[0] - b_, l_:a.shape[1] - r_]
     h, w = a.shape[:2]
-    if fit and fixed_x is None and should_frame(w, h):
+    if framed:
         a = trim_hairline(a)
         h, w = a.shape[:2]
         sm = cv2.resize(a, (360, max(2, round(360 * h / w))), interpolation=cv2.INTER_AREA)

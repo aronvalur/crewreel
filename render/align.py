@@ -359,23 +359,26 @@ REG_MAG = 1.7          # and the after is never magnified past this against the 
 CARD_ASPECTS = (968 / 646, 1.67, 1.85)     # the process cards' 3:2 first; wider when the shared strip is low
 
 
-def card_rect(valid, aspect=CARD_ASPECTS[0], want=None, steps=40):
-    """Largest rectangle of `aspect` (w / h) made only of True pixels of `valid`, nearest `want` (cx, cy in 0..1) among
-    equals. -> (x, y, w, h) in px, or None."""
+def card_rect(valid, aspect=CARD_ASPECTS[0], score=None, steps=40):
+    """Largest rectangle of `aspect` (w / h) made only of True pixels of `valid`; among equals the one holding
+    the most of `score` (a map like valid: where the clean-up shows), and of those the most central.
+    -> (x, y, w, h) in px, or None."""
     h, w = valid.shape
     bad = cv2.integral((~valid).astype(np.uint8))
-    cx, cy = want or (.5, .5)
+    sc = cv2.integral((score if score is not None else np.zeros((h, w))).astype(np.float64))
+    top = float(sc[-1, -1]) + 1e-9
     for k in np.linspace(1, .3, steps):
         rw = min(w, h * aspect) * k
         iw, ih = int(rw), int(rw / aspect)
         if iw < 8 or ih < 8:
             return None
         xs, ys = np.arange(0, w - iw + 1, 2), np.arange(0, h - ih + 1, 2)
-        n = bad[ys + ih][:, xs + iw] - bad[ys][:, xs + iw] - bad[ys + ih][:, xs] + bad[ys][:, xs]
+        box = lambda I: I[ys + ih][:, xs + iw] - I[ys][:, xs + iw] - I[ys + ih][:, xs] + I[ys][:, xs]
+        n = box(bad)
         ok = np.argwhere(n == 0)
         if len(ok):
-            d = (xs[ok[:, 1]] + iw / 2 - cx * w) ** 2 + (ys[ok[:, 0]] + ih / 2 - cy * h) ** 2
-            j, i = ok[int(d.argmin())]
+            off = ((xs[ok[:, 1]] + iw / 2) / w - .5) ** 2 + ((ys[ok[:, 0]] + ih / 2) / h - .5) ** 2
+            j, i = ok[int((box(sc)[ok[:, 0], ok[:, 1]] / top - .1 * off).argmax())]
             return int(xs[i]), int(ys[j]), iw, ih
     return None
 
@@ -389,28 +392,25 @@ def _orient(g):
 
 
 def wide_fit(gb, ga, nx=4, ny=3):
-    """(median tile agreement, conflict) of two registered grey crops. conflict = some tile is full of structure in
-    both pictures and the structures disagree: something moved between the visits (real windows set: the washer hangs
-    in a different spot), and a wipe across it would cut that thing in two. A tile that is empty in one of them (grime
-    texture -> plain clean wall) is not a conflict."""
+    """(median tile agreement, moved) of two registered grey crops.
+    Agreement is measured against the plainer of the two in each tile: mould speckle over a wall's courses adds edges the
+    clean wall doesn't have (a perfectly registered, very dirty pair scored .5 against the geometric mean), but the
+    clean wall's own edges are still there underneath.
+    moved: something stood in a different place the second time (real windows set: the washer himself; a van), or the
+    view changed. It turns pale to dark where it went and dark to pale where it was, while a clean-up turns a picture
+    one way. A wipe would cut it in two. Bank: the true pairs read 0 / 0, every false one .013-.20 on its smaller side
+    except the roof (.004 / .05), whose tiles don't agree (.13)."""
     B, A = _orient(gb), _orient(ga)
     h, w = gb.shape
-    c, eb, ea = [], [], []
+    c = []
     for i in range(ny):
         for j in range(nx):
             s = (slice(i * h // ny, (i + 1) * h // ny), slice(j * w // nx, (j + 1) * w // nx))
             c.append(float((B[0][s] * A[0][s] + B[1][s] * A[1][s]).sum()
-                           / (np.sqrt((B[2][s] ** 2).sum() * (A[2][s] ** 2).sum()) + 1e-6)))
-            eb.append(float(B[2][s].mean())); ea.append(float(A[2][s].mean()))
-    mb, ma = np.median(eb), np.median(ea)
-    # a thing that moved turns pale to dark where it went and dark to pale where it was; a clean-up turns one way
+                           / (min((B[2][s] ** 2).sum(), (A[2][s] ** 2).sum()) + 1e-6)))
     d = cv2.GaussianBlur(ga.astype(np.float32), (0, 0), 3) - cv2.GaussianBlur(gb.astype(np.float32), (0, 0), 3)
     d -= np.median(d)
-    if os.environ.get("ALIGN_DEBUG"): print("wide moved", round(float((d > 60).mean()), 4), round(float((d < -60).mean()), 4))
-    if min((d > 60).mean(), (d < -60).mean()) > MOVED:
-        return float(np.median(c)), True
-    conflict = any(v < .3 and x > .6 * mb and y > .6 * ma for v, x, y in zip(c, eb, ea))
-    return float(np.median(c)), conflict
+    return float(np.median(c)), bool(min((d > 60).mean(), (d < -60).mean()) > MOVED)
 
 
 def _polish(b, a, H):
@@ -461,8 +461,28 @@ def _wide_candidates(b, a):
                 [[1, 0, 0], [0, 1, -ya], [0, 0, 1.0]])
 
 
-def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_w=1500):
-    """Line up two whole landscape photos (RGB). -> dict(before, after (RGB crops of one size, an aspect of CARD_ASPECTS),
+def _cleaned_map(gb, gaw, valid):
+    """Where the clean-up shows between two registered greys (0..1 per px): tone that changed against the picture's
+    overall shift, and fine speckle that is gone (mould on siding barely moves the average tone: the real siding pair
+    reads +2 % there, but the wall's texture drops by half). Edges both pictures share cancel out."""
+    b, a = gb.astype(np.float32), gaw.astype(np.float32)
+    if not valid.any():
+        return np.zeros_like(b)
+    d = cv2.GaussianBlur(a - b, (0, 0), 6)
+    d = np.abs(d - np.median(d[valid]))
+    hp = lambda g: cv2.GaussianBlur((g - cv2.GaussianBlur(g, (0, 0), 3)) ** 2, (0, 0), 8) ** .5
+    s = np.clip(hp(b) - hp(a), 0, None)
+    # sharp edges leave a residue even a pixel off: only where the after is fairly plain does lost texture mean dirt
+    s = s * np.clip(1.5 - hp(a) / (np.median(hp(a)[valid]) + 1e-3) / 2, 0, 1)
+    out = np.zeros_like(b)
+    for m in (d, s):
+        lo, hi = np.percentile(m[valid], [40, 98])
+        out += np.clip((m - lo) / max(hi - lo, 1e-3), 0, 1) * (1 if hi - lo > 1.5 else 0)
+    return np.where(valid, out / 2, 0).astype(np.float32)
+
+
+def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_w=1500, aspects=CARD_ASPECTS, min_out=1080):
+    """Line up two whole photos (RGB). -> dict(before, after (RGB crops of one size, one of `aspects`, min_out..out_w wide),
     tiles, cover, kind) or None when they weren't taken from the same spot. avoid_*: boxes (x, y, w, h in px of that
     photo: kept burned-in labels) the shared rectangle must leave out."""
     hb, wb = before.shape[:2]
@@ -489,25 +509,29 @@ def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_
             valid = (warp(va, Hm, (work, h), flags=cv2.INTER_NEAREST) > 0) & (vb > 0)
             valid = cv2.erode(valid.astype(np.uint8), np.ones((5, 5), np.uint8), borderType=cv2.BORDER_CONSTANT, borderValue=1) > 0
             # the shape that shows the most of the shared picture (a wider card must win clearly: 3:2 is the family)
-            rs = [(q[2] * q[3] * (1 if i == 0 else .92), q) for i, q in enumerate(card_rect(valid, v) for v in CARD_ASPECTS) if q]
+            dirt = _cleaned_map(gb, _warp(ga, Hm, (work, h)), valid)
+            rs = [(q[2] * q[3] * (1 if i == 0 else .92), q) for i, q in enumerate(card_rect(valid, v, dirt) for v in aspects) if q]
             if not rs:
                 continue
             x, y, rw, rh = r = max(rs)[1]
             T = np.array([[1, 0, -x], [0, 1, -y], [0, 0, 1.0]])
-            tiles, conflict = wide_fit(gb[y:y + rh, x:x + rw], _warp(ga, T @ Hm, (rw, rh)))
+            tiles, moved = wide_fit(gb[y:y + rh, x:x + rw], _warp(ga, T @ Hm, (rw, rh)), *((4, 3) if rw >= rh else (3, 5)))
             mag = _max_mag(Hm, a.shape[1], a.shape[0]) * sa / sb   # the after's own pixels against the before's
-            cover = rw / work
-            if dbg: print("wide", kind, r, "tiles", round(tiles, 3), "conflict", conflict, "cover", round(cover, 2), "mag", round(mag, 2))
-            if tiles >= REG_TILES and not conflict and cover >= REG_COVER and mag <= REG_MAG and (best is None or tiles > best["tiles"]):
-                best = dict(kind=kind, H=Hm, rect=r, tiles=tiles, cover=cover)
+            cover = max(rw / work, rh / h)
+            if dbg: print("wide", kind, r, "tiles", round(tiles, 3), "moved", moved, "cover", round(cover, 2), "mag", round(mag, 2))
+            if tiles >= REG_TILES and not moved and cover >= REG_COVER and mag <= REG_MAG and (best is None or tiles > best["tiles"]):
+                col = dirt[y:y + rh, x:x + rw].sum(0)
+                lw = max(3, int(rw * .19) | 1)              # the lane-wide column that loses the most dirt (hook teaser)
+                m = np.convolve(col, np.ones(lw) / lw, "valid")
+                best = dict(kind=kind, H=Hm, rect=r, tiles=tiles, cover=cover, lane=(int(m.argmax()) + lw / 2) / rw)
     if best is None:
         return None
     x, y, rw, rh = best["rect"]
-    ow = int(round(min(out_w, max(1080, rw / sb)) / 2)) * 2
+    ow = int(round(min(out_w, max(min_out, rw / sb)) / 2)) * 2
     oh = int(round(ow * rh / rw / 2)) * 2
     k = ow / rw
     C = np.diag([k, k, 1.0]) @ np.array([[1, 0, -x], [0, 1, -y], [0, 0, 1.0]])     # work px of the before -> card px
     flags = dict(flags=cv2.INTER_AREA if k * sb < 1 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
     return dict(before=warp(before, C @ np.diag([sb, sb, 1.0]), (ow, oh), **flags),
                 after=warp(after, C @ best["H"] @ np.diag([sa, sa, 1.0]), (ow, oh), **flags),
-                tiles=round(best["tiles"], 3), cover=round(best["cover"], 3), kind=best["kind"])
+                lane=round(float(best["lane"]), 3), px=round(rw / sb, 1), tiles=round(best["tiles"], 3), cover=round(best["cover"], 3), kind=best["kind"])

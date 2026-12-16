@@ -15,7 +15,7 @@ Pipeline
 import argparse, json, os, shutil, subprocess, sys, tempfile, time
 import numpy as np
 import cv2
-from PIL import Image
+from PIL import Image, ImageOps
 
 sys.path.insert(0, os.path.dirname(__file__))
 import align
@@ -212,7 +212,39 @@ def register_photos(report, burned):
             burned[n]["avoided"] = True
             report[n]["warnings"] = [w for w in report[n].get("warnings", []) if w["code"] != "burned_label"]
     return dict(tiles=reg["tiles"], cover=reg["cover"], kind=reg["kind"], size=rb["wide_size"],
-                focus=focus.change_points(fb, fa), match=cm["why"])
+                focus=[dict(fx=reg["lane"], fy=.5, score=10)], match=cm["why"])
+
+
+FULL_MIN_PX = .55      # a registered full-screen cut needs at least this many source px per screen px (1080p landscape)
+
+
+def register_full(report, mezz):
+    """Photos whose 9:16 cuts don't line up (the crew stood a step back, aimed a little aside, or the cut keeps too
+    little shared frame: plan_alignment only crops about the centre) but whose whole pictures do: cut one 9:16 window
+    from the registered pair, where the clean-up shows most, and write it over the mezzanine stills (+ the sharper
+    close-up copies). The pair then counts as aligned: in-place reveal, full screen. -> the registration or None."""
+    rb, ra = report.get("before") or {}, report.get("after") or {}
+    if os.environ.get("CREWREEL_NO_REGISTER") or rb.get("kind") != "image" or ra.get("kind") != "image":
+        return None
+    ims = []
+    for r in (rb, ra):
+        im = np.asarray(ImageOps.exif_transpose(Image.open(r["src"])).convert("RGB"))
+        x0, y0, x1, y1 = r["crop"]
+        ims.append(im[y0:y1, x0:x1])
+    reg = align.register_wide(*ims, aspects=(W / H,), out_w=2 * W, min_out=W)
+    if not reg or reg["px"] < FULL_MIN_PX * W:
+        return None
+    k = reg["before"].shape[1] / W
+    for n, r in (("before", rb), ("after", ra)):
+        f = reg[n]
+        Image.fromarray(np.ascontiguousarray(cv2.resize(f, (W, H), interpolation=cv2.INTER_AREA) if f.shape[:2] != (H, W) else f)).save(
+            os.path.join(mezz, n + ".png"))
+        r.pop("detail", None)
+        if k >= 1.25:
+            r["detail"], r["detail_k"] = os.path.join(mezz, n + "_regdetail.png"), round(k, 4)
+            Image.fromarray(np.ascontiguousarray(f)).save(r["detail"])
+        r["src_px"] = round(reg["px"] / W, 3)
+    return reg
 
 
 def needed_seconds(plan, name):
@@ -692,6 +724,17 @@ def main():
             reg = register_photos(report, burned)
         except Exception as e:                        # never let it sink a render: stacked cards still work
             print("registered: skipped,", e)
+    full = None
+    # also when the 9:16 cuts do align: the pair window picks what both visits share, often the part that wasn't dirty
+    # (siding at 12 MP: the cut sat on the clean left side; the mould is on the right)
+    if b and a and not reg and not any((burned.get(n) or {}).get("kept") for n in ("before", "after")):
+        try:
+            full = register_full(report, mezz)
+        except Exception as e:
+            print("registered (full screen): skipped,", e)
+        if full:
+            al = dict(before=None, after=None, zoom=1.0, score=full["tiles"], ok=True, kind="photo")
+            print(f"registered: one 9:16 window from the whole photos (tiles {full['tiles']:.2f}, {full['kind']})")
     if reg:
         al = dict(before=None, after=None, zoom=1.0, score=reg["tiles"], ok=False, kind=None)
         params["registered"] = dict(aspect=round(reg["size"][0] / reg["size"][1], 4))
@@ -719,15 +762,20 @@ def main():
     luts = {}
     if al["ok"]:
         # grade before/after to match on what didn't change (light, white balance), before anything reads them
-        cm = match.estimate(fb, fr) if not os.environ.get("CREWREEL_NO_MATCH") else dict(
+        # lined up to a pixel or two: the light can be read off the cleanest things in the before (match.estimate)
+        tight = align.wide_fit(*(cv2.cvtColor(cv2.resize(x, (540, 960), interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY)
+                                 for x in (fb, fr)), 3, 5)
+        tight = tight[0] >= align.REG_TILES and not tight[1]
+        cm = match.estimate(fb, fr, registered=tight) if not os.environ.get("CREWREEL_NO_MATCH") else dict(
             gain=[1.0] * 3, before_lut=None, after_lut=None, why="off (CREWREEL_NO_MATCH)")
         luts = {"before": cm["before_lut"], "after": cm["after_lut"]}
         print(f"colour match: {cm['why']} gain={cm['gain']}")
         if cm["after_lut"] is not None:
             fb, fr = match.apply(fb, cm["before_lut"]), match.apply(fr, cm["after_lut"])
             params["busy"] = {"before": focus.busy_profile(fb), "after": focus.busy_profile(fr)}
-        params["focus"] = focus.change_points(fb, fr)
-        params["proof"] = focus.proof_point(fb, fr)
+        dirt = focus.cleaned_map(fb, fr, os.path.basename(os.path.normpath(args.template)) == "windows") if tight else None
+        params["focus"] = focus.change_points(fb, fr, change=dirt)
+        params["proof"] = focus.proof_point(fb, fr, change=dirt)
         params["boards"] = boards.seams(fr, fb)
         if params["boards"]:
             bd = params["boards"]
