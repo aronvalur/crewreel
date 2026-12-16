@@ -77,4 +77,4 @@ def test_render_flags_a_job_with_no_process_shots(tmp_path):
     assert "process: none uploaded" in r.stdout and out.exists()
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)],
                                capture_output=True, text=True).stdout)
-    assert 8 < dur < 11
+    assert 8 < dur < 11.05

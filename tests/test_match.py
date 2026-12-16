@@ -87,3 +87,16 @@ def test_mixed_change_is_left_alone():
     a[:1500] = np.clip(a[:1500] * 1.35 + 8, 0, 255)
     m = match.estimate(b, a.astype(np.uint8))
     assert m["after_lut"] is None and "not uniform" in m["why"]
+
+
+def test_level_lifts_a_dull_photo_and_leaves_a_bright_one():
+    """Unaligned pairs: the phone meters a clean white fence darker than the dirty one; each photo is brought to a normal
+    exposure on its own highlights, never relative to the other."""
+    g = np.tile(np.linspace(20, 190, 400, dtype=np.float32)[None, :, None], (300, 1, 3)).astype(np.uint8)
+    lut = match.level(g)
+    out = match.apply(g, lut)
+    assert 20 < np.percentile(out, 98) - np.percentile(g, 98) < 40
+    assert out.max() < 255 and np.all(np.diff(out[0, :, 0].astype(int)) >= 0)      # nothing clipped, order kept
+    assert np.all(lut[:, 0] == lut[:, 1]) and np.all(lut[:, 1] == lut[:, 2])       # exposure only, no colour cast
+    assert match.level(np.full((300, 400, 3), 235, np.uint8)) is None               # already bright
+    assert match.level(np.full((300, 400, 3), 30, np.uint8)) is None                # night: leave it

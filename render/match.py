@@ -114,3 +114,21 @@ def estimate(before, after, stable_pct=35, min_stable=.10, keep=.6, registered=F
         g = g ** s
     gh = np.sqrt(g)
     return dict(gain=[round(float(x), 4) for x in g], before_lut=lut_for(gh), after_lut=lut_for(1 / gh), why="matched")
+
+
+LEVEL_TO, LEVEL_CAP = 225, 1.35
+
+
+def level(img, to=LEVEL_TO, cap=LEVEL_CAP):
+    """Exposure lift (LUT, or None) for a photo / clip of a pair that can't be lined up, judged on its own highlights.
+    A phone meters a clean white fence or pale concrete darker than the dirty one, so the after — the money shot —
+    comes out dull: on 6 of the real bank's 8 unaligned pairs its highlights sit 10-30 levels under the before's
+    (fence 194 vs 213, roof 179 vs 209). An editor would bring both up to a normal exposure; so do we: the 98th
+    percentile to `to`, at most +35 % light, the same rule for before and after (never relative to each other, so a
+    before can't be pushed down to flatter the after). Colour isn't touched; a photo already that bright is left alone."""
+    s = cv2.resize(img, (270, max(2, round(270 * img.shape[0] / img.shape[1]))), interpolation=cv2.INTER_AREA).astype(np.float32)
+    p = float(np.percentile(s @ np.array([.2126, .7152, .0722], np.float32), 98))
+    if p < 60:                                        # a night shot (or a black frame): not an exposure slip
+        return None
+    g = min((to / p) ** GAMMA, cap)
+    return lut_for([g] * 3) if g >= 1.06 else None

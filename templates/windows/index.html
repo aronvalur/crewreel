@@ -65,6 +65,7 @@ if (HELD) {
   P.vo = P.vo.map(l => l.at >= T.close ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
   T.close = T.reveal; T.total = +(T.total - dt).toFixed(2);
 }
+const TIGHT = M.tightStack(P, T, "reveal");   // stacked + process shots: the after comes sooner (motion.js)
 const REVEAL_END = { src: "after", t: 1.5 + (T.reveal - T.action) * .4, zoom: 1.07, fx: .5, fy: .5 };   // its last frame
 // stacked before/after (renderer: landscape + soft at full bleed): the reveal is two cards with the result line
 // between them (motion.js stack); the end card grows out of the after card
@@ -96,7 +97,7 @@ const TEASE = GRID ? (() => {
 })() : null;
 // a gallery pair that lines up as a whole picture is cleaned in place, in its card (motion.js regWipe; null otherwise)
 const RW = M.regWipe(P, { kind: "squeegee", at: T.action, w0: W0, w1: W1, seed: 0, fx: M.focusAt(P, 0, { fx: .5 }).fx });
-const TC = RW ? RW.impact : P.noProcess && !P.aligned ? T.action + .6 : W1 - .05;                    // the reveal's impact; unaligned footage cuts here
+const TC = RW ? RW.impact : TIGHT !== null ? T.action + TIGHT : P.noProcess && !P.aligned ? T.action + .6 : W1 - .05;                    // the reveal's impact; unaligned footage cuts here
 // (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
 const TAGS_OUT = P.aligned ? W1 - .1 : W1 + .7;   // after a cut the AFTER tag needs a moment to be read
 M.syncVo(P, T.action, T.reveal, TC);          // unaligned: the result line lands with the after
@@ -305,7 +306,7 @@ window.seek = function (t) {
   if (STK && inRev && window.__stack)                  // stacked: each card keeps its chip through the reveal
     M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * (1 - prog(t, T.reveal - .3, T.reveal)));
 
-  M.riseWords(bigWords, t, RW ? RW.w1 + .15 : P.noProcess && !P.aligned ? TC + .7 : W1 + .25, { out: T.reveal, outDur: .3 });
+  M.riseWords(bigWords, t, RW ? RW.w1 + .15 : TIGHT !== null || (P.noProcess && !P.aligned) ? TC + .7 : W1 + .25, { out: T.reveal, outDur: .3 });
   $("big").style.display = inRev ? "block" : "none";
   if (STK && inRev && window.__stack) M.stackText($("big"), window.__stack);   // between the cards
 

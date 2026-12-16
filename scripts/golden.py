@@ -20,7 +20,7 @@ SIZE = (270, 480)
 # (no process section: hook -> reveal -> end card). name -> (template, extra params, times)
 UNALIGNED = {"aligned": False, "closeScale": .35, "proofBefore": {"fx": .5, "fy": .5, "zoom": 1.12},
              "proofAfter": {"fx": .5, "fy": .5, "zoom": 1.12}}
-VARIANTS = {"roof-stacked": ("roof", dict(UNALIGNED, stacked=True), [9.0, 11.8, 15.0]),
+VARIANTS = {"roof-stacked": ("roof", dict(UNALIGNED, stacked=True), [8.6, 10.8, 13.8]),
             "driveway-photos": ("driveway", dict(UNALIGNED, noProcess=True), [1.6, 4.6, 8.0]),
             "roof-stackhook": ("roof", dict(UNALIGNED, stacked=True, stackHook=True, noProcess=True), [1.5, 5.0]),
             # run 40: a registered pair cleaned in place (chips mid-wipe, the result line above the card; the squeegee)

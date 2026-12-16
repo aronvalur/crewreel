@@ -228,3 +228,14 @@ def test_name_is_never_cut_or_misplaced():
                                   check=True, cwd=ROOT).stdout)
     assert 10 <= r["gap"] <= 60, r
     assert r["below"] >= .15 * r["fs"], r
+
+
+@pytest.mark.parametrize("tpl", TPLS)
+def test_stacked_after_comes_soon_when_the_process_was_shown(tpl):
+    r = play(tpl, registered=None, stackHook=True, noProcess=False)
+    start = r["meta"]["cuts"][-2]
+    cut = next(f["t"] for f in r["out"] if f["t"] >= start and any(l["src"] == "after@wide" for l in f["L"]))
+    assert .7 < cut - start < 1.0, (tpl, cut, start)                   # was ~2.3 s of the before alone
+    assert 1.6 < r["end"] - cut < 4.2                                    # both cards held long enough, not longer
+    vo = [l["at"] for l in r["meta"]["vo"]]
+    assert vo == sorted(vo) and vo[-1] >= r["end"] - .01                 # the CTA line moved with the end card

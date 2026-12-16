@@ -51,6 +51,7 @@ if (HELD) {
   P.vo = P.vo.map(l => l.at >= T.close ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
   T.close = T.reveal; T.total = +(T.total - dt).toFixed(2);
 }
+const TIGHT = M.tightStack(P, T, "reveal", .3);   // stacked + process shots: the after comes sooner (motion.js; cut was 1.2 s in)
 // the reveal's footage clock runs with the reel (a fixed time froze real video for the whole unaligned reveal)
 const revealT = t => 1.5 + (t - T.action) * .5;
 const REVEAL_END = { src: "after", t: revealT(T.reveal), zoom: 1.05, fx: .5, fy: .5 };   // its last frame
@@ -70,7 +71,7 @@ const P0 = T.reveal + .1, PD = .38;                      // first pass starts, s
 const TZ = { r: 130, feather: 6, at: 1.05, dur: .75 };
 // a gallery pair that lines up as a whole picture is cleaned in place, in its card (motion.js regWipe; null otherwise)
 const RW = M.regWipe(P, { kind: "surface", at: T.action, w0: T.action + .35, w1: T.action + 2.15, seed: 0, fx: M.focusAt(P, 0, { fx: .5 }).fx });
-const TC = RW ? RW.impact : P.noProcess && !P.aligned ? T.action + .6 : T.action + 1.2;                    // unaligned footage: the before -> after cut
+const TC = RW ? RW.impact : TIGHT !== null ? T.action + TIGHT : P.noProcess && !P.aligned ? T.action + .6 : T.action + 1.2;                    // unaligned footage: the before -> after cut
 // (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
 M.syncVo(P, T.action, T.reveal, TC);          // unaligned: the result line lands with the after
 window.META = { fps: 30, duration: T.total, sources: M.sourcesFor(P, ["before", "after", "action1"]),

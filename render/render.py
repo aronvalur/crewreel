@@ -787,6 +787,18 @@ def main():
         print("focus:", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
         pp = params["proof"]
         print("proof:", f"({pp['fx']:.2f},{pp['fy']:.2f}) {pp['score']:.0f}" if pp else "none (close-up point)")
+    if not al["ok"] and not reg and not os.environ.get("CREWREEL_NO_MATCH"):
+        # can't be matched to each other: each is brought up to a normal exposure on its own (match.level)
+        for name, path in (("before", b), ("after", a)):
+            if path:
+                r = report.get(name) or {}
+                luts[name] = match.level(wide_first_frame(r) if r.get("wide_size") and (r.get("wide") or "wide_pre" in r)
+                                         else first_frame(path))
+        print("exposure: " + ", ".join(f"{n} {'lifted' if luts.get(n) is not None else 'as shot'}" for n in ("before", "after")))
+        if b:
+            fb = match.apply(fb, luts.get("before"))
+        if a:
+            fr = match.apply(fr, luts.get("after"))
     if not al["ok"] and a:
         # side-by-side end card (two framings can't share a divider): the after lands filling the card on its own
         # framing, then slides into the right tile while the before wipes into the left (endcard.js). Both tiles
@@ -867,7 +879,7 @@ def main():
             base = os.path.splitext(args.out)[0]
             if params.get("stacked"):
                 # the photos from the wide originals (4:3 side by side, 4:5 stacked); see still.py
-                wb, wa = wide_first_frame(report["before"]), wide_first_frame(report["after"])
+                wb, wa = (match.apply(wide_first_frame(report[n]), luts.get(n)) for n in ("before", "after"))
                 wfx = params.get("wideFx") or {}
                 photo.make_wide(wb, wa, base + ".still.jpg", wfx.get("before", .5), wfx.get("after", .5), one_view=bool(reg))
                 photo.make_feed_wide(wb, wa, base + ".still45.jpg")

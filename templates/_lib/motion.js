@@ -317,6 +317,19 @@ window.M = (() => {
       : l.at >= b ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
     return dt;
   };
+  // Stacked reel with process shots: the hook already held the dirty surface and the process cards showed the work, yet
+  // the before card sat alone for another ~2 s before the after rose in (real stucco 9.0 -> 11.2 s) — a dead beat right
+  // before the pay-off. The after now comes .9 s in (the BEFORE chip has been readable for ~.6 s), and the section
+  // ends 1.2 s sooner so the two cards aren't held longer for it. Call after the template's HELD block. end = the
+  // key of T that closes the reveal section. Returns the cut (seconds into the section), or null when it doesn't apply.
+  const STACK_CUT = .9, STACK_TRIM = 1.2;
+  const tightStack = (P, T, end, trim = STACK_TRIM) => {
+    if (!P.stacked || P.aligned || P.registered || P.noProcess || P.closeScale === undefined) return null;
+    const e = T[end];
+    P.vo = P.vo.map(l => l.at >= e ? Object.assign({}, l, { at: +(l.at - trim).toFixed(2) }) : l);
+    Object.keys(T).forEach(k => { if (T[k] >= e) T[k] = +(T[k] - trim).toFixed(3); });
+    return STACK_CUT;
+  };
   // Unaligned reels: the result line is spoken as the after lands. The stock times were set for the aligned reveal's
   // impact; a photo-only reel cuts ~1.7 s sooner (the line, the thump and the music's drop all came late, over an
   // after that had been on screen for two seconds), and the driveway's "Same morning." came .7 s before its cut.
@@ -509,5 +522,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { regWipe, regCard, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { tightStack, regWipe, regCard, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();
