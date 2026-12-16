@@ -23,3 +23,5 @@
    landing showcase + OG image, email alerts once a Resend domain exists, music by ear, Stripe.
 10. Full suite takes ~13 min on 2 cores: run the Playwright template tests in parallel (pytest-xdist) so a run can afford
    it more often.
+11. Stacked end card: its side-by-side tiles are slices, so the real roof shows as much chimney as roof. Ideas: keep the
+   two landscape cards with the CTA block under them (card_framing on the wide originals was tried and failed).

@@ -54,10 +54,10 @@ M.dropProcess(P, T);   // past job, no process shots: hook -> reveal
 const HELD = P.closeScale !== undefined;
 if (HELD) {
   const dt = T.details - T.sweep;
-  T.d1 = T.details = T.sweep; T.total -= dt;
-  P.vo = P.vo.map(l => l.at >= 17 ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
+  P.vo = P.vo.map(l => l.at >= T.details ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
+  T.d1 = T.details = T.sweep; T.total = +(T.total - dt).toFixed(2);
 }
-const TIGHT = M.tightStack(P, T, "sweep");   // stacked + process shots: the after comes sooner (motion.js)
+const TIGHT = M.tightStack(P, T, "sweep");   // unaligned + process shots: the after comes sooner (motion.js)
 const REVEAL_END = { src: "after", t: 2 + (T.sweep - T.action) * .4, zoom: 1.07, fx: .5, fy: .5 };   // its last frame
 // stacked before/after (renderer: landscape + soft at full bleed): the reveal is two cards with the result line
 // between them (motion.js stack); the end card grows out of the after card

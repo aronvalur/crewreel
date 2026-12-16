@@ -65,7 +65,7 @@ if (HELD) {
   P.vo = P.vo.map(l => l.at >= T.close ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
   T.close = T.reveal; T.total = +(T.total - dt).toFixed(2);
 }
-const TIGHT = M.tightStack(P, T, "reveal");   // stacked + process shots: the after comes sooner (motion.js)
+const TIGHT = M.tightStack(P, T, "reveal", .8);   // unaligned + process shots: the after comes sooner (motion.js)
 const REVEAL_END = { src: "after", t: 1.5 + (T.reveal - T.action) * .4, zoom: 1.07, fx: .5, fy: .5 };   // its last frame
 // stacked before/after (renderer: landscape + soft at full bleed): the reveal is two cards with the result line
 // between them (motion.js stack); the end card grows out of the after card

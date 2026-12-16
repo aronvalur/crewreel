@@ -574,6 +574,11 @@ Every run reads this file and follows it. Reverse a decision only with a written
   each photo on its own, never relative to the other, no colour change. A normal edit, not a flattering one.
 - **Unaligned reels: impact, music drop and result line follow the actual cut** (M.syncVo; not before 1.4 s into a
   photo-only reveal, the longest hook line is still finishing).
-- **Stacked with process shots: the after .9 s in, section 1.2 s shorter** (driveway .3 s: it already cut at 1.2 s).
+- **Unaligned with process shots: the after .9 s in**, the section shorter by the time saved (house / roof 1.2, deck .9,
+  windows .8, driveway .3 s). VO lines are matched to a section by T.*, never by a literal second.
+- Scrim gaps under 1.6 s are bridged, except when both ends sit on cuts >= .8 s apart.
+- The parallel run 40's M.leadIn is superseded by M.tightStack + M.syncVo (its tests are in test_reveal_beat).
+- **Every run re-reads the handoff doc and the patch list again before building**, not only at the start of the run:
+  the 00:39 task writes its patch around 01:25.
 - Text above or between cards shrinks to fit (down to 60 %) rather than overlap the picture.
 - No ElevenLabs credits spent.

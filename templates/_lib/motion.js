@@ -344,14 +344,14 @@ window.M = (() => {
       : l.at >= b ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
     return dt;
   };
-  // Stacked reel with process shots: the hook already held the dirty surface and the process cards showed the work, yet
+  // Unaligned reel with process shots: the hook already held the dirty surface and the process cards showed the work, yet
   // the before card sat alone for another ~2 s before the after rose in (real stucco 9.0 -> 11.2 s) — a dead beat right
   // before the pay-off. The after now comes .9 s in (the BEFORE chip has been readable for ~.6 s), and the section
-  // ends 1.2 s sooner so the two cards aren't held longer for it. Call after the template's HELD block. end = the
+  // ends sooner by the time saved (trim; less where the result line is long), so the after isn't held longer for it. Call after the template's HELD block. end = the
   // key of T that closes the reveal section. Returns the cut (seconds into the section), or null when it doesn't apply.
   const STACK_CUT = .9, STACK_TRIM = 1.2;
   const tightStack = (P, T, end, trim = STACK_TRIM) => {
-    if (!P.stacked || P.aligned || P.registered || P.noProcess || P.closeScale === undefined) return null;
+    if (P.aligned || (P.registered && P.stacked) || P.noProcess) return null;
     const e = T[end];
     P.vo = P.vo.map(l => l.at >= e ? Object.assign({}, l, { at: +(l.at - trim).toFixed(2) }) : l);
     Object.keys(T).forEach(k => { if (T[k] >= e) T[k] = +(T[k] - trim).toFixed(3); });
@@ -487,15 +487,23 @@ window.M = (() => {
     return need;
   };
   // per-zone list of [a, b] seconds where text needs the scrim, gaps < 1.6 s merged
-  const scrimSpans = samples => {
+  // ... unless the gap opens and closes on cuts at least .8 s apart (the before's recap between the process shots and
+  // the result line): the light then changes with the picture, which isn't pumping
+  const scrimSpans = (samples, cuts = []) => {
+    const onCuts = (b, a) => {
+      const out = cuts.find(c => c >= b - SCRIM_DT - 1e-6 && c <= b + 1.2), back = cuts.filter(c => c >= a - 1.2 && c <= a + 1e-6).pop();
+      return out !== undefined && back !== undefined && back - out >= .8;
+    };
     const out = {};
     for (const z of ['top', 'bottom']) {
       const sp = [];
       samples.forEach((s, i) => {
         if (!s[z]) return;
         const t = i * SCRIM_DT, last = sp[sp.length - 1];
-        if (last && t - last[1] < 1.6) last[1] = t + SCRIM_DT; else sp.push([t, t + SCRIM_DT]);
+        if (last && t - last[1] < 1.6 && !onCuts(last[1], t)) last[1] = t + SCRIM_DT; else sp.push([t, t + SCRIM_DT]);
       });
+      // text last seen in the sample before a cut ends on that cut, not up to 0.1 s into the next shot
+      for (const g of sp) { const c = cuts.find(c => c > g[1] - SCRIM_DT && c < g[1]); if (c !== undefined) g[1] = c - 1e-4; }
       out[z] = sp;
     }
     return out;
@@ -537,7 +545,8 @@ window.M = (() => {
         if (!cuts.some(c => Math.abs(c - hi / fps) < .05)) cuts.push(hi / fps);
       }
     } finally { scrimBusy = false; }
-    return { spans: scrimSpans(samples), cuts: cuts.sort((x, y) => x - y) };
+    cuts.sort((x, y) => x - y);
+    return { spans: scrimSpans(samples, cuts), cuts };
   };
   const scrimAt = t => {
     const el = $('scrim');

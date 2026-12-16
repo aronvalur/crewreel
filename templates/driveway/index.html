@@ -51,7 +51,7 @@ if (HELD) {
   P.vo = P.vo.map(l => l.at >= T.close ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
   T.close = T.reveal; T.total = +(T.total - dt).toFixed(2);
 }
-const TIGHT = M.tightStack(P, T, "reveal", .3);   // stacked + process shots: the after comes sooner (motion.js; cut was 1.2 s in)
+const TIGHT = M.tightStack(P, T, "reveal", .3);   // unaligned + process shots: the after comes sooner (motion.js; cut was 1.2 s in)
 // the reveal's footage clock runs with the reel (a fixed time froze real video for the whole unaligned reveal)
 const revealT = t => 1.5 + (t - T.action) * .5;
 const REVEAL_END = { src: "after", t: revealT(T.reveal), zoom: 1.05, fx: .5, fy: .5 };   // its last frame

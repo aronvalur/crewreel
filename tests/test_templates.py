@@ -423,7 +423,7 @@ def test_unaligned_reveal_is_a_zoom_through_cut_never_a_crossfade():
     for tpl in ("driveway", "house-wash", "roof", "windows", "deck"):
         meta = plan_at(tpl, {"aligned": False}, [0])["meta"]
         cuts = meta["cuts"]
-        tc = {"driveway": cuts[1] + 1.2}.get(tpl, meta["impacts"][0])
+        tc = meta["impacts"][0]
         start = max(c for c in cuts if c < tc)
         ts = [start + .1, tc - .3, tc - .1, tc - .01, tc + .01, tc + .2, tc + .6]
         fr = plan_at(tpl, {"aligned": False}, ts)["frames"]
@@ -441,7 +441,7 @@ def test_unaligned_reels_whoosh_into_the_cut_instead_of_tool_sounds():
         meta = plan_at(tpl, {"aligned": False}, [0])["meta"]
         assert [s["kind"] for s in meta["sfx"]] == ["peek", "whoosh"], (tpl, meta["sfx"])
         assert meta["sfx"][0]["at"] < 1                                       # the hook's peek card, not a tool
-        assert any(abs(s["at"] + .32 - c) < .01 for s in meta["sfx"] for c in [meta["cuts"][1] + 1.2, meta["impacts"][0]])
+        assert any(abs(s["at"] + .32 - meta["impacts"][0]) < .01 for s in meta["sfx"])
 
 
 def plan_layers(tpl, params, ts):
@@ -507,6 +507,8 @@ def test_held_wide_reveal_grows_straight_into_the_end_card(tpl, cut, dt, aligned
     if tpl == "driveway" and aligned:
         pytest.skip("aligned driveway keeps its close-up (test_driveway_aligned_keeps_its_surface_cleaner_close_up)")
     P = dict(aligned=aligned, focus=[{"fx": .4, "fy": .6, "score": 5}])
+    if not aligned:      # the before's recap is .9 s and everything after it moves up (M.tightStack, run 40)
+        cut = round(cut - {"house-wash": 1.2, "roof": 1.2, "deck": .9, "windows": .8, "driveway": .3}[tpl], 3)
     base = plan_at(tpl, P, [0])["meta"]
     r = plan_at(tpl, dict(P, closeScale=.35), [cut - .04, cut + .04])
     meta = r["meta"]

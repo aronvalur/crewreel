@@ -908,7 +908,7 @@
 - Grade: A (holds). Every photo-only reel now moves from first frame to end card, the hook shows the promise it
   states, and all three ads speak. Still no customer footage, not online. ElevenLabs: 89 credits (budget 400).
 
-## 2026-12-16 — run 40 (01:13 "nightly build"; push worked; no sign of the 00:39 run tonight)
+## 2026-12-16 — run 40 (01:13 "nightly build"; push worked; the 00:39 run left a patch at 01:26)
 - Self-review (no uploads in the Project; real bank fetched; stucco, siding, photo-only roof / siding / fence / drive
   rendered). Weakest: (1) **the siding pair was shot from the same spot and the reel showed two cards anyway**:
   alignment only ever looks at the 9:16 slices; (2) **the clean stripe looked like a shadow**: the siding after was
@@ -932,8 +932,14 @@
     shrink to fit above or between the cards (a 3-4 line hook ran over the picture).
   - Driveway's "Same morning." caption sits between / above the cards instead of on the clean concrete.
   - New reel page says a past job's photos work, and that same-place photos are cleaned on screen.
-- Tests: full suite **432 pass, 5 skipped** (web built and run); CI green. New: test_registered (37), match.level,
+- Tests: full suite **457 pass, 5 skipped** (web built and run); CI green. New: test_registered (37), test_reveal_beat (25), match.level,
   goldens for the in-place card.
+- The parallel 00:39 run 40 (no push) had fixed the same late drop its own way (M.leadIn). Found only at the end, when the
+  handoff doc refused my write: I had not re-read the Project after starting. Superseded by tightStack / syncVo, but
+  its tests and two fixes are ported: **photo-only house wash never spoke its CTA** (hard-coded `>= 17` s), and the
+  scrim no longer bridges a gap between two cuts. Its tests also caught my windows reel running the result line into
+  the CTA. Its tried-and-dropped idea, for the record: framing the stacked end-card tiles with card_framing on the wide
+  originals (stucco lost its stain, the roof kept the chimney).
 - Evidence and its limits: only **one** real same-spot pair exists in the bank (siding). Recall measured on 8 real
   photos with synthetic grime + a step aside: 18 / 24 register; the misses are featureless stucco / concrete, which
   fall back to two cards. The 8 real pairs shot from different
