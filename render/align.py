@@ -430,8 +430,28 @@ def _polish(b, a, H):
     return np.linalg.inv(X)
 
 
+PLAIN_TILES = .2       # the tile gate when the matches themselves prove the spot (_consensus)
+
+
+def _consensus(H, src, dst, w, h):
+    """True when the point matches alone prove both pictures show one surface from one spot. Tile agreement needs edges
+    under the dirt: pale concrete and stucco have few, so right warps (within a pixel) read .23-.47 and the jobs these
+    crews do most fell back to two cards. Chance matches pile up on one spot or scatter; a real pair's fit one
+    homography to 1.5 px, many of them (distinct places), all over the picture. Bank: 10 of 11 hard true pairs (test grime on
+    real photos) read >= 52 places, >= 37 % of all matches, >= 5 of 12 cells; the 39 false ones at most 38, 60 %, 3."""
+    e = np.linalg.norm(cv2.perspectiveTransform(src[None], H.astype(np.float64))[0] - dst, axis=1)
+    d = dst[e < 1.5]
+    if len(d) < .35 * len(dst):
+        return False
+    cells = np.zeros((3, 4), int)
+    for x, y in d:
+        cells[int(np.clip(y * 3 / h, 0, 2)), int(np.clip(x * 4 / w, 0, 3))] += 1
+    return len({(int(x) // 3, int(y) // 3) for x, y in d}) >= 45 and int((cells >= 2).sum()) >= 5
+
+
 def _wide_candidates(b, a):
-    """After -> before warps (3x3, WORK-size px) worth testing: SIFT homography, SIFT affine, the edge / ECC estimate."""
+    """After -> before warps (3x3, WORK-size px) worth testing: SIFT homography, SIFT affine, the edge / ECC estimate.
+    Yields (kind, H, proven): proven = _consensus holds."""
     h, w = b.shape[:2]
     gb, ga = cv2.cvtColor(b, cv2.COLOR_RGB2GRAY), cv2.cvtColor(a, cv2.COLOR_RGB2GRAY)
     eq = cv2.createCLAHE(2.0, (8, 8))
@@ -445,11 +465,11 @@ def _wide_candidates(b, a):
             cv2.setRNGSeed(0)
             H, inl = cv2.findHomography(src, dst, cv2.RANSAC, 3.0)
             if H is not None and inl is not None and int(inl.sum()) >= 14:
-                yield "homography", H
+                yield "homography", H, _consensus(H, src, dst, w, h)
             cv2.setRNGSeed(0)
             A, inl = cv2.estimateAffine2D(src, dst, method=cv2.RANSAC, ransacReprojThreshold=4)
             if A is not None and inl is not None and int(inl.sum()) >= 12 and _gentle(A, 1.15, .1):
-                yield "affine", np.vstack([A, [0, 0, 1]])
+                yield "affine", np.vstack([A, [0, 0, 1]]), False
     # few features in common (grey boards -> oiled boards): the edge / ECC estimate, on equal-height strips. The two can
     # have lost a different strip to a label crop (real deck2: the after's bottom 19 %), so top, middle and bottom.
     n = min(h, a.shape[0])
@@ -458,7 +478,7 @@ def _wide_candidates(b, a):
         M, _ = estimate(b[yb:yb + n], a[ya:ya + n])
         if M is not None:
             yield "similarity", np.array([[1, 0, 0], [0, 1, yb], [0, 0, 1.0]]) @ np.vstack([M, [0, 0, 1]]) @ np.array(
-                [[1, 0, 0], [0, 1, -ya], [0, 0, 1.0]])
+                [[1, 0, 0], [0, 1, -ya], [0, 0, 1.0]]), False
 
 
 def _cleaned_map(gb, gaw, valid):
@@ -506,10 +526,12 @@ def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_
             m[cv2.resize(keep.astype(np.uint8), m.shape[::-1], interpolation=cv2.INTER_NEAREST) == 0] = 0
     best = None
     dbg = os.environ.get("ALIGN_DEBUG")
-    for kind, H0 in _wide_candidates(b, a):
-        if best and best["tiles"] > .5:
+    for kind, H0, proven in _wide_candidates(b, a):
+        if best and (best["tiles"] > .5 or best["proven"]):
             break                                       # already a clear fit: skip the slow estimates
         for Hm in (H0, _polish(b, a, H0)):
+            if proven and best and best["proven"]:
+                break                                   # matched to the pixel already: polishing on dirt's edges only drifts
             if abs(Hm[2, 2]) < 1e-9 or not np.all(np.isfinite(Hm)):
                 continue
             Hm = Hm / Hm[2, 2]
@@ -526,12 +548,13 @@ def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_
             mag = _max_mag(Hm, a.shape[1], a.shape[0]) * sa / sb   # the after's own pixels against the before's
             cover = max(rw / work, rh / h)
             if dbg: print("wide", kind, r, "tiles", round(tiles, 3), "moved", moved, "cover", round(cover, 2), "mag", round(mag, 2))
-            if tiles >= REG_TILES and not moved and cover >= REG_COVER and mag <= REG_MAG and (best is None or tiles > best["tiles"]):
+            gate = PLAIN_TILES if proven else REG_TILES
+            if tiles >= gate and not moved and cover >= REG_COVER and mag <= REG_MAG and (best is None or tiles > best["tiles"]):
                 q = card_rect(valid, tall[0], dirt) if tall else None
                 if q and q[2] / sb >= tall[1]:
                     X, Y, QW, QH = q
                     fit = wide_fit(gb[Y:Y + QH, X:X + QW], _warp(ga, np.array([[1, 0, -X], [0, 1, -Y], [0, 0, 1.0]]) @ Hm, (QW, QH)), 3, 3)
-                    if fit[0] >= REG_TILES and not fit[1]:
+                    if fit[0] >= gate and not fit[1]:
                         r = x, y, rw, rh = q
                 col = dirt[y:y + rh, x:x + rw].sum(0)
                 row = dirt[y:y + rh, x:x + rw].sum(1)
@@ -539,7 +562,7 @@ def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_
                 mids = [float(np.searchsorted(np.cumsum(v), v.sum() / 2) / len(v)) if v.sum() > 0 else .5 for v in (col, row)]
                 lw = max(3, int(rw * .19) | 1)              # the lane-wide column that loses the most dirt (hook teaser)
                 m = np.convolve(col, np.ones(lw) / lw, "valid")
-                best = dict(kind=kind, H=Hm, rect=r, tiles=tiles, cover=cover, mid=mids, lane=(int(m.argmax()) + lw / 2) / rw)
+                best = dict(kind=kind, H=Hm, rect=r, tiles=tiles, cover=cover, mid=mids, proven=proven, lane=(int(m.argmax()) + lw / 2) / rw)
     if best is None:
         return None
     x, y, rw, rh = best["rect"]

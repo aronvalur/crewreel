@@ -280,3 +280,38 @@ def test_driveway_caption_never_sits_on_a_card(reg):
             for l in f["L"]:
                 y0, y1 = l["box"][1], l["box"][1] + l["box"][3]
                 assert f["cap"]["r"][3] <= y0 + 1 or f["cap"]["r"][1] >= y1 - 1, (reg, no_process, f["t"], f["cap"]["r"], l["box"])
+
+
+def slab(dirt=True, seed=5, w=1200, h=800):
+    """Poured concrete: pale, next to no edges, a fine mottle and a few stones; `dirt` = heavy blotchy algae on it."""
+    r = np.random.default_rng(seed)
+    n = lambda s, q: cv2.GaussianBlur(q.random((h, w)).astype(np.float32) - .5, (0, 0), s) * s
+    g = 188 + 26 * n(2.2, r) + 30 * n(7, r)
+    for _ in range(900):
+        cv2.circle(g, (int(r.uniform(0, w)), int(r.uniform(0, h))), int(r.integers(3, 7)), float(r.uniform(128, 232)), -1, cv2.LINE_AA)
+    im = np.repeat(g[..., None], 3, 2)
+    if dirt:
+        q = np.random.default_rng(77)
+        blot = np.clip(.5 + 3.2 * n(22, q), 0, 1)
+        speck = (n(1.8, q) > .12).astype(np.float32)
+        im *= (1 - .28 * blot - .1 * speck * blot)[..., None] * np.float32([.97, 1, .86])
+    return np.clip(im, 0, 255).astype(np.uint8)
+
+
+def test_plain_concrete_is_proven_by_its_matches():
+    """A slab has few edges to agree on (tile gate .5: two cards, on the trade's commonest job); its matched points do
+    prove the spot. Another slab, or a wall, doesn't get in by the same door."""
+    b, a = slab(), step_aside(slab(dirt=False), k=.02)
+    r = align.register_wide(b, a)
+    assert r and r["tiles"] < align.REG_TILES, r and r["tiles"]             # (the old gate alone would refuse it)
+    h, w = a.shape[:2]
+    c = np.float32([[[.1 * w, .1 * h]], [[.9 * w, .1 * h]], [[.9 * w, .9 * h]], [[.1 * w, .9 * h]]])
+    k = .02
+    T = cv2.getPerspectiveTransform(np.float32([[0, 0], [w, 0], [w, h], [0, h]]), np.float32(
+        [[-k * w, k * h * .6], [w + k * w * .3, -k * h * .4], [w + k * w * .2, h + k * h * .5], [-k * w * .4, h - k * h * .3]]))
+    on_after = cv2.perspectiveTransform(c, T)                                  # where the before's points went
+    A = cv2.perspectiveTransform(on_after, r["warp_after"])
+    B = cv2.perspectiveTransform(c, r["warp_before"])
+    assert np.abs(A - B).max() < 2.5
+    assert align.register_wide(slab(), slab(dirt=False, seed=6)) is None
+    assert align.register_wide(slab(), wall(dirt=False)) is None

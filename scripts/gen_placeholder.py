@@ -8,7 +8,7 @@ The 'after' clip is deliberately shot from a slightly different camera position
 usage: python scripts/gen_placeholder.py <surface> <outdir> [--4k]
   --4k: before/after at 2160x3840 with real texture detail at that scale (tests close-up sharpness)
 """
-import os, subprocess, sys
+import hashlib, os, shutil, subprocess, sys
 import numpy as np
 import cv2
 
@@ -190,4 +190,19 @@ def main(kind, out):
 if __name__ == "__main__":
     if "--4k" in sys.argv:               # 2x everything: canvas detail exists at 4K, not upscaled
         W, H, OUT = 1080, 1920, (2160, 3840)
-    main(sys.argv[1], sys.argv[2])
+    # the tests ask for the same footage several times a run (~40 s each): CREWREEL_PH_CACHE keeps one copy per version
+    cache = os.environ.get("CREWREEL_PH_CACHE")
+    if cache:
+        key = hashlib.sha1(open(__file__, "rb").read() + " ".join(sys.argv[3:]).encode()).hexdigest()[:10]
+        cache = os.path.join(cache, f"{sys.argv[1]}-{key}")
+    if cache and os.path.isdir(cache):
+        shutil.copytree(cache, sys.argv[2], dirs_exist_ok=True)
+    else:
+        main(sys.argv[1], sys.argv[2])
+        if cache:
+            tmp = f"{cache}.{os.getpid()}"
+            shutil.copytree(sys.argv[2], tmp)
+            try:
+                os.rename(tmp, cache)
+            except OSError:                              # another worker was first
+                shutil.rmtree(tmp, ignore_errors=True)

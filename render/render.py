@@ -213,9 +213,9 @@ class Take:
                 yield align.warp(f, stabilize.compose(M, self.S[min(i, len(self.S) - 1)]), size, **flags)
 
 
-def holds(tb, ta, Mb, Ma, size):
+def holds(tb, ta, Mb, Ma, size, tiles=1.0):
     """Two handheld clips registered on their first frames: do they stay registered once each is locked to its own?
-    A lock can't follow a crew member walking around the house, so check through the clip. Photos always hold."""
+    A lock can't follow a crew member walking around the house, so check through the clip. Photos always hold. tiles = the first frames' own agreement: a plain surface starts low and only has to stay there."""
     k = 720 / size[0]
     sz = (720, int(round(size[1] * k)))
     K = np.diag([k, k, 1.0])
@@ -232,7 +232,7 @@ def holds(tb, ta, Mb, Ma, size):
     grid = (4, 3) if size[0] >= size[1] else (3, 5)
     fits = [align.wide_fit(gb[min(i, len(gb) - 1)], ga[min(i, len(ga) - 1)], *grid) for i in range(max(len(gb), len(ga)))]
     if os.environ.get("ALIGN_DEBUG"): print("holds", [(round(f, 2), m) for f, m in fits])
-    return min(f for f, _ in fits) >= HOLD_TILES and not any(m for _, m in fits)
+    return min(f for f, _ in fits) >= min(HOLD_TILES, .75 * tiles) and not any(m for _, m in fits)
 
 
 HOLD_TILES = .4        # a little under align.REG_TILES: a hand's motion blur softens single frames
@@ -270,7 +270,7 @@ def register_pair(report, burned):
         return None
     fb, fa = reg["before"], reg["after"]
     size = [fb.shape[1], fb.shape[0]]
-    if not holds(tb, ta, reg["warp_before"], reg["warp_after"], size):
+    if not holds(tb, ta, reg["warp_before"], reg["warp_after"], size, reg["tiles"]):
         print("registered: the first frames line up, but a clip drifts off (not locked): two cards")
         return None
     cm = match.estimate(fb, fa, registered=True) if not os.environ.get("CREWREEL_NO_MATCH") else dict(before_lut=None, after_lut=None, why="off")
@@ -342,7 +342,7 @@ def register_full(report, mezz):
         return None
     k = reg["before"].shape[1] / W
     D = np.diag([1 / k, H / reg["before"].shape[0], 1.0])
-    if not holds(tb, ta, D @ reg["warp_before"], D @ reg["warp_after"], (W, H)):
+    if not holds(tb, ta, D @ reg["warp_before"], D @ reg["warp_after"], (W, H), reg["tiles"]):
         return None
     for n, r, t in (("before", rb, tb), ("after", ra, ta)):
         f = reg[n]
@@ -894,7 +894,7 @@ def main():
         # lined up to a pixel or two: the light can be read off the cleanest things in the before (match.estimate)
         tight = align.wide_fit(*(cv2.cvtColor(cv2.resize(x, (540, 960), interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY)
                                  for x in (fb, fr)), 3, 5)
-        tight = tight[0] >= align.REG_TILES and not tight[1]
+        tight = (full is not None or tight[0] >= align.REG_TILES) and not tight[1]
         cm = match.estimate(fb, fr, registered=tight) if not os.environ.get("CREWREEL_NO_MATCH") else dict(
             gain=[1.0] * 3, before_lut=None, after_lut=None, why="off (CREWREEL_NO_MATCH)")
         if not os.environ.get("CREWREEL_NO_MATCH"):

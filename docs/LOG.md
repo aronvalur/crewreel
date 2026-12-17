@@ -963,3 +963,28 @@
   real, sharpness isn't. Subject finder and centre prior were tuned on these same 7 photos.
 - Tests: full suite 473 pass, 5 skipped (web built). New: test_photo_pan (16). 0 ElevenLabs credits.
 - Grade: A- (yesterday's A was too kind: it was given without ever rendering a phone-size photo job). The same job is clearly better tonight.
+
+## 2026-12-17 — run 43 (01:13 "nightly build"; push worked; run 42's patch applied)
+- No uploads in the Project. Claimed "clips" in the handoff doc first; the 00:39 run took photos, so nothing was built twice
+  tonight (first time). Its patch (run 42: process photos pan onto the work, captions on a plate, `*hd` sets) is merged.
+- Self-review (highrise, siding photo-only, drive; then the `*hd` sets). Weakest: (1) **same-spot landscape clips still became
+  two cards**, and clips in cards weren't stabilised at all (two cards wobbling on their own); (2) **the tripod lock let go**:
+  with a slow step forward (simulated) the siding courses broke ~10 px at the wipe's edge after 3-4 s, on upright clips like
+  the Film button's too, the main flow; (3) **the money shot was dark**: under a low result line the bottom third of the clean wall
+  played at ~25 % of its brightness with nothing written there, and lined-up pairs were the only layout without an
+  exposure lift (white trim at ~200).
+- Shipped:
+  - **Clips cleaned in place** (register_pair / register_full over Take, holds): 720p -> card, 1080p -> a card up to 820 px high
+    (was 530-646), 4K -> full screen. Tiles .92 / .94 / .97. Baked once, so nothing else in the pipeline changed.
+  - **New lock** (stabilize.track): max corner error .9 px against known camera motion (the old one was visibly off, ~10 px).
+  - Clips in stacked cards stand still. End card and before/after photos of an in-place job keep the part that was dirty.
+  - **Scrim sits behind the text.** **Exposure lift for lined-up pairs.** Same reel, visibly brighter wall.
+  - New reel page says sideways clips from one spot work too. Tests run in parallel.
+- Evidence and its limits: **no real same-spot video pair exists in the bank.** The clips are the real siding pair re-filmed by a
+  simulated hand (true rotation + a step forward, noise, breathing exposure), so parallax, rolling shutter, motion blur and
+  a person walking through are untested. The gate falls back to two cards when a clip drifts off.
+- Self-check notes that changed direction: (a) ~20 min: my first lock (ECC affine) passed the tile gate at .84 and still broke
+  the courses; a synthetic wall with sharp lines showed it, the real one's blur hid it; (b) ~35 min: the corner tracker
+  jumped 38 px for 8 frames on one clip: only comparing with the known motion frame by frame found it; (c) ~1 h: the
+  `*hd` renders made the dark bottom third obvious, which beat everything left on NEXT; (d) the first replacement (a band clear
+  below the text) looked like a dirty stripe on the wall, redone as a soft hold to the edge.

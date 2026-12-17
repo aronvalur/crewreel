@@ -558,9 +558,10 @@ window.M = (() => {
     // where each half's text sits over the whole reel: the dark band is drawn there (base.css .scrim), in the scrim's own px (the end
     // card brings its own backdrop)
     const el = $('scrim'), y0 = el.getBoundingClientRect().top, shown = samples.slice(0, Math.max(1, Math.floor((META.cuts || []).at(-1) / SCRIM_DT) || samples.length));
-    for (const [z, a, b] of [['topY', '--t0', '--t1'], ['bottomY', '--b0', '--b1']]) {
+    // a half that never holds text keeps its little at the very edge, under the app's own UI, off the work in the middle
+    for (const [z, a, b, idle] of [['topY', '--t0', '--t1', [0, 200]], ['bottomY', '--b0', '--b1', [1760, 1920]]]) {
       const ys = shown.map(s => s[z]).filter(Boolean);
-      if (!ys.length) { el.style.removeProperty(a); el.style.removeProperty(b); continue; }
+      if (!ys.length) { el.style.setProperty(a, idle[0] + 'px'); el.style.setProperty(b, idle[1] + 'px'); continue; }
       el.style.setProperty(a, Math.round(Math.min(...ys.map(y => y[0])) - y0) + 'px');
       el.style.setProperty(b, Math.round(Math.max(...ys.map(y => y[1])) - y0) + 'px');
     }
