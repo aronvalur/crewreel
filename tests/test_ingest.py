@@ -292,7 +292,7 @@ def test_low_res_landscape_process_shot_is_framed_whole(tmp_path):
     _sharp_landscape(src, 1024, 435)                       # the real bank's wide spray photo size
     meta = ingest.ingest(str(src), str(tmp_path / "a.png"), fit=True)
     x, y, cw, ch = meta["framed"]
-    assert abs(cw - 968 / 1080) < .01 and abs(ch - 646 / 1920) < .002 and .35 < y < .45
+    assert abs(cw - 968 / 1080) < .01 and abs(ch - 774 / 1920) < .002 and .35 < y < .4 and (y + ch) * 1920 <= 1500
     assert not {w["code"] for w in meta["warnings"]} & {"low_res"}
     assert "landscape" in {w["code"] for w in meta["warnings"]}
     a = cv2.imread(str(tmp_path / "a.png"), cv2.IMREAD_GRAYSCALE).astype(np.float32)
@@ -345,7 +345,7 @@ def test_every_framed_shot_gets_the_same_card_centred_on_the_action(tmp_path):
         m = ingest.ingest(str(tmp_path / f"{name}.png"), str(tmp_path / f"{name}.out.png"), fit=True)
         geo.add(tuple(m["framed"]))
         x0, y0, x1, y1 = m["card_crop"]
-        assert abs((x1 - x0) * w / ((y1 - y0) * h) - 1.5) < .02          # always 3:2
+        assert abs((x1 - x0) * w / ((y1 - y0) * h) - ingest.CARD_ASPECT) < .02   # always the card's shape
         if name == "awide":
             assert x0 > .3 and x1 > .9                                    # slid toward the busy patch
     assert len(geo) == 1
@@ -353,7 +353,7 @@ def test_every_framed_shot_gets_the_same_card_centred_on_the_action(tmp_path):
 
 def test_framed_photo_drifts_inside_its_card(tmp_path):
     """Run 35: a framed photo sat dead still for its whole slot (driveway: 4 s). Its crop now pushes in 5 % and pans
-    into the slack the 3:2 crop leaves; the start crop is the still the poster shows, and every crop stays inside."""
+    into the slack the card's crop leaves; the start crop is the still the poster shows, and every crop stays inside."""
     src = tmp_path / "action1.jpg"
     _sharp_landscape(src, 1024, 435)                       # 2.35:1: 36 % horizontal slack
     meta = ingest.ingest(str(src), str(tmp_path / "a.png"), fit=True)
@@ -364,8 +364,8 @@ def test_framed_photo_drifts_inside_its_card(tmp_path):
     assert abs((d1[0] + d1[2]) - (d0[0] + d0[2])) / 2 > .03      # it travels, not only zooms
     for c in (d0, d1):
         assert 0 <= c[0] < c[2] <= 1 and 0 <= c[1] < c[3] <= 1
-    # a 3:2 photo has no slack: push-in only, centred
-    s0, s1 = ingest.card_drift(1500, 1000)
+    # a photo of the card's own shape has no slack: push-in only, centred
+    s0, s1 = ingest.card_drift(1250, 1000)
     assert s1[0] > s0[0] and s1[2] < s0[2] and (s1[0] + s1[2]) / 2 == pytest.approx(.5)
     # even pace with soft ends, monotonic, never past the end
     xs = [ingest.drift_at(d0, d1, u)[0] for u in np.linspace(-.2, 1.2, 30)]

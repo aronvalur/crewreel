@@ -313,7 +313,40 @@ def _max_mag(M, w, h):
     return out
 
 
+FINAL_TILES, FINAL_MOVED = .22, .02
+
+
+def _stands(before_rgb, after_rgb, plan):
+    """Last look at an accepted plan, as the viewer will see it (both frames warped and cropped): the pieces must agree and
+    nothing may have moved. The real deck pair at phone resolution, shot from another spot, slipped past the estimate's own
+    gate by a hair (.15): the hook glued the lower half of one photo to the upper half of the other. It reads .12 and
+    6.7 % flipped here; the true pairs .30-.82 and 0."""
+    h, w = before_rgb.shape[:2]
+    size = (WORK, int(round(h * WORK / w)))
+    k, z = WORK / w, plan["zoom"]
+    Z = np.array([[z, 0, (1 - z) * size[0] / 2], [0, z, (1 - z) * size[1] / 2], [0, 0, 1.0]])
+    out = []
+    for f, M in ((before_rgb, plan["before"]), (after_rgb, plan["after"])):
+        M = scale_px(M, k)
+        M = M if M.shape == (3, 3) else np.vstack([M, [0, 0, 1]])
+        out.append(warp(cv2.cvtColor(cv2.resize(f, size, interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY), Z @ M, size))
+    b, a = out
+    d = cv2.GaussianBlur(a.astype(np.float32), (0, 0), 3) - cv2.GaussianBlur(b.astype(np.float32), (0, 0), 3)
+    d -= np.median(d)
+    tiles, flipped = tile_agreement(b, a, np.eye(2, 3)), min((d > 60).mean(), (d < -60).mean())
+    if os.environ.get("ALIGN_DEBUG"): print("align final", round(tiles, 3), round(float(flipped), 3))
+    return tiles >= FINAL_TILES and flipped <= FINAL_MOVED
+
+
 def plan_alignment(before_rgb, after_rgb):
+    """_plan, kept only when the result really lines up (_stands)."""
+    p = _plan(before_rgb, after_rgb)
+    if p["ok"] and not _stands(before_rgb, after_rgb, p):
+        return dict(before=None, after=None, zoom=1.0, score=p["score"], ok=False, kind=None)
+    return p
+
+
+def _plan(before_rgb, after_rgb):
     """-> dict(before=M|None, after=M|None, zoom=float, score=float, ok=bool, kind="similarity"|"homography")
     M is 2x3 for a similarity / gentle affine, 3x3 when only a homography lines the pair up (filmed a step to
     the side: same wall, different perspective)."""

@@ -186,12 +186,14 @@ FRAME_MAX_PX = .5          # landscape source height / 1920 below this -> framed
 FRAME_MIN_ASPECT = 2.0     # wider than 2:1 is framed at any resolution (the crop would show < 28% of it)
 CARD_MARGIN, CARD_RADIUS, CARD_CY = 56, 28, .57   # margin: clear of the edge at the 1.06x push-in
 # One card shape for every framed shot (run 34): 4:3, 3:2 and 2.35:1 photos used to give three card sizes at three
-# heights, so the method section jumped at every cut. Every framed source is cover-cropped to 3:2 around its
-# detail / motion instead (16:9 loses 16 % of its width, 4:3 11 % of its height, 2.35:1 36 % of its width).
-CARD_ASPECT = 1.5
+# heights, so the method section jumped at every cut. Every framed source is cover-cropped to it around its
+# detail / motion instead (2.35:1 loses 47 % of its width, 16:9 30 %, 4:3 6 %).
+# Run 43: 5:4 instead of 3:2 (968 x 774, was 646). The card left two thirds of the screen to its blurred fill, and nearly
+# every process photo is 4:3, which 3:2 cut more than 5:4 does. The tool stays in frame on all of the bank's work photos.
+CARD_ASPECT = 1.25
 # A framed *photo* used to sit dead still for its whole slot (driveway: 4 s of one photo) while every video around
 # it moves. Its crop now drifts inside the card: a 5 % push toward the detail plus a short pan into the slack the
-# 3:2 crop leaves (11-36 % of a 4:3 / 2.35:1 photo), so the card's content moves against the card itself.
+# crop leaves (6-47 % of a 4:3 / 2.35:1 photo), so the card's content moves against the card itself.
 CARD_PUSH, CARD_PAN = 1.05, .05
 
 
@@ -250,7 +252,7 @@ def card_geometry(w=None, h=None):
 
 
 def card_focus(frames):
-    """(cx, cy) fractions to centre the 3:2 card crop on: where the detail and (for a clip) the motion are — the
+    """(cx, cy) fractions to centre the card crop on: where the detail and (for a clip) the motion are — the
     wand, the spray, the line being cleaned — pulled 30 % back toward the middle so a crop never hugs an edge."""
     g = [cv2.cvtColor(np.ascontiguousarray(f), cv2.COLOR_RGB2GRAY).astype(np.float32) for f in frames]
     e = np.zeros_like(g[0])
@@ -275,7 +277,7 @@ def card_focus(frames):
 
 
 def card_crop(w, h, cx=.5, cy=.5):
-    """(x0, y0, x1, y1) fractions of a w x h source that fill the 3:2 card, centred near (cx, cy)."""
+    """(x0, y0, x1, y1) fractions of a w x h source that fill the card, centred near (cx, cy)."""
     if w / h > CARD_ASPECT:
         k = h * CARD_ASPECT / w
         x0 = float(np.clip(cx - k / 2, 0, 1 - k))
@@ -336,7 +338,7 @@ class Framer:
         ox, oy = (sm.shape[1] - 135) // 2, (sm.shape[0] - 240) // 2
         sm = cv2.GaussianBlur(sm[oy:oy + 240, ox:ox + 135].astype(np.float32), (0, 0), 7)
         g = sm.mean(axis=2, keepdims=True)
-        sm = (g + .7 * (sm - g)) * .42
+        sm = (g + .9 * (sm - g)) * .55                       # (.7 / .42 before run 43: near-black around every card)
         bg = cv2.resize(sm, (W, H), interpolation=cv2.INTER_CUBIC) * self.shade
         card = self.card(f, crop or self.crop)
         out = bg

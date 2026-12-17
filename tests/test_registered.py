@@ -315,3 +315,16 @@ def test_plain_concrete_is_proven_by_its_matches():
     assert np.abs(A - B).max() < 2.5
     assert align.register_wide(slab(), slab(dirt=False, seed=6)) is None
     assert align.register_wide(slab(), wall(dirt=False)) is None
+
+
+def test_accepted_alignment_gets_a_last_look():
+    """Real deck pair at phone resolution: two spots, accepted by a hair, and the hook glued two photos together."""
+    b, a = (cv2.resize(wall(1080, 1920, dirt=d), (1080, 1920)) for d in (True, False))
+    I = np.eye(2, 3, dtype=np.float32)
+    ok = dict(before=I, after=I, zoom=1.05)
+    assert align._stands(b, a, ok)
+    assert align.plan_alignment(b, a)["ok"]
+    assert not align._stands(b, a, dict(ok, after=np.float32([[1, 0, 60], [0, 1, 45]])))       # two frames apart
+    m, n = b.copy(), a.copy()
+    m[900:1500, 150:450] = 20; n[900:1500, 600:900] = 20                                          # the van moved
+    assert not align._stands(m, n, ok)

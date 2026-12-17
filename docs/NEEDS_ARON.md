@@ -5,7 +5,7 @@ Only things that physically need you (accounts, money, publishing, messaging). E
    build" (01:13). They overlap: tonight both built the ad voiceover and the stacked before/after, so half the work
    and ~180 voice credits were wasted. Please turn off "Crewreel daily build" (Claude app -> scheduled tasks); I
    can't change your tasks myself. The 01:13 one has push access and the newer instructions. (Still both running
-   on 2026-12-15 and 2026-12-16: both fixed the same sound bug that night, so one fix was thrown away.)
+   on 2026-12-17, though that night they split the work without a clash; on 2026-12-16 both fixed the same sound bug that night, so one fix was thrown away.)
 0. (Intermittent) nightly runs sometimes lose push access (runs 15–35 odd; run 37 was fine, so it may have
    cleared — runs 36 and 37 both pushed). If it comes back: in a new claude.ai chat, ask Claude to add the
    aronvalur/crewreel repository (with push) and to replace this nightly scheduled task with a new one created in
@@ -14,7 +14,7 @@ Only things that physically need you (accounts, money, publishing, messaging). E
    testing). As of run 37 a before + an after is enough for a reel — no video needed. Easiest way to get them to
    me: upload them to the claude.ai Project "Software" (name them e.g. `driveway-before.jpg`, `driveway-after.jpg`;
    job type in the name). **Best of all: a pair taken from about the same place** — since run 40 the reel then cleans
-   the photo on screen, and only one such pair has ever been tested. Every nightly run checks the Project's uploads and renders any new pair, privately, for
+   the photo on screen, and only one such pair has ever been tested. Two short clips of the same wall work too since run 43 (any phone, sideways is fine). Every nightly run checks the Project's uploads and renders any new pair, privately, for
    testing only. Still the biggest lever: no real customer picture has been through the pipeline yet. Next step up:
    one job filmed with the app's Film button once it's online (sound on for the cleaning shot). With one real reel
    + the customer's OK, all three ads (docs/ADS.md A/B/C) render in one command each — all three now have voiceover.
@@ -30,7 +30,7 @@ Only things that physically need you (accounts, money, publishing, messaging). E
    runners). I'll do the rest (sign-in is built; I'll set the password and send it to you).
 3. Later: a domain + Resend sending domain (quote-request alerts to contractors), ElevenLabs API key for the
    product (reels that say the business name — and per-job VO, so a rewritten line is spoken instead of muted),
-   Stripe, the Meta ad account. (ElevenLabs credits are fine this month: run 40 spent none.)
+   Stripe, the Meta ad account. (ElevenLabs credits are fine this month: runs 40-43 spent none.)
 4. Listen to one reel and tell me if the music sits right under the voice (I can only measure it).
 5. Review the landing page copy at /start (pricing, "No card needed for the trial", FAQ) before any ad points at it.
    Trial sign-ups show at /signups; until Stripe exists you set each one up and email them the login.

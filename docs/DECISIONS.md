@@ -612,3 +612,8 @@ Every run reads this file and follows it. Reverse a decision only with a written
   brighter one.
 - **Tests run in parallel** (pytest-xdist, `-n 3 --dist loadfile`).
 - No ElevenLabs credits spent.
+- **An accepted alignment must survive a last look** (align._stands: final tiles >= .22, < 2 % flipped both ways). In-place
+  wipes are the only layout where a wrong answer is ugly, so doubt means the zoom-through cut.
+- **Matches can prove a spot where edges can't** (align._consensus: >= 45 distinct points within 1.5 px, >= 35 % of all matches,
+  >= 5 of 12 cells): tile gate .2 instead of .5. Then the SIFT fit is used as is; polishing on edge maps pulled it up to 3 px off.
+- Placeholder footage is cached between tests (CREWREEL_PH_CACHE, tests/conftest.py).

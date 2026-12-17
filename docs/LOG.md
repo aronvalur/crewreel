@@ -988,3 +988,10 @@
   jumped 38 px for 8 frames on one clip: only comparing with the known motion frame by frame found it; (c) ~1 h: the
   `*hd` renders made the dark bottom third obvious, which beat everything left on NEXT; (d) the first replacement (a band clear
   below the text) looked like a dirty stripe on the wall, redone as a soft hold to the edge.
+  (e) ~1 h 45: watching the deck set at phone resolution (nobody had since run 42 made it) showed a **glued-together hook**:
+  two photos from different spots, accepted as aligned by a hair, half of one above half of the other.
+- Also shipped after that: **every accepted alignment gets a last look** (align._stands: final frames agree tile by tile,
+  nothing moved; that deck pair now gets the cut). **Plain concrete / stucco registers** when the matched points alone
+  prove the spot (align._consensus): 28 of 30 test-grime pairs on 10 real photos (was 22), false pairs still 0 of 39. The grime is
+  synthetic and the photo behind it is the same one, so expect less on real re-shoots. Render ~8 % faster.
+- Tests: +26 or so over run 42 (video pair 10, scrim 10, match, registered 2); count and result in the last line.
