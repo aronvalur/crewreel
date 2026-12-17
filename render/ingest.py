@@ -165,9 +165,9 @@ def saliency_track(frames, crop_w, fps=FPS, smooth_s=1.2, max_speed=.12):
     return np.clip(np.array(out), half, w - half)
 
 
-def encode(frames, out, fps=FPS):
+def encode(frames, out, fps=FPS, size=(W, H)):
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
-                          "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-vf", TO_709, "-c:v", "libx264", "-preset", "fast",
+                          "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "-", "-vf", TO_709, "-c:v", "libx264", "-preset", "fast",
                           "-crf", "14", "-pix_fmt", "yuv420p", *ENC_709, out], stdin=subprocess.PIPE)
     n = 0
     for f in frames:

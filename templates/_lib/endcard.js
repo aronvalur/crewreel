@@ -135,7 +135,9 @@ window.EndCard = (() => {
     if (REG()) {
       // the card the reveal cleaned in place, split down the middle: same picture both sides, the last shot's push
       // carried on (never re-framed, so it never jumps or zooms back out)
-      const c = Object.assign(inCard, { zoom: Math.max(fr.zoom, 1) + .012 * e, fx: .5, fy: .5 });
+      // the proof card is wider than the picture (or narrower): the slack goes to where the dirt was, eased with the box
+      const m = P.registered.mid || [.5, .5], to = v => .5 + (M.clamp(v, .2, .8) - .5) * k;
+      const c = Object.assign(inCard, { zoom: Math.max(fr.zoom, 1) + .012 * e, fx: to(m[0]), fy: to(m[1]) });
       L.push({ src: BS, ...c });
       L.push({ src: AS, ...c, mask: [x > 0 ? (box[0] + x * box[2]) / 1080 : -1, 2] });
     } else if (P.aligned !== false) {

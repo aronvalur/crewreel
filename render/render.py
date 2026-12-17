@@ -154,9 +154,9 @@ def detail_scale(r):
 
 def wide_first_frame(r):
     """First frame of a clip's native-aspect copy (RGB): the saved photo, or the video re-decoded uncropped."""
-    if r.get("wide"):
+    if r.get("wide") and not r["wide"].endswith(".mp4"):
         return cv2.cvtColor(cv2.imread(r["wide"]), cv2.COLOR_BGR2RGB)
-    c = Clip(r["src"], 30, pre=r.get("wide_pre"), size=r["wide_size"])
+    c = Clip(r.get("wide") or r["src"], 30, pre=None if r.get("wide") else r.get("wide_pre"), size=r["wide_size"])
     try:
         return c.frame(0).copy()
     finally:
@@ -182,15 +182,80 @@ def stack_pair(report, aligned):
     return min(b.get("src_px", 1), a.get("src_px", 1)) < STACK_PX
 
 
-def register_photos(report, burned):
-    """Line up a soft landscape before/after photo pair as whole pictures (align.register_wide). On success the
-    native-aspect copies ('before@wide' / 'after@wide') become the registered, colour-matched crops -> dict(tiles,
-    cover, kind, size, focus, match); None when the photos weren't taken from the same spot, or for video (a handheld
-    clip drifts off a still registration)."""
+LOCK_SECONDS = 6.5     # no template reads a before / after past ~5.5 s of clip time
+LOCK_ZOOM = 1.12       # locking a card's clip may crop this much; more means the crew panned on purpose
+
+
+class Take:
+    """One before / after upload as a whole picture at `size` px, for registration: its first frame and, for a handheld
+    clip, the per-frame lock onto that frame (stabilize.track) plus the part of it that stays filled all along."""
+
+    def __init__(self, r, size):
+        self.r, self.size, self.video = r, (int(size[0]), int(size[1])), r.get("kind") == "video"
+        self.S, self.mask = None, None
+        if self.video:
+            self.first = next(self.frames(.1)).copy()
+            self.S = stabilize.track(r["src"], LOCK_SECONDS, pre=r["wide_pre"], size=self.size)
+            k = 480 / self.size[0]
+            sz = (480, int(round(self.size[1] * k)))
+            m = np.ones(sz[::-1], np.uint8)
+            self.mask = np.min([align.warp(m, align.scale_px(S, k), sz, flags=cv2.INTER_NEAREST) for S in self.S[::3] + self.S[-1:]], axis=0) > 0
+
+    def frames(self, seconds=LOCK_SECONDS):
+        return ingest.decode(self.r["src"], self.r["wide_pre"], *self.size, limit=seconds)
+
+    def baked(self, M, size, seconds=LOCK_SECONDS, step=1):
+        """The clip's frames (every `step`-th) locked and warped by M (its px -> size px)."""
+        flags = dict(flags=cv2.INTER_AREA if np.sqrt(abs(np.linalg.det(M[:2, :2]))) < 1 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+        for i, f in enumerate(self.frames(seconds)):
+            if i % step == 0:
+                yield align.warp(f, stabilize.compose(M, self.S[min(i, len(self.S) - 1)]), size, **flags)
+
+
+def holds(tb, ta, Mb, Ma, size):
+    """Two handheld clips registered on their first frames: do they stay registered once each is locked to its own?
+    A lock can't follow a crew member walking around the house, so check through the clip. Photos always hold."""
+    k = 720 / size[0]
+    sz = (720, int(round(size[1] * k)))
+    K = np.diag([k, k, 1.0])
+
+    def small(t, M):
+        if not t.video:
+            return None
+        return [cv2.cvtColor(f, cv2.COLOR_RGB2GRAY) for f in t.baked(K @ M, sz, step=30)]
+    gb, ga = small(tb, Mb), small(ta, Ma)
+    if gb is None and ga is None:
+        return True
+    one = lambda t, M: [cv2.cvtColor(align.warp(t.first, K @ M, sz, flags=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY)]
+    gb, ga = gb or one(tb, Mb), ga or one(ta, Ma)
+    grid = (4, 3) if size[0] >= size[1] else (3, 5)
+    fits = [align.wide_fit(gb[min(i, len(gb) - 1)], ga[min(i, len(ga) - 1)], *grid) for i in range(max(len(gb), len(ga)))]
+    if os.environ.get("ALIGN_DEBUG"): print("holds", [(round(f, 2), m) for f, m in fits])
+    return min(f for f, _ in fits) >= HOLD_TILES and not any(m for _, m in fits)
+
+
+HOLD_TILES = .4        # a little under align.REG_TILES: a hand's motion blur softens single frames
+
+
+# The in-place card, when the footage has the pixels (1080p landscape clips; gallery photos >= ~1100 px tall): 968 x 820
+# instead of 968 x 580-646, cut around the dirt. The reveal is the product and the small card left 70 % of the screen dark.
+# min px: the cut's source width, so the card is never magnified past ~1.35x.
+TALL_CARD = (968 / 820, 968 / 1.35)
+
+
+def register_pair(report, burned):
+    """Line up a soft landscape before/after (photos, clips or one of each) as whole pictures (align.register_wide). On
+    success the native-aspect copies ('before@wide' / 'after@wide') become the registered, colour-matched crops, a clip
+    locked to its first frame -> dict(tiles, cover, kind, size, focus, match, video); None when the two weren't taken from
+    the same spot, or a clip doesn't hold still enough to stay lined up."""
     rb, ra = report["before"], report["after"]
-    if os.environ.get("CREWREEL_NO_REGISTER") or not (rb.get("wide") and ra.get("wide")):
+    if os.environ.get("CREWREEL_NO_REGISTER"):
         return None
-    wb, wa = wide_first_frame(rb), wide_first_frame(ra)
+    tb, ta = (Take(r, r["wide_size"]) for r in (rb, ra))
+    for t in (tb, ta):
+        if not t.video:
+            t.first = wide_first_frame(t.r)
+    wb, wa = tb.first, ta.first
 
     def avoid(n, r, im):
         bl = burned.get(n) or {}
@@ -198,51 +263,95 @@ def register_photos(report, burned):
             return []
         k, (x0, y0) = im.shape[1] / r["src_size"][0], r["crop"][:2]
         return [((x - x0) * k, (y - y0) * k, w * k, h * k) for x, y, w, h in (f["box"] for f in bl["found"])]
-    reg = align.register_wide(wb, wa, avoid("before", rb, wb), avoid("after", ra, wa))
+    reg = align.register_wide(wb, wa, avoid("before", rb, wb), avoid("after", ra, wa), mask_before=tb.mask, mask_after=ta.mask,
+                              tall=TALL_CARD)
     if not reg:
         return None
     fb, fa = reg["before"], reg["after"]
+    size = [fb.shape[1], fb.shape[0]]
+    if not holds(tb, ta, reg["warp_before"], reg["warp_after"], size):
+        print("registered: the first frames line up, but a clip drifts off (not locked): two cards")
+        return None
     cm = match.estimate(fb, fa, registered=True) if not os.environ.get("CREWREEL_NO_MATCH") else dict(before_lut=None, after_lut=None, why="off")
-    fb, fa = match.apply(fb, cm["before_lut"]), match.apply(fa, cm["after_lut"])
-    for r, f in ((rb, fb), (ra, fa)):
-        Image.fromarray(np.ascontiguousarray(f)).save(r["wide"])
-        r["wide_size"] = [f.shape[1], f.shape[0]]
+    for r, t, f, M, lut in ((rb, tb, fb, reg["warp_before"], cm["before_lut"]), (ra, ta, fa, reg["warp_after"], cm["after_lut"])):
+        if t.video:
+            r["wide"] = wide_mp4(r)
+            ingest.encode((match.apply(x, lut) for x in t.baked(M, tuple(size))), r["wide"], size=size)
+        else:
+            Image.fromarray(np.ascontiguousarray(match.apply(f, lut))).save(r["wide"])
+        r["wide_size"] = size
     for n in ("before", "after"):                     # the shared rectangle was cut around any kept label
         if (burned.get(n) or {}).get("kept"):
             burned[n]["avoided"] = True
             report[n]["warnings"] = [w for w in report[n].get("warnings", []) if w["code"] != "burned_label"]
-    return dict(tiles=reg["tiles"], cover=reg["cover"], kind=reg["kind"], size=rb["wide_size"],
-                focus=[dict(fx=reg["lane"], fy=.5, score=10)], match=cm["why"])
+    return dict(tiles=reg["tiles"], cover=reg["cover"], kind=reg["kind"], size=size, video=tb.video or ta.video,
+                focus=[dict(fx=reg["lane"], fy=.5, score=10)], mid=reg["mid"], match=cm["why"])
+
+
+def wide_mp4(r):
+    """Where a clip's baked (locked / registered) native-aspect copy goes: next to its mezzanine."""
+    return os.path.splitext(r["mezz"])[0] + ".wide.mp4"
+
+
+def lock_wide(r):
+    """A clip shown as a stacked card, locked to its first frame like the full-bleed before / after always were: two
+    cards wobbling independently is the handheld tell. -> crop zoom used, or None (a photo, or a deliberate pan)."""
+    if r.get("kind") != "video" or r.get("wide"):
+        return None
+    t = Take(r, r["wide_size"])
+    w, h = t.size
+    z = max(align.crop_zoom_for(S, w, h) for S in t.S[::3] + t.S[-1:])
+    if z > LOCK_ZOOM:
+        return None
+    M = np.array([[z, 0, (1 - z) * w / 2], [0, z, (1 - z) * h / 2], [0, 0, 1.0]])
+    r["wide"] = wide_mp4(r)
+    ingest.encode(t.baked(M, t.size), r["wide"], size=t.size)
+    return z
 
 
 FULL_MIN_PX = .55      # a registered full-screen cut needs at least this many source px per screen px (1080p landscape)
 
 
 def register_full(report, mezz):
-    """Photos whose 9:16 cuts don't line up (the crew stood a step back, aimed a little aside, or the cut keeps too
-    little shared frame: plan_alignment only crops about the centre) but whose whole pictures do: cut one 9:16 window
-    from the registered pair, where the clean-up shows most, and write it over the mezzanine stills (+ the sharper
-    close-up copies). The pair then counts as aligned: in-place reveal, full screen. -> the registration or None."""
+    """Photos or landscape clips whose 9:16 cuts don't line up (the crew stood a step back, aimed a little aside, or the
+    cut keeps too little shared frame: plan_alignment only crops about the centre) but whose whole pictures do: cut one
+    9:16 window from the registered pair, where the clean-up shows most, and write it over the mezzanines (+ the sharper
+    close-up copies of photos). The pair then counts as aligned: in-place reveal, full screen. -> the registration or None."""
     rb, ra = report.get("before") or {}, report.get("after") or {}
-    if os.environ.get("CREWREEL_NO_REGISTER") or rb.get("kind") != "image" or ra.get("kind") != "image":
+    if os.environ.get("CREWREEL_NO_REGISTER") or not all(r.get("kind") == "image" or "wide_pre" in r for r in (rb, ra)):
         return None
-    ims = []
+    takes = []
     for r in (rb, ra):
+        if r["kind"] == "video":                      # the original's own pixels (4K: a 9:16 cut of it is 1215 px wide)
+            cw, ch = (r["crop"] or [0, 0, *r["src_size"]])[2:]
+            if min(1, cw / W, ch / H) < FULL_MIN_PX:
+                return None
+            takes.append(Take(r, (cw // 2 * 2, ch // 2 * 2)))
+            continue
         im = np.asarray(ImageOps.exif_transpose(Image.open(r["src"])).convert("RGB"))
         x0, y0, x1, y1 = r["crop"]
-        ims.append(im[y0:y1, x0:x1])
-    reg = align.register_wide(*ims, aspects=(W / H,), out_w=2 * W, min_out=W)
+        t = Take(r, (x1 - x0, y1 - y0))
+        t.first = im[y0:y1, x0:x1]
+        takes.append(t)
+    tb, ta = takes
+    reg = align.register_wide(tb.first, ta.first, aspects=(W / H,), out_w=2 * W, min_out=W, mask_before=tb.mask, mask_after=ta.mask)
     if not reg or reg["px"] < FULL_MIN_PX * W:
         return None
     k = reg["before"].shape[1] / W
-    for n, r in (("before", rb), ("after", ra)):
+    D = np.diag([1 / k, H / reg["before"].shape[0], 1.0])
+    if not holds(tb, ta, D @ reg["warp_before"], D @ reg["warp_after"], (W, H)):
+        return None
+    for n, r, t in (("before", rb, tb), ("after", ra, ta)):
         f = reg[n]
-        Image.fromarray(np.ascontiguousarray(cv2.resize(f, (W, H), interpolation=cv2.INTER_AREA) if f.shape[:2] != (H, W) else f)).save(
-            os.path.join(mezz, n + ".png"))
-        r.pop("detail", None)
-        if k >= 1.25:
-            r["detail"], r["detail_k"] = os.path.join(mezz, n + "_regdetail.png"), round(k, 4)
-            Image.fromarray(np.ascontiguousarray(f)).save(r["detail"])
+        if t.video:
+            r["frames"] = ingest.encode(t.baked(D @ reg["warp_" + n], (W, H)), os.path.join(mezz, n + ".mp4"))
+        else:
+            Image.fromarray(np.ascontiguousarray(cv2.resize(f, (W, H), interpolation=cv2.INTER_AREA) if f.shape[:2] != (H, W) else f)).save(
+                os.path.join(mezz, n + ".png"))
+            r.pop("detail", None)
+            if k >= 1.25:
+                r["detail"], r["detail_k"] = os.path.join(mezz, n + "_regdetail.png"), round(k, 4)
+                Image.fromarray(np.ascontiguousarray(f)).save(r["detail"])
         r["src_px"] = round(reg["px"] / W, 3)
     return reg
 
@@ -700,7 +809,7 @@ def main():
         out = os.path.join(mezz, name + (".png" if ext.lower() in ingest.IMAGE_EXT else ".mp4"))
         report[name] = ingest.ingest(path, out, max_seconds=30, fixed_x=fixed.get(name),
                                      fit=name.startswith("action"))
-        report[name]["src"] = os.path.abspath(path)
+        report[name]["src"], report[name]["mezz"] = os.path.abspath(path), out
         r = report[name]
         if name in burned:
             r["labels"] = burned[name]
@@ -721,7 +830,7 @@ def main():
     reg = None
     if b and a and stack_pair(report, False):
         try:
-            reg = register_photos(report, burned)
+            reg = register_pair(report, burned)
         except Exception as e:                        # never let it sink a render: stacked cards still work
             print("registered: skipped,", e)
     full = None
@@ -734,11 +843,11 @@ def main():
             print("registered (full screen): skipped,", e)
         if full:
             al = dict(before=None, after=None, zoom=1.0, score=full["tiles"], ok=True, kind="photo")
-            print(f"registered: one 9:16 window from the whole photos (tiles {full['tiles']:.2f}, {full['kind']})")
+            print(f"registered: one 9:16 window from the whole pictures (tiles {full['tiles']:.2f}, {full['kind']})")
     if reg:
         al = dict(before=None, after=None, zoom=1.0, score=reg["tiles"], ok=False, kind=None)
-        params["registered"] = dict(aspect=round(reg["size"][0] / reg["size"][1], 4))
-        print(f"registered: the whole photos line up (tiles {reg['tiles']:.2f}, {reg['cover']:.0%} of the width, "
+        params["registered"] = dict(aspect=round(reg["size"][0] / reg["size"][1], 4), mid=reg["mid"])
+        print(f"registered: the whole {'clips' if reg['video'] else 'photos'} line up (tiles {reg['tiles']:.2f}, {reg['cover']:.0%} of the width, "
               f"{reg['kind']}) -> cleaned in place; colour match: {reg['match']}")
     own = {n: True for n in ("before", "after") if (burned.get(n) or {}).get("kept") and not burned[n].get("avoided")}
     if own:
@@ -832,6 +941,13 @@ def main():
     soft = (report.get("after") or {}).get("src_px", 1) < .55
     if stack_pair(report, al["ok"]):
         params["stacked"] = True
+        for name in ("before", "after"):              # clips in cards hold still too (a registered pair already does)
+            try:
+                z = None if reg else lock_wide(report[name])
+                if z:
+                    print(f"stacked: {name} card locked to its first frame (crop {z:.3f})")
+            except Exception as e:
+                print(f"stacked: {name} lock skipped,", e)
         params["wideFx"] = {} if reg else {k: round(float(x), 3) for k, x in fixed.items()}   # cards centre where the 9:16 window did
         # the cards show the whole photo: a label the 9:16 window left out is back in view, so ours stays hidden
         for n, bl in burned.items():
@@ -859,7 +975,7 @@ def main():
         for name in ("before", "after"):
             report[name]["warnings"] = [w for w in report[name].get("warnings", []) if w["code"] not in ("low_res", "landscape")]
         report["after"]["warnings"].append(dict(code="stacked", message=(
-            "The before and after were taken from the same spot, so the reel cleans the photo in place. They were "
+            "The before and after were taken from the same spot, so the reel cleans the picture in place. They were "
             "sideways and low resolution, so it plays as a card; film both upright with the Film button and it fills "
             "the screen.") if reg else (
             "The before and after were sideways and low resolution, so the reel shows them as two cards, one above "
@@ -881,8 +997,8 @@ def main():
                 # the photos from the wide originals (4:3 side by side, 4:5 stacked); see still.py
                 wb, wa = (match.apply(wide_first_frame(report[n]), luts.get(n)) for n in ("before", "after"))
                 wfx = params.get("wideFx") or {}
-                photo.make_wide(wb, wa, base + ".still.jpg", wfx.get("before", .5), wfx.get("after", .5), one_view=bool(reg))
-                photo.make_feed_wide(wb, wa, base + ".still45.jpg")
+                photo.make_wide(wb, wa, base + ".still.jpg", wfx.get("before", .5), wfx.get("after", .5), one_view=bool(reg), mid=reg["mid"] if reg else (.5, .5))
+                photo.make_feed_wide(wb, wa, base + ".still45.jpg", mid=reg["mid"] if reg else (.5, .5))
             else:
                 photo.make(fb, fr, base + ".still.jpg", al["ok"], **kw)
                 # and the 4:5 side-by-side version for a Facebook / Instagram photo post
@@ -1016,7 +1132,7 @@ def main():
     audio.build_mix(plan["meta"], wav, work, vo_clips=vo_clips)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", args.out], check=True)
-    json.dump({k: {kk: vv for kk, vv in v.items() if kk not in ("activity", "src", "vf_pre", "detail", "wide", "wide_pre")} for k, v in report.items()},
+    json.dump({k: {kk: vv for kk, vv in v.items() if kk not in ("activity", "src", "vf_pre", "detail", "wide", "wide_pre", "mezz")} for k, v in report.items()},
               open(os.path.splitext(args.out)[0] + ".footage.json", "w"), indent=1)
     # the template knows its own timeline: the poster frame (half clean, never mid-crossfade) goes next to the reel
     json.dump({"posterAt": plan["meta"].get("poster")}, open(os.path.splitext(args.out)[0] + ".meta.json", "w"))

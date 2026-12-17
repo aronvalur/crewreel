@@ -101,6 +101,9 @@ SETS = {
 for _n, _of in (("roofpo", "roof"), ("sidingpo", "siding"), ("fencepo", "fence"), ("deckpo", "deck2")):
     SETS[_n] = (SETS[_of][0], {k: v for k, v in SETS[_of][1].items() if not k.startswith("action")})
 SETS["sidestep"] = ("house-wash", {})     # derived from siding in fetch() (sidestep): not downloaded
+# the same real siding pair as two handheld landscape clips (handheld()): no real same-spot video pair exists in the bank
+for _n in ("sidingvid", "sidingvid1080", "sidingvid4k"):
+    SETS[_n] = ("house-wash", {})
 
 
 def get(url, path):
@@ -140,6 +143,9 @@ def fetch():
                   "right": im[:, c + m:], "": im}[side]
             cv2.imwrite(os.path.join(d, slot + ".jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 95])
     sidestep()
+    handheld("sidingvid", (1280, 720))
+    handheld("sidingvid1080", (1920, 1080), walk=.04)
+    handheld("sidingvid4k", (3840, 2160))
     print("bank ->", os.path.join(CC, "bank"))
 
 
@@ -159,6 +165,47 @@ def sidestep(k=.03):
                                                                   borderMode=cv2.BORDER_REFLECT), [cv2.IMWRITE_JPEG_QUALITY, 95])
     for f in os.listdir(d):
         if f.startswith(("before", "action")):
+            subprocess.run(["cp", os.path.join(d, f), os.path.join(o, f)], check=True)
+
+
+def shake(n, seed, deg=1.0, walk=0.0):
+    """n camera poses of a phone held in two hands: slow drift + a little tremor. -> (yaw, pitch, roll in rad, scale)"""
+    import numpy as np
+    r, t = np.random.default_rng(seed), np.arange(n) / 30
+    wave = lambda: sum(a * np.sin(2 * np.pi * (f * t + r.random())) for f, a in ((.17, .6), (.45, .25), (1.3, .1), (5.5, .025)))
+    yaw, pitch, roll = (np.radians(deg) * k * (w - w[0]) for k, w in ((1, wave()), (.8, wave()), (.6, wave())))
+    return yaw, pitch, roll, 1 + walk * t / t[-1]
+
+
+def handheld(name, size, secs=7, deg=1.0, walk=0.0):
+    """Synthetic 'video' of the real siding pair: each photo re-filmed by a phone that turns a little about its own centre
+    (a true rotation homography, 65 deg lens), with sensor noise and breathing exposure. Test only, like its source."""
+    import numpy as np
+    d, o = os.path.join(CC, "bank", "siding"), os.path.join(CC, "bank", name)
+    os.makedirs(o, exist_ok=True)
+    W, H = size
+    for slot, seed in (("before", 4), ("after", 21)):
+        im = cv2.imread(os.path.join(d, slot + ".jpg"))
+        h, w = im.shape[:2]
+        g = max(W / w, H / h) * 1.09                             # the photo fills a bit more than the frame: room to move
+        f = W / 2 / np.tan(np.radians(65 / 2))
+        K = np.array([[f, 0, W / 2], [0, f, H / 2], [0, 0, 1.0]])
+        P = np.array([[g, 0, W / 2 - g * w / 2], [0, g, H / 2 - g * h / 2], [0, 0, 1.0]])
+        n, r = secs * 30, np.random.default_rng(seed)
+        ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "30",
+                               "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+                               os.path.join(o, slot + ".mp4")], stdin=subprocess.PIPE)
+        noise = r.normal(0, 3, (H + 64, W + 64, 1)).astype(np.float32)
+        for i, (a, b, c, z) in enumerate(zip(*shake(n, seed, deg, walk))):
+            R = cv2.Rodrigues(np.array([b, a, 0.0]))[0] @ cv2.Rodrigues(np.array([0, 0, c]))[0]
+            M = K @ np.diag([z, z, 1.0]) @ R @ np.linalg.inv(K) @ P
+            x, y = r.integers(0, 64, 2)
+            fr = cv2.warpPerspective(im, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT).astype(np.float32)
+            fr = fr * (1 + .02 * np.sin(i / 40)) + noise[y:y + H, x:x + W]
+            ff.stdin.write(np.clip(fr, 0, 255).astype(np.uint8).tobytes())
+        ff.stdin.close(); ff.wait()
+    for f in os.listdir(d):
+        if f.startswith("action"):
             subprocess.run(["cp", os.path.join(d, f), os.path.join(o, f)], check=True)
 
 

@@ -481,10 +481,14 @@ def _cleaned_map(gb, gaw, valid):
     return np.where(valid, out / 2, 0).astype(np.float32)
 
 
-def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_w=1500, aspects=CARD_ASPECTS, min_out=1080):
+def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_w=1500, aspects=CARD_ASPECTS, min_out=1080,
+                  mask_before=None, mask_after=None, tall=None):
     """Line up two whole photos (RGB). -> dict(before, after (RGB crops of one size, one of `aspects`, min_out..out_w wide),
     tiles, cover, kind) or None when they weren't taken from the same spot. avoid_*: boxes (x, y, w, h in px of that
-    photo: kept burned-in labels) the shared rectangle must leave out."""
+    photo: kept burned-in labels) the shared rectangle must leave out. mask_*: bool map (any size) of the part of that
+    picture that stays filled for the whole clip once a handheld take is locked to its first frame (video).
+    tall: (aspect, min px): a taller cut than `aspects`, taken when it is at least that many of the before's px wide.
+    Also returns warp_before / warp_after: the 3x3 warps from each picture's own px to the crop, for a clip's frames."""
     hb, wb = before.shape[:2]
     ha, wa = after.shape[:2]
     sb, sa = work / wb, work / wa
@@ -497,6 +501,9 @@ def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_
         for x, y, w_, h_ in boxes:
             p = 6
             m[max(0, int(y * s) - p):int((y + h_) * s) + p, max(0, int(x * s) - p):int((x + w_) * s) + p] = 0
+    for m, keep in ((vb, mask_before), (va, mask_after)):
+        if keep is not None:
+            m[cv2.resize(keep.astype(np.uint8), m.shape[::-1], interpolation=cv2.INTER_NEAREST) == 0] = 0
     best = None
     dbg = os.environ.get("ALIGN_DEBUG")
     for kind, H0 in _wide_candidates(b, a):
@@ -520,10 +527,19 @@ def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_
             cover = max(rw / work, rh / h)
             if dbg: print("wide", kind, r, "tiles", round(tiles, 3), "moved", moved, "cover", round(cover, 2), "mag", round(mag, 2))
             if tiles >= REG_TILES and not moved and cover >= REG_COVER and mag <= REG_MAG and (best is None or tiles > best["tiles"]):
+                q = card_rect(valid, tall[0], dirt) if tall else None
+                if q and q[2] / sb >= tall[1]:
+                    X, Y, QW, QH = q
+                    fit = wide_fit(gb[Y:Y + QH, X:X + QW], _warp(ga, np.array([[1, 0, -X], [0, 1, -Y], [0, 0, 1.0]]) @ Hm, (QW, QH)), 3, 3)
+                    if fit[0] >= REG_TILES and not fit[1]:
+                        r = x, y, rw, rh = q
                 col = dirt[y:y + rh, x:x + rw].sum(0)
+                row = dirt[y:y + rh, x:x + rw].sum(1)
+                # middle of the clean-up (half of the lost dirt on either side), for the end card's tighter cut
+                mids = [float(np.searchsorted(np.cumsum(v), v.sum() / 2) / len(v)) if v.sum() > 0 else .5 for v in (col, row)]
                 lw = max(3, int(rw * .19) | 1)              # the lane-wide column that loses the most dirt (hook teaser)
                 m = np.convolve(col, np.ones(lw) / lw, "valid")
-                best = dict(kind=kind, H=Hm, rect=r, tiles=tiles, cover=cover, lane=(int(m.argmax()) + lw / 2) / rw)
+                best = dict(kind=kind, H=Hm, rect=r, tiles=tiles, cover=cover, mid=mids, lane=(int(m.argmax()) + lw / 2) / rw)
     if best is None:
         return None
     x, y, rw, rh = best["rect"]
@@ -532,6 +548,6 @@ def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_
     k = ow / rw
     C = np.diag([k, k, 1.0]) @ np.array([[1, 0, -x], [0, 1, -y], [0, 0, 1.0]])     # work px of the before -> card px
     flags = dict(flags=cv2.INTER_AREA if k * sb < 1 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    return dict(before=warp(before, C @ np.diag([sb, sb, 1.0]), (ow, oh), **flags),
-                after=warp(after, C @ best["H"] @ np.diag([sa, sa, 1.0]), (ow, oh), **flags),
-                lane=round(float(best["lane"]), 3), px=round(rw / sb, 1), tiles=round(best["tiles"], 3), cover=round(best["cover"], 3), kind=best["kind"])
+    Wb, Wa = C @ np.diag([sb, sb, 1.0]), C @ best["H"] @ np.diag([sa, sa, 1.0])
+    return dict(before=warp(before, Wb, (ow, oh), **flags), after=warp(after, Wa, (ow, oh), **flags), warp_before=Wb, warp_after=Wa,
+                lane=round(float(best["lane"]), 3), mid=[round(v, 3) for v in best["mid"]], px=round(rw / sb, 1), tiles=round(best["tiles"], 3), cover=round(best["cover"], 3), kind=best["kind"])

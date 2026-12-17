@@ -157,8 +157,10 @@ window.M = (() => {
   const regWipe = (P, o) => {
     if (!(P.registered && P.stacked && !P.aligned)) return (REG = null);
     const w0 = P.noProcess ? o.at + .15 : o.w0, w1 = w0 + (o.w1 - o.w0), as = P.registered.aspect || 968 / 646;
-    const h = Math.min(646, Math.round(STACK.w / as)), w = Math.min(STACK.w, Math.round(h * as));
-    const box = [(1080 - w) / 2, STACK.mid - h / 2, w, h];
+    // up to 820 px tall when the footage has the pixels (renderer: TALL_CARD); it then sits a little higher, its bottom
+    // clear of the app's caption (1500), the text zone above it still holding two lines + the byline
+    const h = Math.min(820, Math.round(STACK.w / as)), w = Math.min(STACK.w, Math.round(h * as));
+    const box = [(1080 - w) / 2, Math.min(STACK.mid - h / 2, 1500 - h), w, h];
     // hook teaser: one lane / one stripe comes clean while the hook reads (a pane pull would be the whole reveal on
     // a window, so windows keep the peek card)
     const tease = o.kind === 'squeegee' ? null : { at: 1.0, dur: .9, fx: clamp(o.fx === undefined ? .5 : o.fx, .28, .72) };
