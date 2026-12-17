@@ -950,3 +950,16 @@
   to 12 MP to see what a real phone photo gets, which showed the full-screen path had the same two faults.
 - Grade: A (up: the best reveal this product has had). The dirt now comes off in front of the viewer from two old
   photos. Still no customer footage, not online. 0 ElevenLabs credits.
+
+## 2026-12-17 — run 42 (00:39 task, no push: saved as a patch)
+- Self-review, 3 weakest things: (1) with a normal 12 MP sideways phone photo as the process shot, the method section was **one
+  frozen picture for 3+ s** (frame difference 0.0) and its crop **missed the work in 5 of 7 real photos** (surface cleaner,
+  nozzles, squeegee hand cut off); (2) the dark blurred ellipse behind "Same morning" looked like dirt on the clean
+  concrete; (3) the real roof job at phone resolution was **a reel about a brick chimney**. None showed before
+  because every bank photo is web-size and takes the card / stacked path.
+- Shipped: slow pan that lands on the work; method plate moves off the tool; captions on a plate; unaligned landscape
+  pairs framed nearer the middle; phone-resolution bank sets (`*hd`).
+- Evidence and its limits: 7 process photos and 7 pairs, the same openly licensed ones, **upscaled** to 12 MP: framing and motion are
+  real, sharpness isn't. Subject finder and centre prior were tuned on these same 7 photos.
+- Tests: full suite 473 pass, 5 skipped (web built). New: test_photo_pan (16). 0 ElevenLabs credits.
+- Grade: A- (yesterday's A was too kind: it was given without ever rendering a phone-size photo job). The same job is clearly better tonight.

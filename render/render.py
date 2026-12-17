@@ -357,6 +357,15 @@ def register_full(report, mezz):
     return reg
 
 
+def recentre(x):
+    """Window centre of a landscape before / after that couldn't be lined up with the other: half-way back from the
+    pair window (x, share of the width) to the middle. The pair window sits on what both visits share, which lines
+    them up if anything can; once that failed it only means "what didn't change": at phone resolution the real roof
+    reel was a brick chimney from hook to end card, the streaked shingles just outside the window. People centre the
+    job; half-way keeps a subject that really is to one side (real stucco: the stain, .70 -> .60)."""
+    return .5 + .5 * (x - .5)
+
+
 def needed_seconds(plan, name):
     """Latest clip time a template asks of source `name` (how long the crew's clip must be)."""
     ts = [L.get("t", 0) for fp in plan["frames"] for L in fp["layers"] if L.get("src") == name]
@@ -845,6 +854,14 @@ def main():
         if full:
             al = dict(before=None, after=None, zoom=1.0, score=full["tiles"], ok=True, kind="photo")
             print(f"registered: one 9:16 window from the whole pictures (tiles {full['tiles']:.2f}, {full['kind']})")
+    if b and a and fixed and not al["ok"] and not reg and not stack_pair(report, False):
+        for n, x in fixed.items():
+            if (burned.get(n) or {}).get("kept") or abs(recentre(x) - x) < .03:     # (a label's window was chosen)
+                continue
+            keep = {k: report[n][k] for k in ("src", "mezz", "labels") if k in report[n]}
+            report[n] = dict(ingest.ingest(srcs[n], find_clip(footage, n), max_seconds=30, fixed_x=recentre(x)), **keep)
+            print(f"window {n}: not lined up, {x:.2f} -> {recentre(x):.2f} (toward the middle)")
+            fixed[n] = recentre(x)
     if reg:
         al = dict(before=None, after=None, zoom=1.0, score=reg["tiles"], ok=False, kind=None)
         params["registered"] = dict(aspect=round(reg["size"][0] / reg["size"][1], 4), mid=reg["mid"])

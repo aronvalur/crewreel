@@ -100,6 +100,12 @@ SETS = {
 # photo-only jobs (a past job's camera roll: a before + an after, no process shot), derived from the sets above
 for _n, _of in (("roofpo", "roof"), ("sidingpo", "siding"), ("fencepo", "fence"), ("deckpo", "deck2")):
     SETS[_n] = (SETS[_of][0], {k: v for k, v in SETS[_of][1].items() if not k.startswith("action")})
+# The same jobs at a phone's resolution (12 MP, upscaled: soft, but every framing / layout decision is the one a crew's
+# own photos get). The web-size originals above only ever exercise the card and stacked paths; run 42 found a frozen
+# method shot, a cropped-out surface cleaner and a roof reel of a chimney that none of them could show.
+PHONE = ("drive", "roof", "stucco", "fence", "deck", "windows", "siding")
+for _n in PHONE:
+    SETS[_n + "hd"] = (SETS[_n][0], {})   # derived in fetch() (phone): not downloaded
 SETS["sidestep"] = ("house-wash", {})     # derived from siding in fetch() (sidestep): not downloaded
 # the same real siding pair as two handheld landscape clips (handheld()): no real same-spot video pair exists in the bank
 for _n in ("sidingvid", "sidingvid1080", "sidingvid4k"):
@@ -143,10 +149,23 @@ def fetch():
                   "right": im[:, c + m:], "": im}[side]
             cv2.imwrite(os.path.join(d, slot + ".jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 95])
     sidestep()
+    phone()
     handheld("sidingvid", (1280, 720))
     handheld("sidingvid1080", (1920, 1080), walk=.04)
     handheld("sidingvid4k", (3840, 2160))
     print("bank ->", os.path.join(CC, "bank"))
+
+
+def phone(long_side=4032):
+    for n in PHONE:
+        d, o = os.path.join(CC, "bank", n), os.path.join(CC, "bank", n + "hd")
+        os.makedirs(o, exist_ok=True)
+        for f in os.listdir(d):
+            if f.endswith(".jpg"):
+                a = cv2.imread(os.path.join(d, f))
+                k = long_side / max(a.shape[:2])
+                cv2.imwrite(os.path.join(o, f), cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC),
+                            [cv2.IMWRITE_JPEG_QUALITY, 92])
 
 
 def sidestep(k=.03):
@@ -219,7 +238,7 @@ def render(names):
                             "--vo-take", os.path.join(ROOT, "assets", "vo", tpl + "_blain.mp3")],
                            capture_output=True, text=True, env=dict(os.environ, CREWREEL_HOMOG="1"))
         keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
-                                                                    "panes", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered"))]
+                                                                    "panes", "window", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered"))]
         print(f"== {name} ({tpl}) rc={r.returncode}", *keep, sep="\n  ")
         if not r.returncode:   # one contact sheet per reel (1 frame/s, two rows): what to look at first
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(out, name + ".mp4"), "-vf",

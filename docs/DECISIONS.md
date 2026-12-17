@@ -582,3 +582,13 @@ Every run reads this file and follows it. Reverse a decision only with a written
   the 00:39 task writes its patch around 01:25.
 - Text above or between cards shrinks to fit (down to 60 %) rather than overlap the picture.
 - No ElevenLabs credits spent.
+
+## Run 42 (2026-12-17): photos at a phone's resolution
+- **A process photo is a camera move** (ingest.photo_pan): a 9:16 window travels 12 % of the width and pushes in 6 %, with the
+  subject in frame throughout. Subject = rare colour x a centre prior (photo_subject). Texture picks gravel and suds.
+- **Photo profiles carry `still`**: quietZone uses them as they are, no "action is central" prior.
+- **Unaligned landscape pairs**: the shared-structure window only matters while the pair might line up; after that it
+  moves half-way to the middle (render.recentre). Tried and dropped: focus.card_framing at 9:16 (loses the stucco
+  stain, frames a curtain on the windows job) and "colours that vanished between the visits" as a dirt map (a change of light
+  moves grass and brick as much as dirt).
+- **Caption on pale ground = a plate** in the chips' shape, not a blurred ellipse (it read as a smudge on clean concrete).
