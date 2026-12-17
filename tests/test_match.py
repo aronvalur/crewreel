@@ -100,3 +100,17 @@ def test_level_lifts_a_dull_photo_and_leaves_a_bright_one():
     assert np.all(lut[:, 0] == lut[:, 1]) and np.all(lut[:, 1] == lut[:, 2])       # exposure only, no colour cast
     assert match.level(np.full((300, 400, 3), 235, np.uint8)) is None               # already bright
     assert match.level(np.full((300, 400, 3), 30, np.uint8)) is None                # night: leave it
+
+
+def test_lined_up_pair_is_lifted_together():
+    """One exposure lift for both visits, from the brighter one: never relative, nothing on an already bright pair."""
+    r = np.random.default_rng(2)
+    a = np.clip(r.normal(150, 18, (400, 300, 3)), 0, 190).astype(np.uint8)
+    b = np.clip(a * .8, 0, 255).astype(np.uint8)
+    lb, la = match.lift_pair(b, a)
+    assert np.array_equal(lb, la) and match._p98(match.apply(a, la)) > match._p98(a) + 12
+    white = np.full((400, 300, 3), 235, np.uint8)
+    assert match.lift_pair(b, white) == (None, None)
+    half = match.lut_for([.9] * 3)
+    lb, la = match.lift_pair(b, a, half, None)
+    assert (lb <= la).all()                            # rides on top of the match, keeps its order

@@ -592,3 +592,23 @@ Every run reads this file and follows it. Reverse a decision only with a written
   stain, frames a curtain on the windows job) and "colours that vanished between the visits" as a dirt map (a change of light
   moves grass and brick as much as dirt).
 - **Caption on pale ground = a plate** in the chips' shape, not a blurred ellipse (it read as a smudge on clean concrete).
+
+## 2026-12-17 — clips cleaned in place, steadier lock, lighter scrim (run 43)
+- **Same-spot landscape clips are registered like photos** (render.register_pair / register_full over `Take`): each clip is
+  locked to its own first frame, the first frames are registered as whole pictures, the fit is checked once a second
+  through both clips (`holds`: tiles >= .4, nothing moved), then both are baked into one crop. A mix of photo + clip works
+  too. A clip that doesn't hold falls back to two cards. < 4K = in-place card, 4K = full screen.
+- **The tripod lock follows the surface** (stabilize.track, all before/after video): corners (LK, always against frame 0)
+  + RANSAC homography, polished on the whole picture (ECC), and a fit only leads when it explains the frame better than
+  standing still. Replaces drift + roll only, kept as `_track_rigid` for surfaces with no corners. Against known camera
+  motion (4 s with a step forward): max corner error .9 px of 1080; the rigid lock broke every siding course.
+- **In-place card up to 968 x 820** when the cut has >= 717 source px across (1080p clips, photos >= ~1100 px high), cut
+  around the dirt. Below that it stays 3:2 or wider: a small sharp card beats a big soft one.
+- **Stacked clips stand still too** (lock_wide, crop <= 1.12; a deliberate pan is left alone).
+- **Scrim: darkest behind the text, not at the empty edge.** Measured text box per half; top .44 (pale .60) holding to the
+  edge, bottom .36 (pale .48) easing to about half. Tried and dropped: a symmetric band that clears completely below the
+  text (it showed as a dark stripe across a clean wall).
+- **Lined-up pairs get the same exposure lift as unaligned ones** (match.lift_pair), one gain for both visits, from the
+  brighter one.
+- **Tests run in parallel** (pytest-xdist, `-n 3 --dist loadfile`).
+- No ElevenLabs credits spent.

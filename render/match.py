@@ -123,6 +123,11 @@ def estimate(before, after, stable_pct=35, min_stable=.10, keep=.6, registered=F
 LEVEL_TO, LEVEL_CAP = 225, 1.35
 
 
+def _p98(img):
+    s = cv2.resize(img, (270, max(2, round(270 * img.shape[0] / img.shape[1]))), interpolation=cv2.INTER_AREA).astype(np.float32)
+    return float(np.percentile(s @ np.array([.2126, .7152, .0722], np.float32), 98))
+
+
 def level(img, to=LEVEL_TO, cap=LEVEL_CAP):
     """Exposure lift (LUT, or None) for a photo / clip of a pair that can't be lined up, judged on its own highlights.
     A phone meters a clean white fence or pale concrete darker than the dirty one, so the after — the money shot —
@@ -130,9 +135,24 @@ def level(img, to=LEVEL_TO, cap=LEVEL_CAP):
     (fence 194 vs 213, roof 179 vs 209). An editor would bring both up to a normal exposure; so do we: the 98th
     percentile to `to`, at most +35 % light, the same rule for before and after (never relative to each other, so a
     before can't be pushed down to flatter the after). Colour isn't touched; a photo already that bright is left alone."""
-    s = cv2.resize(img, (270, max(2, round(270 * img.shape[0] / img.shape[1]))), interpolation=cv2.INTER_AREA).astype(np.float32)
-    p = float(np.percentile(s @ np.array([.2126, .7152, .0722], np.float32), 98))
+    p = _p98(img)
     if p < 60:                                        # a night shot (or a black frame): not an exposure slip
         return None
     g = min((to / p) ** GAMMA, cap)
     return lut_for([g] * 3) if g >= 1.06 else None
+
+
+def lift_pair(before, after, before_lut=None, after_lut=None):
+    """Lined-up pairs get the same normal exposure (run 43): one lift for both, from the brighter of the two, on top of
+    the match. The in-place reveal was the dullest of all layouts: white trim at ~200 on the real siding pair, where the
+    unaligned cards are brought to 225. One shared gain can't favour the after. -> (before_lut, after_lut)"""
+    b, a = apply(before, before_lut), apply(after, after_lut)
+    top = [_p98(x) for x in (b, a)]
+    if min(top) < 60:
+        return before_lut, after_lut
+    g = min((LEVEL_TO / max(top)) ** GAMMA, LEVEL_CAP)
+    if g < 1.06:
+        return before_lut, after_lut
+    L = lut_for([g] * 3)
+    over = lambda lut: L if lut is None else np.stack([L[lut[:, c], c] for c in range(3)], 1)
+    return over(before_lut), over(after_lut)

@@ -274,6 +274,8 @@ def register_pair(report, burned):
         print("registered: the first frames line up, but a clip drifts off (not locked): two cards")
         return None
     cm = match.estimate(fb, fa, registered=True) if not os.environ.get("CREWREEL_NO_MATCH") else dict(before_lut=None, after_lut=None, why="off")
+    if not os.environ.get("CREWREEL_NO_MATCH"):
+        cm["before_lut"], cm["after_lut"] = match.lift_pair(fb, fa, cm["before_lut"], cm["after_lut"])
     for r, t, f, M, lut in ((rb, tb, fb, reg["warp_before"], cm["before_lut"]), (ra, ta, fa, reg["warp_after"], cm["after_lut"])):
         if t.video:
             r["wide"] = wide_mp4(r)
@@ -895,6 +897,8 @@ def main():
         tight = tight[0] >= align.REG_TILES and not tight[1]
         cm = match.estimate(fb, fr, registered=tight) if not os.environ.get("CREWREEL_NO_MATCH") else dict(
             gain=[1.0] * 3, before_lut=None, after_lut=None, why="off (CREWREEL_NO_MATCH)")
+        if not os.environ.get("CREWREEL_NO_MATCH"):
+            cm["before_lut"], cm["after_lut"] = match.lift_pair(fb, fr, cm["before_lut"], cm["after_lut"])
         luts = {"before": cm["before_lut"], "after": cm["after_lut"]}
         print(f"colour match: {cm['why']} gain={cm['gain']}")
         if cm["after_lut"] is not None:

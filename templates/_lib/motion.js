@@ -488,7 +488,9 @@ window.M = (() => {
       rg.selectNodeContents(n);
       for (const r of rg.getClientRects()) {
         if (r.width < 1 || r.bottom < 0 || r.top > 1920 || r.right < 0 || r.left > 1080) continue;
-        need[(r.top + r.bottom) / 2 < mid ? 'top' : 'bottom'] = true;
+        const z = (r.top + r.bottom) / 2 < mid ? 'top' : 'bottom', y = need[z + 'Y'];
+        need[z] = true;
+        need[z + 'Y'] = y ? [Math.min(y[0], r.top), Math.max(y[1], r.bottom)] : [r.top, r.bottom];
       }
     }
     return need;
@@ -553,6 +555,15 @@ window.M = (() => {
       }
     } finally { scrimBusy = false; }
     cuts.sort((x, y) => x - y);
+    // where each half's text sits over the whole reel: the dark band is drawn there (base.css .scrim), in the scrim's own px (the end
+    // card brings its own backdrop)
+    const el = $('scrim'), y0 = el.getBoundingClientRect().top, shown = samples.slice(0, Math.max(1, Math.floor((META.cuts || []).at(-1) / SCRIM_DT) || samples.length));
+    for (const [z, a, b] of [['topY', '--t0', '--t1'], ['bottomY', '--b0', '--b1']]) {
+      const ys = shown.map(s => s[z]).filter(Boolean);
+      if (!ys.length) { el.style.removeProperty(a); el.style.removeProperty(b); continue; }
+      el.style.setProperty(a, Math.round(Math.min(...ys.map(y => y[0])) - y0) + 'px');
+      el.style.setProperty(b, Math.round(Math.max(...ys.map(y => y[1])) - y0) + 'px');
+    }
     return { spans: scrimSpans(samples, cuts), cuts };
   };
   const scrimAt = t => {

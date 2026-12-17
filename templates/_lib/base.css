@@ -12,15 +12,20 @@ body{font-family:"Crewreel Display",sans-serif;color:#fff;-webkit-font-smoothing
 .layer{position:absolute;inset:0}
 .w{display:inline-block;will-change:transform}
 .acc{color:var(--accent)}
-/* --zt / --zb (0..1, motion.js scrimAt): each half is only as dark as the text in it needs */
-.scrim{background:linear-gradient(to bottom,rgba(0,0,0,calc(.58*var(--zt,1))),rgba(0,0,0,calc(.38*var(--zt,1))) 18%,rgba(0,0,0,0) 36%),linear-gradient(to top,rgba(0,0,0,calc(.55*var(--zb,1))),rgba(0,0,0,calc(.25*var(--zb,1))) 22%,rgba(0,0,0,0) 40%)}
-.scrim::before,.scrim::after{content:'';position:absolute;inset:0;pointer-events:none}
-/* deeper where the ground under the text is pale (motion.js scrimFit): top and bottom independently */
-.scrim::before{opacity:calc(var(--sct,0)*var(--zt,1));background:linear-gradient(to bottom,rgba(0,0,0,.36),rgba(0,0,0,.24) 20%,rgba(0,0,0,0) 42%)}
-.scrim::after{opacity:calc(var(--scb,0)*var(--zb,1));background:linear-gradient(to top,rgba(0,0,0,.36),rgba(0,0,0,.24) 26%,rgba(0,0,0,0) 50%)}
-.scrim.low{background:linear-gradient(to bottom,rgba(0,0,0,calc(.58*var(--zt,1))),rgba(0,0,0,calc(.38*var(--zt,1))) 18%,rgba(0,0,0,0) 36%),linear-gradient(to top,rgba(0,0,0,calc(.6*var(--zb,1))),rgba(0,0,0,calc(.42*var(--zb,1))) 30%,rgba(0,0,0,calc(.18*var(--zb,1))) 48%,rgba(0,0,0,0) 62%)}
+/* Dark behind the text, not at the empty edge (run 43). The old scrim was darkest at the frame's edges, where nothing is
+   written, and lightest behind the words: under a low result line the bottom third of the just-cleaned wall played at a
+   quarter of its brightness. Each half now peaks where its text sits (--t0..--t1 / --b0..--b1 px, measured by motion.js) and
+   fades slowly toward the middle. Toward the edge the top holds (sky, the app's bar: a vignette looks natural) and the
+   bottom, where the work is, eases to about half: a lighter edge than that showed as a dark stripe across a clean wall.
+   --zt / --zb (0..1, scrimAt): only as dark as the text in it needs now; --sct / --scb (scrimFit): deeper on pale ground */
+.scrim{--pt:calc((.44 + .16*var(--sct,0))*var(--zt,1));--pb:calc((.36 + .12*var(--scb,0))*var(--zb,1));
+  background:linear-gradient(to bottom,rgba(0,0,0,calc(var(--pt)*.86)) 0px,rgba(0,0,0,var(--pt)) var(--t0,330px),rgba(0,0,0,var(--pt)) calc(var(--t1,620px) - 40px),
+    rgba(0,0,0,calc(var(--pt)*.6)) calc(var(--t1,620px) + 100px),rgba(0,0,0,calc(var(--pt)*.2)) calc(var(--t1,620px) + 260px),rgba(0,0,0,0) calc(var(--t1,620px) + 420px)),
+  linear-gradient(to bottom,rgba(0,0,0,0) calc(var(--b0,1060px) - 480px),rgba(0,0,0,calc(var(--pb)*.2)) calc(var(--b0,1060px) - 330px),
+    rgba(0,0,0,calc(var(--pb)*.62)) calc(var(--b0,1060px) - 150px),rgba(0,0,0,var(--pb)) calc(var(--b0,1060px) + 30px),rgba(0,0,0,var(--pb)) var(--b1,1320px),
+    rgba(0,0,0,calc(var(--pb)*.74)) calc(var(--b1,1320px) + 200px),rgba(0,0,0,calc(var(--pb)*.52)) calc(var(--b1,1320px) + 480px))}
 .hook{position:absolute;left:80px;right:80px;top:var(--st);font-weight:700;font-size:100px;line-height:1.0;letter-spacing:-3px;
-  text-shadow:0 2px 40px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.35)}
+  text-shadow:0 0 90px rgba(0,0,0,.4),0 2px 36px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.35)}
 .plate{position:absolute;left:80px;bottom:var(--sb);max-width:840px;padding:26px 34px 28px;border-radius:22px;
   background:rgba(12,14,16,.55);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2)}
 .plate .k{font-size:30px;font-weight:600;letter-spacing:4px;text-transform:uppercase;color:var(--accent);margin-bottom:12px}

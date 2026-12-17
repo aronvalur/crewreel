@@ -3,7 +3,7 @@
 Your crew films the job, and you get back an agency-quality reel that brings in quote requests.
 
 ## Render a reel locally
-Needs: Python 3.11+ (numpy, opencv-python, pillow, pytest), Node 20+ with `playwright` (Chromium), ffmpeg; optional `tesseract` (crops burned-in BEFORE/AFTER labels off gallery photos).
+Needs: Python 3.11+ (see requirements.txt), Node 20+ with `playwright` (Chromium), ffmpeg; optional `tesseract` (crops burned-in BEFORE/AFTER labels off gallery photos).
 
 ```sh
 python scripts/gen_placeholder.py pavers footage/driveway     # test footage only, never for customers
@@ -15,7 +15,7 @@ python render/render.py templates/roof footage/roof out/roof.mp4 --vo-take asset
 python scripts/gen_placeholder.py glass footage/windows
 python render/render.py templates/windows footage/windows out/windows.mp4 --vo-take assets/vo/windows_blain.mp3
 python render/render.py templates/windows footage/windows out/windows-feed.mp4 --frame feed   # 4:5 feed post
-pytest -q                     # unit + template tests (+ a 2 s end-to-end render)
+pytest -q -n 3 --dist loadfile   # unit + template tests (+ a 2 s end-to-end render)
 ```
 Footage folder: `before`, `after`, `action1..3` (.mp4/.mov/.webm/.mkv or .jpg/.png/.webp for stills), any orientation,
 HDR or SDR. Next to the reel the renderer writes `<out>.footage.json`: what ingest did per clip plus plain-English
@@ -56,7 +56,7 @@ landscape → action-following 9:16 crop, activity profile so text avoids the su
 align before/after (`render/align.py`) → deck board seams (`render/boards.py`: the deck reveal wipes one real board at a time) → colour-match them on what didn't change (`render/match.py`: light and
 white balance between the two visits, never grading the clean-up away) → focus + calm bands (`render/focus.py`: close-ups aim where the clean-up
 shows most, hooks avoid the subject) → overlay PNGs + plan (`render/overlay.js`) → tripod-lock before/after
-(`render/stabilize.py`) →
+(`render/stabilize.py`: follows the surface, so a step forward is taken out too) →
 numpy composite (short clips play in blended slow motion, down to 0.5x) → x264 → audio (`render/audio.py` + `render/music.py`: bed arranged on the edit, whooshes, ElevenLabs VO if `ELEVENLABS_API_KEY` +
 `ELEVENLABS_VOICE_ID` are set, ducking, loudnorm) → mp4.
 

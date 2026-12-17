@@ -773,8 +773,7 @@ def scrim_depth(tpl, light):
       await p.goto('file://' + tpl);
       await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
       const r = await p.evaluate(() => { seek(1.5); const el = document.getElementById('scrim');
-        return { t: +el.style.getPropertyValue('--sct'), b: +el.style.getPropertyValue('--scb'),
-                 top: +getComputedStyle(el, '::before').opacity }; });
+        return { t: +el.style.getPropertyValue('--sct'), b: +el.style.getPropertyValue('--scb') }; });
       console.log(JSON.stringify(r)); await b.close();
     })();"""
     arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", light])
@@ -787,7 +786,7 @@ def test_scrim_deepens_only_where_the_text_ground_is_pale(tpl):
     deepens when the top text zone is pale, the bottom when the bottom one is; dark footage is untouched."""
     sky = [.88] * 10 + [.35] * 14                     # pale sky over the top ~40 %, dark deck below
     r = scrim_depth(tpl, {"before": sky, "after": [.3] * BINS})
-    assert r["t"] == 1 and r["b"] == 0 and abs(r["top"] - 1) < 1e-3
+    assert r["t"] == 1 and r["b"] == 0
     r = scrim_depth(tpl, {"before": [.3] * BINS, "after": [.35] * BINS})
     assert r["t"] == 0 and r["b"] == 0
     assert scrim_depth(tpl, {"before": [.35] * 14 + [.9] * 10})["b"] == 1
@@ -815,6 +814,37 @@ def test_feed_scrim_sits_on_the_feed_band(tpl):
     arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html"])
     feed, reel = json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
     assert feed == [285, 1635] and reel == [0, 1920]
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "windows", "deck"])
+@pytest.mark.parametrize("low", [False, True])
+def test_scrim_is_darkest_behind_the_text_not_at_the_empty_edge(tpl, low, tmp_path):
+    """Run 43: under a low hook / result line the bottom third of the clean wall played at ~25 % of its brightness with
+    nothing written there, while the words themselves sat on the lightest part of the scrim."""
+    busy = [.9 / 10] * 10 + [.1 / 14] * 14 if low else [.1 / 14] * 14 + [.9 / 10] * 10          # subject up top -> text low
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, busy, out] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, { aligned: true, busy: { before: busy, after: busy } });
+      await p.goto('file://' + tpl);
+      await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+      const r = await p.evaluate(() => { seek(1.5); const r = document.getElementById('hook').getBoundingClientRect();
+        document.body.style.background = '#fff';
+        for (const e of document.body.children) if (e.id !== 'scrim') e.style.display = 'none'; return [r.top, r.bottom]; });
+      await p.screenshot({ path: out }); console.log(JSON.stringify(r)); await b.close();
+    })();"""
+    out = str(tmp_path / "s.png")
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", busy, out])
+    y0, y1 = json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    import cv2
+    col = 1 - cv2.imread(out)[:, 540, 1].astype(float) / 255                                    # darkness per row
+    text = col[int(y0) + 10:int(y1) - 10]
+    assert (y0 > 900) == low
+    assert (.33 if low else .42) < text.max() < .65 and text.min() > .85 * text.max()                                                  # words: enough, evenly
+    assert text.min() > .85 * col.max()                                                          # nothing darker elsewhere
+    assert col[-200:].mean() < .6 * text.max() and col[960 if not low else 500] < .2                         # the edge and the middle stay clear
 
 
 def test_accent_word_keeps_trailing_punctuation_white():
