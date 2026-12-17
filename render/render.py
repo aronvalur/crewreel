@@ -663,7 +663,15 @@ def composite(frames_dir, plan, clips, out_path, fps, frame="reel"):
         acc = np.zeros((H, W, 3), np.float32)
         for L in fp["layers"]:
             img, a = render_layer(L, clips, acc)
-            acc = acc * (1 - a) + img * a
+            if a.shape[0] == 1 and a.min() >= 1:        # covers the whole frame: nothing to blend (most frames' base)
+                acc = np.array(img, np.float32) if not img.flags.writeable else img
+                continue
+            rows = np.flatnonzero(a.reshape(a.shape[0], -1).max(1)) if a.shape[0] == H else None
+            if rows is None:
+                acc = acc * (1 - a) + img * a
+            elif len(rows):                               # a card, a wipe: only the rows it touches
+                r = slice(rows[0], rows[-1] + 1)
+                acc[r] = acc[r] * (1 - a[r]) + img[r] * a[r]
         j = fp.get("ov", i)
         if j != ov_idx:                     # overlay changed: decode once, premultiply, cache
             o = np.asarray(Image.open(f"{frames_dir}/{j:04d}.png").convert("RGBA")).astype(np.float32)
