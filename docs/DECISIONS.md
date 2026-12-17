@@ -605,8 +605,8 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **In-place card up to 968 x 820** when the cut has >= 717 source px across (1080p clips, photos >= ~1100 px high), cut
   around the dirt. Below that it stays 3:2 or wider: a small sharp card beats a big soft one.
 - **Stacked clips stand still too** (lock_wide, crop <= 1.12; a deliberate pan is left alone).
-- **Scrim: darkest behind the text, not at the empty edge.** Measured text box per half; top .44 (pale .60) holding to the
-  edge, bottom .36 (pale .48) easing to about half. Tried and dropped: a symmetric band that clears completely below the
+- **Scrim: darkest behind the text, not at the empty edge.** Measured text box per half; top .38 (pale .50) holding to the
+  edge with a 600 px falloff, bottom .36 (pale .48) easing to about half. Tried and dropped: a symmetric band that clears completely below the
   text (it showed as a dark stripe across a clean wall).
 - **Lined-up pairs get the same exposure lift as unaligned ones** (match.lift_pair), one gain for both visits, from the
   brighter one.

@@ -842,9 +842,9 @@ def test_scrim_is_darkest_behind_the_text_not_at_the_empty_edge(tpl, low, tmp_pa
     col = 1 - cv2.imread(out)[:, 540, 1].astype(float) / 255                                    # darkness per row
     text = col[int(y0) + 10:int(y1) - 10]
     assert (y0 > 900) == low
-    assert (.33 if low else .42) < text.max() < .65 and text.min() > .85 * text.max()                                                  # words: enough, evenly
+    assert .33 < text.max() < .6 and text.min() > .85 * text.max()                                                  # words: enough, evenly
     assert text.min() > .85 * col.max()                                                          # nothing darker elsewhere
-    assert col[-200:].mean() < .6 * text.max() and col[960 if not low else 500] < .2                         # the edge and the middle stay clear
+    assert col[-200:].mean() < .6 * text.max() and col[1100 if not low else 500] < .2                         # the edge and the middle stay clear
 
 
 def test_accent_word_keeps_trailing_punctuation_white():
