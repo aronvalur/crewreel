@@ -103,3 +103,25 @@ def test_tall_card_keeps_its_text_and_the_app_ui_clear(tpl):
                     assert f[k]["r"][3] <= y - 16 and f[k]["r"][1] >= 240, (tpl, k, f["t"], f[k]["r"])
         last = r["out"][-1]["L"]
         assert {(l["fx"], l["fy"]) for l in last} == {(.3, .8)}       # the proof card keeps what was dirty
+
+
+def test_upright_clips_with_a_step_forward_stay_lined_up(tmp_path):
+    """The Film button's own footage: upright, aligned on frame 0. Drift + roll alone left the siding's courses broken at the
+    wipe's edge after a few seconds of a slow step forward (agreement .41 -> .24)."""
+    import stabilize
+    big = lambda d: cv2.resize(wall(dirt=d), (3600, 2240), interpolation=cv2.INTER_CUBIC)[:, 1500:3000]
+    fr = {}
+    for n, d, seed in (("before", True, 4), ("after", False, 21)):
+        film(big(d), tmp_path / f"{n}.mp4", size=(1080, 1920), seed=seed, walk=.04)
+    f0 = [render.first_frame(str(tmp_path / f"{n}.mp4")) for n in ("before", "after")]
+    al = align.plan_alignment(*f0)
+    assert al["ok"]
+    for n in ("before", "after"):
+        S = stabilize.track(str(tmp_path / f"{n}.mp4"), 4)
+        z = max(align.crop_zoom_for(stabilize.compose(al[n], s), 1080, 1920) for s in S[::5])
+        assert z < 1.15
+        c = render.Clip(str(tmp_path / f"{n}.mp4"), 30, warp=al[n], zoom=1.13, stab=S)
+        fr[n] = [cv2.cvtColor(cv2.resize(c.frame(t), (540, 960), interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY) for t in (0, 1.5, 3, 3.8)]
+        c.proc.kill()
+    fits = [align.wide_fit(b, a, 3, 5)[0] for b, a in zip(fr["before"], fr["after"])]
+    assert min(fits) > .8 * fits[0], fits

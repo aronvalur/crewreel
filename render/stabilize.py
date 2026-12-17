@@ -56,6 +56,35 @@ def _smooth(params):
     return np.stack([np.convolve(pad[:, i], k, "valid") for i in range(p.shape[1])], 1)
 
 
+def _settle(ref, g, F, steps=12):
+    """Polish ref -> frame homography F (px of twice these half-size greys) on the whole picture. Corners alone leave
+    plain siding to guesswork: a clean wall has courses (edges, no corners) on one whole side, and there the corner fit
+    drifted ~10 px. The courses pin it. Kept only when it stays near F (spray or a person can pull it away)."""
+    D = np.diag([.5, .5, 1.0])
+    X = (D @ F @ np.linalg.inv(D)).astype(np.float32)
+    try:
+        _, Y = cv2.findTransformECC(ref, g, X.copy(), cv2.MOTION_HOMOGRAPHY,
+                                    (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, steps, 1e-6), None, 3)
+    except cv2.error:
+        return F
+    h, w = ref.shape
+    c = np.float32([[[0, 0]], [[w, 0]], [[w, h]], [[0, h]]])
+    if np.abs(cv2.perspectiveTransform(c, Y) - cv2.perspectiveTransform(c, X)).max() > .025 * max(w, h):
+        return F
+    Y = np.linalg.inv(D) @ Y.astype(np.float64) @ D
+    return Y / Y[2, 2]
+
+
+def _misfit(ref, g, F):
+    """Mean grey difference between half-size ref and g looked up through F (as in _settle), trimmed: what moves by itself
+    (spray, a person) shouldn't decide."""
+    D = np.diag([.5, .5, 1.0])
+    X = D @ F @ np.linalg.inv(D)
+    w = cv2.warpPerspective(g, X, ref.shape[::-1], flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+    d = cv2.absdiff(ref, w).ravel()
+    return float(np.mean(np.sort(d)[:int(.9 * d.size)]))
+
+
 def track(path, seconds=None, fps=30, pre=(), size=(1080, 1920), work=720):
     """Per-frame lock onto the first frame, following the surface itself (run 43): a step forward or a turning phone (a
     perspective change) is taken out too, not only drift and roll. `size`: px of the picture the matrices are for: the
@@ -72,6 +101,7 @@ def track(path, seconds=None, fps=30, pre=(), size=(1080, 1920), work=720):
     ref = gs[0]
     pts = cv2.goodFeaturesToTrack(ref, 900, .004, 9)
     lk = dict(winSize=(25, 25), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 40, .005))
+    half = cv2.resize(ref, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
     lost = 0
     F, out = np.eye(3), [np.eye(3).ravel()]                          # F: ref -> frame k
     for g in gs[1:]:
@@ -94,7 +124,13 @@ def track(path, seconds=None, fps=30, pre=(), size=(1080, 1920), work=720):
                 if N is not None and (inl.sum() < max(10, .3 * len(a)) or not .6 < np.linalg.det(N[:2, :2]) < 1.7):
                     N = None
         lost += N is None
-        F = F if N is None else N / N[2, 2]                          # lost for a frame (spray, a hand): hold
+        # the corner fit now and then picks a wrong plane for a few frames (repeating courses: 38 px off at one corner,
+        # a visible lurch), so it only leads when it explains the frame better than simply staying where we were
+        hg = cv2.resize(g, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
+        starts = [F] + ([N / N[2, 2]] if N is not None else [])
+        N = min(starts, key=lambda X: _misfit(half, hg, X))
+        N = min([N, _settle(half, hg, N)], key=lambda X: _misfit(half, hg, X))
+        F = N
         out.append(F.ravel())
     if lost > .3 * len(gs) and tuple(size) == (1080, 1920):
         return _track_rigid(path, seconds, fps)
