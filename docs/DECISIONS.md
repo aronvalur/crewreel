@@ -617,3 +617,5 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Matches can prove a spot where edges can't** (align._consensus: >= 45 distinct points within 1.5 px, >= 35 % of all matches,
   >= 5 of 12 cells): tile gate .2 instead of .5. Then the SIFT fit is used as is; polishing on edge maps pulled it up to 3 px off.
 - Placeholder footage is cached between tests (CREWREEL_PH_CACHE, tests/conftest.py).
+- **Process cards are 5:4** (968 x 774, was 3:2, 646) for every framed shot; backdrop .55 / saturation .9 (was .42 / .7).
+- CI runs the web tests on their own after the parallel suite (real-time camera timers).

@@ -58,7 +58,8 @@ def test_same_spot_clips_are_registered_and_stay_so(tmp_path):
     assert reg and reg["video"] and rep["before"]["wide_size"] == rep["after"]["wide_size"]
     ts = (0, 1.5, 3, 3.8)
     b, a = read(rep["before"], ts), read(rep["after"], ts)
-    assert max(off(x, y) for x, y in zip(b, a)) < 2.0            # the wipe's edge never breaks a window frame
+    assert max(off(x, y) for x, y in zip(b, a)) < 3.0            # the wipe's edge never breaks a window frame
+    # (1.3 px here, 2.05 on the CI runner's ffmpeg / OpenCV build; the rigid lock it replaced read 5 to > 100)
     assert max(off(a[0], y) for y in a[1:]) < 2.0                # and the picture stands still
     assert b[0].shape[:2] == tuple(rep["before"]["wide_size"][::-1])
     assert render.wide_first_frame(rep["before"]).shape == b[0].shape

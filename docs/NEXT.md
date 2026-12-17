@@ -13,9 +13,9 @@
    once; Aron reviews and runs them (NEEDS_ARON #6). B's capture needs `next build`.
 4. Going online (NEEDS_ARON #2). Only with Aron's explicit OK on customer data in the private repo: rework the
    run-34 proposal so leads / sign-ups / push keys are never in git history, then ship. Don't re-attempt without it.
-5. Process shots are now the weakest part of most reels: below 960 px high they play as a 968 x 646 card on a ~65 % dark
-   screen (the in-place card may be 820 high), and the method plate + rail + top scrim sit on the work. Ideas: a taller card when
-   the source has the pixels (4:3 loses nothing), the plate only over step 1, zone per step.
+5. The method plate is now the weakest thing on screen: same plate, same spot, through all process shots, over the tool when
+   every zone is busy (roofhd: it covers the surface cleaner in step 2). Ideas: plate over step 1 only, zone per step, shorter
+   copy. (Process cards grew to 968 x 774 in run 43.)
 6. Aligned upright clips still use plan_alignment (similarity / mild homography about the centre); landscape and photos use the
    stricter whole-picture registration. One path for all would drop ~200 lines. Needs the 4K close-up reader on baked clips.
 7. In-place card: deck could wipe board by board and windows pane by pane when seams / panes are found on the

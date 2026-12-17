@@ -994,4 +994,10 @@
   nothing moved; that deck pair now gets the cut). **Plain concrete / stucco registers** when the matched points alone
   prove the spot (align._consensus): 28 of 30 test-grime pairs on 10 real photos (was 22), false pairs still 0 of 39. The grime is
   synthetic and the photo behind it is the same one, so expect less on real re-shoots. Render ~8 % faster.
-- Tests: +26 or so over run 42 (video pair 10, scrim 10, match, registered 2); count and result in the last line.
+- **Process cards 20 % taller** (968 x 774) on a livelier backdrop (was near-black).
+- Tests: 496 pass, 5 skipped (web built and run); 10.5 min with 3 workers. CI was red on two of tonight's pushes: one limit
+  set to my machine (1.3 px here, 2.05 there, limit 2.0 -> 3.0; a broken lock reads 5 to > 100) and the guided camera's timer
+  test starved beside the renders, so the web tests now run on their own after the rest.
+- Grade: A (holds). Same-spot clips get the best reveal, the lock under every filmed reel is finally tight, the clean surface
+  isn't in the dark any more, and one embarrassing bug is gone. Held back from more by what it always is: no real customer
+  footage, nothing online. 0 ElevenLabs credits.
