@@ -751,10 +751,10 @@ def caption_backdrop(tpl, light):
 
 def test_caption_gets_a_backdrop_only_on_pale_ground():
     """White captions sit ~2/3 down the frame where the bottom scrim has faded out: on pale concrete they read
-    grey-on-grey (real 'pool' reel). A soft dark pool behind the words, strength from the ground under them."""
+    grey-on-grey (real 'pool' reel). A plate behind the words, strength from the ground under them."""
     pale, dark = [.9] * BINS, [.3] * BINS
     a = caption_backdrop("driveway", {"before": dark, "after": pale})       # brightest clip under the caption counts
-    assert a["disp"] == "block" and abs(a["capa"] - .5) < 1e-3
+    assert a["disp"] == "block" and abs(a["capa"] - .6) < 1e-3
     assert caption_backdrop("driveway", {"before": dark, "after": dark})["capa"] == 0
     assert caption_backdrop("driveway", None)["capa"] == 0                  # no measurement: as before
     # only the bands the caption sits on count: a bright sky up top doesn't darken a caption over dark ground

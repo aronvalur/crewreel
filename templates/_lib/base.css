@@ -54,10 +54,11 @@ body{font-family:"Crewreel Display",sans-serif;color:#fff;-webkit-font-smoothing
 .cap{position:absolute;left:80px;right:80px;bottom:calc(var(--sb) + 20px);text-align:center;font-weight:800;font-size:78px;line-height:1.04;
   letter-spacing:-1.5px;text-shadow:0 3px 30px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.45)}
 .cap .w{transition:none}
-/* soft dark pool behind the words, strength --capa set per caption from the ground brightness (captions.js) */
+/* a plate behind the words on pale ground, the chips' and method plate's own shape; strength --capa (captions.js). Was a
+   blurred dark ellipse: on clean concrete, the very surface being sold, it read as a dirty smudge */
 .cap .cap-in{position:relative;display:inline-block;isolation:isolate}
-.cap .cap-in::before{content:'';position:absolute;left:-90px;right:-90px;top:-90px;bottom:-90px;z-index:-1;pointer-events:none;
-  background:radial-gradient(closest-side,rgba(0,0,0,var(--capa,0)),rgba(0,0,0,calc(var(--capa,0) * .72)) 55%,rgba(0,0,0,0))}
+.cap .cap-in::before{content:'';position:absolute;left:-34px;right:-34px;top:-18px;bottom:-22px;z-index:-1;pointer-events:none;
+  border-radius:22px;background:rgba(12,14,16,var(--capa,0))}
 .cap .w.on{color:var(--accent)}
 /* Byline under the hook: logo tile + business name */
 .byline{position:absolute;left:80px;right:80px;display:flex;align-items:center;gap:18px;opacity:0}

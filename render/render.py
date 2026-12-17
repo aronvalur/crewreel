@@ -47,11 +47,12 @@ class Clip:
                  size=None):
         self.path, self.fps, self.warp, self.zoom, self.speed = path, fps, warp, zoom, speed
         # card: a framed photo whose crop drifts inside the card over `dur` s (ingest.card_drift); the baked
-        # mezzanine PNG stays the still for posters / first frames
+        # mezzanine PNG stays the still for posters / first frames. full: the photo fills the screen instead and the
+        # 9:16 window pans over it (ingest.photo_pan)
         self.card = None
         if card:
             src = cv2.cvtColor(cv2.imread(card["src"]), cv2.COLOR_BGR2RGB)
-            self.card = dict(card, img=src, fr=ingest.Framer(src.shape[1], src.shape[0]))
+            self.card = dict(card, img=src, fr=(ingest.Window if card.get("full") else ingest.Framer)(src.shape[1], src.shape[0]))
         self.lut = lut                       # (256, 3) colour-match LUT (match.py), before/after only
         self.stab = stab or None              # per-frame lock to frame 0 (stabilize.track)
         # k > 1: a detail reader. Decodes the ORIGINAL upload (pre = ingest's tonemap/bar-crop chain) at
@@ -1104,7 +1105,7 @@ def main():
         card = None
         if report.get(name, {}).get("card_src") and not os.environ.get("CREWREEL_NO_DRIFT"):
             card = dict(src=report[name]["card_src"], drift=report[name]["card_drift"],
-                        dur=needed_seconds(plan, name))
+                        full=report[name].get("card_full"), dur=needed_seconds(plan, name))
         clips[name] = Clip(p, fps, warp, zoom, speed, stab, lut=luts.get(name), card=card)
         r = report.get(name) or {}
         if params.get("stacked") and name in ("before", "after"):

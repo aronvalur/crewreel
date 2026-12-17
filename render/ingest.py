@@ -388,6 +388,63 @@ def save_wide(a, out):
     return path, [b.shape[1], b.shape[0]]
 
 
+# A process *photo* at phone resolution fills the screen, and had two faults (run 42; the test bank is all web-size, so
+# it only ever showed the card path): it stood dead still for its whole slot (driveway: 3+ s of one frozen picture), and
+# the 9:16 cut sat on the most *textured* strip, as for a clip with no motion to follow: gravel, leaves, suds. On the
+# seven real work photos it cut off the surface cleaner, both nozzles, the squeegee hand and the wet wall. People aim at
+# what they're doing, so the subject is near the middle, and it is the thing with the rare colour (steel, a white fan of
+# spray, a blue disc). The shot is now a slow camera move over the photo that lands on the subject.
+PAN_X, PAN_PUSH, PAN_OFF = (.08, .04), 1.06, .07   # travel before / past the subject (share of the width), push-in, max off centre
+
+
+def photo_subject(a):
+    """(cx, profile): where the work is across a still photo (0..1), and how it spreads top to bottom (BINS floats, sum
+    1, like activity_profile: the text plate stays off it)."""
+    h, w = a.shape[:2]
+    ww, hh = 240, max(BINS, int(round(240 * h / w / BINS)) * BINS)
+    lab = cv2.cvtColor(cv2.GaussianBlur(cv2.resize(a, (ww, hh), interpolation=cv2.INTER_AREA), (0, 0), 3),
+                       cv2.COLOR_RGB2LAB).astype(np.float32)
+    q = (lab / np.float32([32, 12, 12])).astype(int)
+    _, inv, n = np.unique(q[..., 0] * 10000 + q[..., 1] * 100 + q[..., 2], return_inverse=True, return_counts=True)
+    rare = np.clip(-np.log(n[inv].reshape(hh, ww) / (hh * ww)) - 1.5, 0, 4).astype(np.float32)
+    rare = cv2.GaussianBlur(rare, (0, 0), 6) ** 2
+    xs, ys = (np.arange(ww) + .5) / ww, (np.arange(hh) + .5) / hh
+    m = rare * np.exp(-.5 * ((xs - .5) / .16) ** 2)[None]
+    if m.sum() < 1e-3:                                 # one flat colour: the middle
+        return .5, [1 / BINS] * BINS
+    rows = m.reshape(BINS, -1).sum(1)
+    col = (m * np.exp(-.5 * ((ys - .5) / .25) ** 2)[:, None]).sum(0)
+    cx = float((col * xs).sum() / col.sum())
+    return float(np.clip(cx, .5 - PAN_OFF, .5 + PAN_OFF)), [round(float(v), 4) for v in rows / rows.sum()]
+
+
+def photo_pan(w, h, cx):
+    """(start, end) 9:16 crops (fractions) of a full-screen process photo: the move starts PAN_X[0] of the width to one
+    side of the subject and settles PAN_X[1] past it, a touch closer, so the subject stays in frame all the way. It comes
+    from the side with more picture; near the middle from the right (in the bank the tool reaches in from the left). An upright photo has little or no room sideways and mostly pushes in."""
+    kw, kh = min(1.0, h * W / H / w), min(1.0, w * H / W / h)
+    ew, eh = kw / PAN_PUSH, kh / PAN_PUSH
+    d = 1 if cx <= .53 else -1
+    ex = float(np.clip(cx - d * PAN_X[1], ew / 2, 1 - ew / 2))
+    sx = float(np.clip(cx + d * PAN_X[0], kw / 2, 1 - kw / 2))
+    return (sx - kw / 2, .5 - kh / 2, sx + kw / 2, .5 + kh / 2), (ex - ew / 2, .5 - eh / 2, ex + ew / 2, .5 + eh / 2)
+
+
+class Window:
+    """One crop (fractions) of a photo filling the 1080x1920 canvas; same call as Framer, sub-pixel so a pan is smooth."""
+
+    def __init__(self, *_):
+        pass
+
+    def __call__(self, f, crop):
+        h, w = f.shape[:2]
+        x0, y0, x1, y1 = crop
+        sx, sy = (x1 - x0) * w / W, (y1 - y0) * h / H
+        M = np.float32([[sx, 0, x0 * w + .5 * sx - .5], [0, sy, y0 * h + .5 * sy - .5]])
+        return cv2.warpAffine(np.ascontiguousarray(f), M, (W, H), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP,
+                              borderMode=cv2.BORDER_REFLECT)
+
+
 def ingest_image(src, out, fixed_x=None, fit=False):
     from PIL import Image, ImageOps
     im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
@@ -418,6 +475,18 @@ def ingest_image(src, out, fixed_x=None, fit=False):
         return dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None,
                     framed=fr.meta(), card_crop=[round(v, 4) for v in fr.crop], src_px=fr.src_px(w),
                     card_src=card_src, card_drift=[[round(v, 5) for v in d0], [round(v, 5) for v in d1]])
+    if fit and fixed_x is None:                             # a process photo filling the screen: a slow move over it
+        cx, prof = photo_subject(a)
+        c0, c1 = photo_pan(w, h, cx)
+        g = min(1.0, H * PAN_PUSH / (h * (c0[3] - c0[1])))     # 1:1 at the closest framing; never upscaled here
+        src = a if g >= 1 else cv2.resize(a, (round(w * g), round(h * g)), interpolation=cv2.INTER_AREA)
+        Image.fromarray(Window()(src, c1)).save(out)          # posters / measurements read where it lands
+        card_src = os.path.splitext(out)[0] + "_cardsrc.png"
+        Image.fromarray(np.ascontiguousarray(src)).save(card_src)
+        return dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None,
+                    src_px=round(min(w / W, h / H), 3), card_src=card_src, card_full=True,
+                    card_drift=[[round(v, 5) for v in c0], [round(v, 5) for v in c1]],
+                    activity=dict(profile=prof, cx=round(cx, 3), cy=.5, strength=0.0, still=True))
     wide = save_wide(a, out) if w > h * WIDE_MIN else None
     s = max(W / w, H / h)
     a = cv2.resize(a, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)

@@ -49,13 +49,15 @@ window.M = (() => {
     if (!ps.length) return 0;
     // Motion alone misses the hero: the nozzle/wand is held steady relative to the camera.
     // Operators frame the subject near the centre, so blend in a centre prior (y~0.55).
+    // A process photo's profile (ingest.photo_subject) already says where the subject is: no prior on top (the real
+    // surface cleaner fills the upper third of its photo, and the plate sat on it because "the action is central").
     const n = ps[0].length, bh = 1920 / n;
     const prior = Array.from({ length: n }, (_, i) => Math.exp(-.5 * (((i + .5) / n - .55) / .17) ** 2));
     const ps_ = prior.reduce((a, b) => a + b, 0);
     const energy = ([y0, y1]) => ps.reduce((s, p) => {
       let e = 0;
       for (let i = 0; i < n; i++)
-        e += (.35 * p[i] + .65 * prior[i] / ps_) * clamp((Math.min(y1, (i + 1) * bh) - Math.max(y0, i * bh)) / bh);
+        e += (p.still ? p[i] : .35 * p[i] + .65 * prior[i] / ps_) * clamp((Math.min(y1, (i + 1) * bh) - Math.max(y0, i * bh)) / bh);
       return s + e;
     }, 0);
     const es = zones.map(energy);
@@ -432,7 +434,10 @@ window.M = (() => {
     document.documentElement.style.setProperty('--sb', s.b + 'px');
     return s;
   };
-  const activity = (P, names) => names.map(n => (P.activity || {})[n] && P.activity[n].profile);
+  const activity = (P, names) => names.map(n => {
+    const a = (P.activity || {})[n];
+    return a && a.profile && Object.assign([...a.profile], { still: !!a.still });
+  });
   // close-up zoom z, scaled down when the renderer says a punch-in has nothing to show (P.closeScale: blank
   // clean surface on unaligned footage, or a low-res source that would turn to mush): a calm result hold instead
   const close = (P, z) => 1 + (z - 1) * (P.closeScale === undefined ? 1 : P.closeScale);
