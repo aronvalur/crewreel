@@ -338,7 +338,8 @@ class Framer:
         ox, oy = (sm.shape[1] - 135) // 2, (sm.shape[0] - 240) // 2
         sm = cv2.GaussianBlur(sm[oy:oy + 240, ox:ox + 135].astype(np.float32), (0, 0), 7)
         g = sm.mean(axis=2, keepdims=True)
-        sm = (g + .9 * (sm - g)) * .55                       # (.7 / .42 before run 43: near-black around every card)
+        # (.7 / .42 before run 43: near-black around every card); white footage is held down, or it turns a flat mid-grey
+        sm = (g + .9 * (sm - g)) * min(.55, 62 / max(float(g.mean()), 1))
         bg = cv2.resize(sm, (W, H), interpolation=cv2.INTER_CUBIC) * self.shade
         card = self.card(f, crop or self.crop)
         out = bg
