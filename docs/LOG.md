@@ -1001,3 +1001,48 @@
 - Grade: A (holds). Same-spot clips get the best reveal, the lock under every filmed reel is finally tight, the clean surface
   isn't in the dark any more, and one embarrassing bug is gone. Held back from more by what it always is: no real customer
   footage, nothing online. 0 ElevenLabs credits.
+
+## 2026-12-18 — run 44 (00:39 "daily build"; no push again: saved as a patch, applied by run 45)
+- No uploads in the Project. Claimed NEXT #5 (method plate) in the handoff doc at 00:40 so the 01:13 run picks other work.
+- Self-review (roofhd, drivehd, then deckhd / windowshd / stuccohd). Weakest: (1) **the method plate sat on the surface cleaner**
+  for ~2 s of the real roof's step 2 (one zone for both steps, decided by step 1); (2) **on windows step 2 it covers the
+  worker's head**: the subject finder sees rare colours (the blue bucket), not people; (3) still no real customer footage,
+  and tonight no push either.
+- Shipped: plate + rail take a zone per step, move on the cut and rise back in; a plate that barely crosses a cut ends on it.
+  roofhd: step 1 high over the blurred ground, step 2 low over the leaves, the cleaner clear the whole time. Deck, stucco
+  unchanged where the steps agree.
+- Not fixed: (2). Tried OpenCV saliency on the 7 phone-size process photos: no better than the current finder. No cascades here.
+- Tests: 482 pass, 25 skipped (web not built). New: 6 in test_templates (zone per step x4 templates, re-entry, tail rule).
+  0 ElevenLabs credits.
+- Grade: A (holds). A real, visible fix on the main flow's process section, but small; the person-under-the-plate case is
+  still there and nothing is online.
+
+## 2026-12-18 — run 45 (01:13 "nightly build"; push worked; run 44's patch applied)
+- No uploads in the Project. Claimed NEXT #11 / #7 in the handoff doc at 01:20; run 44 had the method plate. Nothing built twice.
+- Self-review (roofhd, deckhd, windowshd; later drivehd, stuccohd, fencehd, roof, fence, deck). Weakest:
+  (1) **windowshd cleaned the glass through the washer**: the pair was accepted as one picture (tiles .68) though he had
+  climbed between the photos; his bucket now hung where his leg was, so the flip test (pale -> dark *and* dark -> pale) saw
+  little, and the squeegee pull cut him in two, boot on one side, bucket on the other. The "looks fake" failure.
+  (2) **the stacked end card's tiles were half brick chimney** (real roof, web size): tiles were centred where the 9:16 window
+  sat, i.e. where the two visits share structure — what wasn't cleaned. (3) unaligned result holds on blank or lawn-heavy
+  afters (stuccohd: 3 s of a beige wall; fencehd: 60 % lawn under "Same day. No damage.") — composition of these CC photos,
+  left alone after looking (the fence after has the fence in its top 40 % only).
+- Shipped:
+  - **align.arrived**: colour edges (Lab a / b) that appear between visits, with the colour changed under them = something
+    moved. In register_wide (photos and clips), _stands (every accepted alignment) and holds() (frame by frame through clips:
+    someone walking into the after clip half-way). Colour because a grey-edge version rejected 7 of 15 "sun moved, dappled
+    shade" tests; the colour one 0. windowshd / windows now two cards, nobody sliced.
+  - **Stacked end card tiles framed per picture** (P.endFx, focus.card_framing at tile shape, like the hook's peek): roof end
+    card now streaked shingles | clean shingles. Join unchanged (starts from the after card's framing). Fence / deck: same
+    or no change.
+  - Run 44's patch (method plate per step) applied by hand; its tests pass on main.
+- Evidence and its limits: 1 real moved pair (windows), 3 real same-spot pairs, 56 real photos with synthetic grime, 15 with
+  synthetic shade, synthetic figures. No real clip with someone walking through exists. A grey figure on a grey wall could
+  still pass arrived (colour), only the flip test catches that.
+- Self-check notes that changed direction: (a) ~40 min: first version measured grey edges; the shade test (written to check it,
+  not because anything failed) rejected half the bank -> switched to colour; (b) ~1 h 50: the first walking-clip test passed
+  without the change (the flip test already caught a vest on a beige wall), rewritten to the windows case (bucket over the leg)
+  so it fails without it.
+- Tests: 490 pass, 25 skipped (web not built), 11 min with 2 workers. New: 2 in test_registered, 5 in test_stacked, 1 in test_video_pair (+ run 44's 6). 0 ElevenLabs credits.
+- Grade: A (holds). Two visible fixes on real bank photos, one of them the most damaging kind of artefact (a person cut in
+  two in the money shot). Not higher: no real customer footage, nothing online, and the fixes are on the bank I tune on.

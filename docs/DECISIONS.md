@@ -619,3 +619,28 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - Placeholder footage is cached between tests (CREWREEL_PH_CACHE, tests/conftest.py).
 - **Process cards are 5:4** (968 x 774, was 3:2, 646) for every framed shot; backdrop .55 / saturation .9 (was .42 / .7).
 - CI runs the web tests on their own after the parallel suite (real-time camera timers).
+
+## Run 44 (2026-12-18, 00:39 task, no push; applied by run 45)
+- **Method plate + process rail: one zone per step** (M.plateSteps, Steps.layoutSteps). The single zone was chosen on all
+  clips' activity summed; at phone resolution the real roof's step 1 (nozzle low) outvoted step 2 (surface cleaner high) and
+  the plate covered the cleaner for ~2 s. Each step now picks from its own clip; an unmeasured clip keeps the previous zone.
+- **The column moves on the cut and rises back in** (Steps.enter, .4 s outExpo, rail and plate together). No blink when the
+  zone doesn't change. Rejected: sliding the column across the frame (1,000 px of travel over the work).
+- **A plate that would cross a cut by < .9 s ends on the cut** (PLATE_TAIL), once it has been up 1.8 s (PLATE_MIN).
+- Known miss, not fixed: a person in the shot (windowshd step 2, the worker's head under the plate). photo_subject finds rare
+  colours, not people; this OpenCV build ships no Haar cascades, and spectral-residual saliency was no better on the 7 photos.
+
+## Run 45 (2026-12-18, 01:13 task)
+- **Nothing gets cleaned through a person.** A registered pair (photos or clips, card or full screen) and every accepted
+  plan_alignment must also pass align.arrived: colour edges (Lab a / b) that appear where the before had none, with the colour
+  changed under them, on > 1.5 % of the picture (or vanish on > 8 %) = something moved. Colour, not brightness: the sun moving
+  between visits throws new shadow edges and a shadow keeps its hue (grey-edge version rejected 7 of 15 dappled-shade tests;
+  the colour one 0). Real windows pair .067 -> two cards; real same-spot pairs and test grime on 56 real photos <= .003.
+  A grey figure on a grey wall can still slip through (the flip test is the other net). A false "moved" costs two cards, a
+  false "same" costs a sliced person: the gate leans to two cards.
+- **Clips are checked frame by frame for it too** (render.holds: align.arrived on each colour frame pair, 1 / s): someone
+  walking into the after clip half-way through refuses the in-place card.
+- **Stacked end card tiles are framed per picture** (render: P.endFx via focus.card_framing at the tile's shape 444 x 560
+  and zoom 1.12, like the hook's peek). The join still starts from the after card's own framing and slides to the tile's.
+  Tiles keep fy .5 (at x1.12 there is only ~±5 % of vertical room).
+- No ElevenLabs credits spent.
