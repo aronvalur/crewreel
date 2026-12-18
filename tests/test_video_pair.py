@@ -11,8 +11,9 @@ import align, ingest, realbank, render  # noqa: E402
 from test_registered import wall, play, TPLS  # noqa: E402
 
 
-def film(im, path, size=(1280, 720), seed=4, secs=4, walk=.03, pan=0.0):
-    """im re-filmed by a hand-held phone: drift, tremor, a step forward (walk), a deliberate sideways pan (share of width)."""
+def film(im, path, size=(1280, 720), seed=4, secs=4, walk=.03, pan=0.0, later=None):
+    """im re-filmed by a hand-held phone: drift, tremor, a step forward (walk), a deliberate sideways pan (share of width).
+    later: the scene from half-way through (someone walked in)."""
     W, H = size
     h, w = im.shape[:2]
     g = max(W / w, H / h) * 1.1
@@ -23,7 +24,7 @@ def film(im, path, size=(1280, 720), seed=4, secs=4, walk=.03, pan=0.0):
         K = np.array([[f, 0, W / 2], [0, f, H / 2], [0, 0, 1.0]])
         P = np.array([[g, 0, W / 2 - g * w / 2 - pan * W * i / n], [0, g, H / 2 - g * h / 2], [0, 0, 1.0]])
         R = cv2.Rodrigues(np.array([b, a, 0.0]))[0] @ cv2.Rodrigues(np.array([0, 0, c]))[0]
-        frames.append(cv2.warpPerspective(im, K @ np.diag([z, z, 1]) @ R @ np.linalg.inv(K) @ P, size, flags=cv2.INTER_LINEAR,
+        frames.append(cv2.warpPerspective(im if later is None or i < n // 2 else later, K @ np.diag([z, z, 1]) @ R @ np.linalg.inv(K) @ P, size, flags=cv2.INTER_LINEAR,
                                           borderMode=cv2.BORDER_REFLECT))
     ingest.encode(frames, str(path), size=size)
 
@@ -126,3 +127,17 @@ def test_upright_clips_with_a_step_forward_stay_lined_up(tmp_path):
         c.proc.kill()
     fits = [align.wide_fit(b, a, 3, 5)[0] for b, a in zip(fr["before"], fr["after"])]
     assert min(fits) > .8 * fits[0], fits
+
+
+def test_someone_walking_into_a_clip_is_not_cleaned_through(tmp_path):
+    """Run 45: a crew member walks into the after clip half-way through. Its first frame lines up with the before, the
+    lock holds on the wall, and a wipe would have cut him in two: holds() looks for colour that arrives, frame by frame."""
+    from test_registered import _figure
+    b, a = wall(), wall(dirt=False)
+    for x in (b, a):
+        _figure(x, 600, 260, 40, 240, (30, 30, 34), 1)              # his leg, there from the start
+    later = a.copy()
+    _figure(later, 590, 300, 110, 170, (40, 60, 150), 2)           # then his bucket hangs where the leg was
+    _figure(later, 650, 40, 150, 240, (200, 90, 40), 3)            # and he's higher up, in a hi-vis vest
+    rep = ingested(tmp_path, before=dict(im=b, seed=4), after=dict(im=a, seed=21, later=later))
+    assert render.register_pair(rep, {}) is None

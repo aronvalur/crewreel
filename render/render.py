@@ -223,14 +223,21 @@ def holds(tb, ta, Mb, Ma, size, tiles=1.0):
     def small(t, M):
         if not t.video:
             return None
-        return [cv2.cvtColor(f, cv2.COLOR_RGB2GRAY) for f in t.baked(K @ M, sz, step=30)]
-    gb, ga = small(tb, Mb), small(ta, Ma)
-    if gb is None and ga is None:
+        return list(t.baked(K @ M, sz, step=30))
+    cb, ca = small(tb, Mb), small(ta, Ma)
+    if cb is None and ca is None:
         return True
-    one = lambda t, M: [cv2.cvtColor(align.warp(t.first, K @ M, sz, flags=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY)]
-    gb, ga = gb or one(tb, Mb), ga or one(ta, Ma)
+    one = lambda t, M: [align.warp(t.first, K @ M, sz, flags=cv2.INTER_AREA)]
+    cb, ca = cb or one(tb, Mb), ca or one(ta, Ma)
+    grey = lambda f: cv2.cvtColor(f, cv2.COLOR_RGB2GRAY)
     grid = (4, 3) if size[0] >= size[1] else (3, 5)
-    fits = [align.wide_fit(gb[min(i, len(gb) - 1)], ga[min(i, len(ga) - 1)], *grid) for i in range(max(len(gb), len(ga)))]
+    # someone walking into either clip (the crew, the homeowner) would be cut in two by the wipe: align.arrived on
+    # the colour frames, as for photos
+    fits = []
+    for i in range(max(len(cb), len(ca))):
+        b, a = cb[min(i, len(cb) - 1)], ca[min(i, len(ca) - 1)]
+        f, m = align.wide_fit(grey(b), grey(a), *grid)
+        fits.append((f, m or align.arrived(b, a)))
     if os.environ.get("ALIGN_DEBUG"): print("holds", [(round(f, 2), m) for f, m in fits])
     return min(f for f, _ in fits) >= min(HOLD_TILES, .75 * tiles) and not any(m for _, m in fits)
 
