@@ -329,13 +329,14 @@ def _stands(before_rgb, after_rgb, plan):
     for f, M in ((before_rgb, plan["before"]), (after_rgb, plan["after"])):
         M = scale_px(M, k)
         M = M if M.shape == (3, 3) else np.vstack([M, [0, 0, 1]])
-        out.append(warp(cv2.cvtColor(cv2.resize(f, size, interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY), Z @ M, size))
-    b, a = out
+        out.append(warp(cv2.resize(f, size, interpolation=cv2.INTER_AREA), Z @ M, size))
+    cb, ca = out
+    b, a = (cv2.cvtColor(x, cv2.COLOR_RGB2GRAY) for x in out)
     d = cv2.GaussianBlur(a.astype(np.float32), (0, 0), 3) - cv2.GaussianBlur(b.astype(np.float32), (0, 0), 3)
     d -= np.median(d)
     tiles, flipped = tile_agreement(b, a, np.eye(2, 3)), min((d > 60).mean(), (d < -60).mean())
     if os.environ.get("ALIGN_DEBUG"): print("align final", round(tiles, 3), round(float(flipped), 3))
-    return tiles >= FINAL_TILES and flipped <= FINAL_MOVED
+    return tiles >= FINAL_TILES and flipped <= FINAL_MOVED and not arrived(cb, ca)
 
 
 def plan_alignment(before_rgb, after_rgb):
@@ -444,6 +445,38 @@ def wide_fit(gb, ga, nx=4, ny=3):
     d = cv2.GaussianBlur(ga.astype(np.float32), (0, 0), 3) - cv2.GaussianBlur(gb.astype(np.float32), (0, 0), 3)
     d -= np.median(d)
     return float(np.median(c)), bool(min((d > 60).mean(), (d < -60).mean()) > MOVED)
+
+
+ARRIVED, LEFT = .015, .08  # share of the picture where colour edges appeared / vanished between visits
+
+
+def _ab(rgb):
+    lab = cv2.cvtColor(cv2.GaussianBlur(rgb, (0, 0), 1.2).astype(np.float32) / 255, cv2.COLOR_RGB2Lab)
+    return lab[..., 1], lab[..., 2]
+
+
+def arrived(b_rgb, a_rgb):
+    """Something stands in the after that wasn't in the before (or a lot left): edges in colour (Lab a / b) where the
+    before had none, and the colour changed under them. The flip test (wide_fit) misses a thing that moved onto where
+    another dark thing was: the real windows pair, where the washer's bucket hangs where his leg was and the wipe cut him
+    in two. Colour, not brightness: the sun moving between visits throws new shadow edges (dappled shade over a third of
+    the after: 7 of 15 bank photos read as moved on grey edges), but a shadow keeps the hue; a bucket, a vest, a van don't.
+    A clean-up takes colour edges away (green speckle), never adds them. Bank: windows pair .067; every real same-spot
+    pair and the dappled-shade test at most .003; 'left' at most .012 (moss off siding)."""
+    E, C = [], []
+    for im in (b_rgb, a_rgb):
+        x, y = _ab(im)
+        m = sum(np.hypot(cv2.Sobel(c, cv2.CV_32F, 1, 0), cv2.Sobel(c, cv2.CV_32F, 0, 1)) for c in (x, y))
+        E.append(cv2.GaussianBlur(m, (0, 0), 4))
+        C.append(np.stack([cv2.GaussianBlur(c, (0, 0), 3) for c in (x, y)], -1))
+    Eb, Ea = E
+    ref = .15 * (np.percentile(np.maximum(Eb, Ea), 90) + 1e-3)
+    d = C[1] - C[0]
+    d -= np.median(d.reshape(-1, 2), 0)
+    t = np.hypot(d[..., 0], d[..., 1]) > 8
+    come, gone = float(((Ea > 2.5 * Eb + ref) & t).mean()), float(((Eb > 2.5 * Ea + ref) & t).mean())
+    if os.environ.get("ALIGN_DEBUG"): print("arrived", round(come, 4), "left", round(gone, 4))
+    return come > ARRIVED or gone > LEFT
 
 
 def _polish(b, a, H):
@@ -578,6 +611,7 @@ def register_wide(before, after, avoid_before=(), avoid_after=(), work=720, out_
             x, y, rw, rh = r = max(rs)[1]
             T = np.array([[1, 0, -x], [0, 1, -y], [0, 0, 1.0]])
             tiles, moved = wide_fit(gb[y:y + rh, x:x + rw], _warp(ga, T @ Hm, (rw, rh)), *((4, 3) if rw >= rh else (3, 5)))
+            moved = moved or (tiles >= PLAIN_TILES and arrived(b[y:y + rh, x:x + rw], _warp(a, T @ Hm, (rw, rh))))
             mag = _max_mag(Hm, a.shape[1], a.shape[0]) * sa / sb   # the after's own pixels against the before's
             cover = max(rw / work, rh / h)
             if dbg: print("wide", kind, r, "tiles", round(tiles, 3), "moved", moved, "cover", round(cover, 2), "mag", round(mag, 2))

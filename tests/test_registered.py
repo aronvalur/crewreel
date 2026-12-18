@@ -328,3 +328,34 @@ def test_accepted_alignment_gets_a_last_look():
     m, n = b.copy(), a.copy()
     m[900:1500, 150:450] = 20; n[900:1500, 600:900] = 20                                          # the van moved
     assert not align._stands(m, n, ok)
+
+
+def _figure(im, x, y, w, h, col, seed):
+    """A person / a bucket: a coloured, textured thing (clothes, folds, a rope)."""
+    r = np.random.default_rng(seed)
+    n = cv2.GaussianBlur(r.normal(0, 40, (h, w)).astype(np.float32), (0, 0), 1.5)[..., None] * 5
+    im[y:y + h, x:x + w] = np.clip(np.float32(col) + n, 0, 255).astype(np.uint8)
+
+
+def test_someone_who_moved_onto_where_he_stood_is_not_cleaned_through():
+    """Real windows pair: between the photos the washer went up and his bucket now hangs where his leg was. Pale -> dark
+    and dark -> pale don't both show (the flip test passed it) and the wipe cut him in two."""
+    b, a = wall(), wall(dirt=False)
+    _figure(b, 600, 260, 40, 240, (30, 30, 34), 1)            # his leg
+    _figure(a, 590, 300, 110, 170, (40, 60, 150), 2)          # the bucket, where the leg was
+    _figure(a, 650, 40, 150, 240, (200, 90, 40), 3)           # and him, higher up, in a hi-vis vest
+    assert align.arrived(b, a) and not align.arrived(wall(), wall(dirt=False))
+    assert align.register_wide(b, step_aside(a)) is None
+    I = np.eye(2, 3, dtype=np.float32)
+    B, A = (cv2.resize(x, (1080, 1920)) for x in (b, a))
+    assert not align._stands(B, A, dict(before=I, after=I, zoom=1.05))
+
+
+def test_new_shadows_are_not_something_that_moved():
+    """The sun moves between visits: dappled shade over a third of the after still lines up (a shadow keeps the hue)."""
+    b, a = wall(), wall(dirt=False)
+    n = cv2.GaussianBlur(np.random.default_rng(3).random(a.shape[:2]).astype(np.float32), (0, 0), 25)
+    m = cv2.GaussianBlur((n > np.percentile(n, 70)).astype(np.float32), (0, 0), 2)
+    a = np.clip(a * (1 - .45 * m)[..., None] * np.float32([.96, .98, 1.04]), 0, 255).astype(np.uint8)
+    assert not align.arrived(b, a)
+    assert align.register_wide(b, step_aside(a))
