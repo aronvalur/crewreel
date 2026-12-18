@@ -982,3 +982,68 @@ def test_result_line_scrim_lands_on_the_unaligned_reveal_cut():
     c, before, after = next(a for a in r["at"] if a[0] == extra[0])
     assert before[0] == pytest.approx(r["floor"]) and after[0] == 1
     assert not [s for s in r["seq"] if r["floor"] + 1e-3 < s[1] < 1 - 1e-3]   # no eases anywhere on this reel
+
+
+# ---- run 44: one zone per step -------------------------------------------------------------------------------------
+def run_steps(tpl, params, ts):
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, params, ts] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, params);
+      await p.goto('file://' + tpl);
+      await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+      const r = await p.evaluate(ts => {
+        const pl = document.getElementById('plate'), st = document.getElementById('steps');
+        const out = ts.map(t => { seek(t); const a = pl.getBoundingClientRect(), b = st.getBoundingClientRect();
+          return { t, op: +getComputedStyle(pl).opacity, top: a.top, bottom: a.bottom, rail: b.top, railOp: +getComputedStyle(st).opacity }; });
+        return { zones: window.PLATE_ZONES, out: window.PLATE_OUT, frames: out };
+      }, ts);
+      console.log(JSON.stringify(r)); await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", params, ts])
+    out = subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout
+    return json.loads(out)
+
+
+STEP2 = {"roof": 5.4, "deck": 5.0, "windows": 5.0, "house-wash": 4.6}
+
+
+@pytest.mark.parametrize("tpl", ["roof", "deck", "windows", "house-wash"])
+def test_each_step_keeps_its_own_work_clear(tpl):
+    """The real roof at phone resolution: the nozzle low in step 1, the surface cleaner high in step 2. One zone for
+    both put the plate on the cleaner for ~2 s; now the column follows each step."""
+    names = ["action1", "action2", "action3"][:3 if tpl == "house-wash" else 2]
+    params = {"activity": {"action1": {"profile": profile(.72, .08), "still": True},
+                           "action2": {"profile": profile(.25, .08), "still": True},
+                           "action3": {"profile": profile(.25, .08), "still": True}}}
+    params["activity"] = {k: v for k, v in params["activity"].items() if k in names}
+    a = STEP2[tpl]
+    r = run_steps(tpl, params, [a - .6, a + .8])
+    assert r["zones"][:2] == [0, 1]
+    s1, s2 = r["frames"]
+    assert s1["bottom"] < 1920 * .45 and s1["op"] > .95                  # step 1: high, over the calm top
+    assert s2["top"] > 1920 * .55                                         # step 2: low, off the cleaner
+    assert s2["rail"] > 1920 * .5 and s2["rail"] < s2["top"]             # the rail went with it, still above the plate
+
+
+def test_column_rises_back_in_after_a_move_and_not_otherwise():
+    moved = {"activity": {"action1": {"profile": profile(.72, .08), "still": True},
+                          "action2": {"profile": profile(.25, .08), "still": True}}}
+    still = {"activity": {"action1": {"profile": profile(.72, .08), "still": True},
+                          "action2": {"profile": profile(.75, .08), "still": True}}}
+    m = run_steps("roof", moved, [5.41, 5.9])["frames"]
+    s = run_steps("roof", still, [5.41, 5.9])["frames"]
+    assert m[0]["op"] < .5 and m[0]["railOp"] < .5 and m[1]["op"] > .9   # re-enters with the new step
+    assert s[0]["op"] > .95 and s[0]["top"] == s[1]["top"]               # same zone: no blink, no move
+
+
+def test_plate_that_barely_crosses_a_cut_ends_on_it():
+    # roof: plate in at 3.1, step 2 from 5.4. A 4-word method reads until 3.1 + 2.2 + .4 = 5.7: .3 s into step 2
+    r = run_steps("roof", {"methodLabel": "The method", "method": "Soft wash only."}, [5.2, 5.5])
+    assert r["out"] == 5.4
+    assert r["frames"][1]["op"] < .05
+    # a long method keeps reading across the cut (2 s into step 2)
+    r = run_steps("roof", {"method": "Soft wash, not pressure. Kills the algae, spares the shingles."}, [6.0])
+    assert r["out"] > 7 and r["frames"][0]["op"] > .9

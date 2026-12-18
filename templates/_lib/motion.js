@@ -65,6 +65,26 @@ window.M = (() => {
     es.forEach((e, i) => { if (e < es[best] * bias && e < es[best] - .04) best = i; });
     return best;
   };
+  // Method plate + process rail, one zone per step (run 44). One zone for the whole process section was chosen on every
+  // clip's activity summed, so a step whose work sat where the others were calm got the plate on top of it (real roof at
+  // phone resolution: step 1's nozzle low, step 2's surface cleaner high, the plate covered the cleaner for ~2 s). Each step
+  // now gets its own zone from its own clip; the column moves on the cut (a cut already resets the eye) and re-enters
+  // (Steps.enter). A plate that would run less than PLATE_TAIL into the next step ends on the cut instead, once it has
+  // been up long enough to read (PLATE_MIN): a column that moves only to leave .5 s later is noise.
+  // bounds: [[start, end], ...] per step; tIn / tOut: the plate's reading window. Returns { zones, out }.
+  const PLATE_TAIL = .9, PLATE_MIN = 1.8;
+  const plateSteps = (P, names, bounds, tIn, tOut, zones) => {
+    const prof = activity(P, names);
+    const all = quietZone(prof, zones);
+    const z = prof.map(p => p ? quietZone([p], zones) : null);
+    z.forEach((v, i) => { if (v === null) z[i] = i ? z[i - 1] : all; });   // no clip measured: keep the column still
+    let out = tOut;
+    for (let i = 1; i < bounds.length; i++) {
+      const a = bounds[i][0];
+      if (a < out && out - a < PLATE_TAIL && a - tIn >= PLATE_MIN) { out = a; break; }
+    }
+    return { zones: z, out };
+  };
   // Pick the text zone over the calmest part of a still-ish shot (hooks, result lines).
   // P.busy[name] = visual-detail profile from render/focus.py (windows, doors, rooflines score high;
   // sky, lawn and plain siding low). Zone 0 stays unless another is clearly calmer.
@@ -580,5 +600,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

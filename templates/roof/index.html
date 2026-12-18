@@ -93,18 +93,20 @@ $("label").textContent = P.closeLabel;
 EndCard.mount(P);
 Byline.mount(P);
 Captions.mount();
-Steps.mount(P.steps, [[T.hook, T.a1], [T.a1, T.action]]);
+const PLATE_IN = T.hook + .3, PLATE_READ = Math.min(T.action, T.hook + .3 + M.readTime(P.methodLabel + " " + P.method) + .4);   // the method plate's reading window
+const STEP_B = [[T.hook, T.a1], [T.a1, T.action]];
+Steps.mount(P.steps, STEP_B);
 
 window.relayout = () => {                // re-run after web fonts load (overlay.js calls it)
   // method plate: high unless the action is up top (crews often film the ridge from a ladder)
   const el = $("plate"), d = el.style.display;
   el.style.display = "block"; el.style.top = ""; el.style.bottom = "";
   const ph = el.offsetHeight;
-  const z = M.quietZone(M.activity(P, ["action1", "action2"]), [[S.t, S.t + ph], [1920 - S.b - ph, 1920 - S.b]]);
-  if (z === 0) { el.style.bottom = "auto"; el.style.top = S.t + "px"; }
-  Steps.layout(el, z, S);
+  // one zone per step (M.plateSteps): each clip keeps its own work clear; the plate ends on a cut it would barely cross
+  const PS = M.plateSteps(P, ["action1", "action2"], STEP_B, PLATE_IN, PLATE_READ, [[S.t, S.t + ph], [1920 - S.b - ph, 1920 - S.b]]);
+  Steps.layoutSteps(el, PS.zones, S);
   el.style.display = d;
-  window.PLATE_ZONE = z;
+  window.PLATE_ZONE = PS.zones[0]; window.PLATE_ZONES = PS.zones; window.PLATE_OUT = PS.out;
   // hook and result line over the calmest band (sky or plain shingles, not the dormer or the gutter line)
   for (const [id, srcs] of [["hook", P.aligned ? ["before", "after"] : ["before"]], ["big", ["after"]]]) {
     const e = $(id), dd = e.style.display;
@@ -183,8 +185,8 @@ window.seek = function (t) {
   const inAct = t >= T.hook && t < T.action;
   Steps.seek(t);
   $("plate").style.display = inAct ? "block" : "none";
-  const plateOut = Math.min(T.action, T.hook + .3 + M.readTime(P.methodLabel + " " + P.method) + .4);
-  show($("plate"), outExpo((t - T.hook - .3) / .55) * (1 - inOutSine(prog(t, plateOut - .4, plateOut))), 28);
+  const plateOut = window.PLATE_OUT;
+  show($("plate"), outExpo((t - PLATE_IN) / .55) * (1 - inOutSine(prog(t, plateOut - .4, plateOut))) * Steps.enter(t), 28);
 
   // tags: BEFORE (low) until the rinse reaches it, AFTER (top) once the rinse has passed it
   const inRev = t >= T.action && t < T.reveal;

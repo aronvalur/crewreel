@@ -3,10 +3,11 @@
 // small detached "01 — WASH" corner label: the process section reads as chapters with a clock,
 // and the screen keeps a designed element after the method plate has faded.
 // Steps.mount(names, bounds) once (bounds = [[start, end], ...] per action clip);
-// Steps.layout(plate, zone, S) inside relayout() while the plate is displayed;
-// Steps.seek(t) every frame.
+// Steps.layout(plate, zone, S) inside relayout() while the plate is displayed (one zone for every step), or
+// Steps.layoutSteps(plate, zones, S) for a zone per step (M.plateSteps); Steps.seek(t) every frame, and the plate's
+// opacity times Steps.enter(t) (the column re-enters after a cut that moved it).
 window.Steps = (() => {
-  let el, segs, rows, B = [];
+  let el, segs, rows, B = [], POS = [], Z = [], plateEl = null;
   const mount = (names, bounds) => {
     B = bounds;
     el = document.createElement('div');
@@ -34,12 +35,35 @@ window.Steps = (() => {
     }
     return rh;
   };
+  // one layout per step, measured once; seek() puts the column where the current step wants it
+  const layoutSteps = (plate, zones, S) => {
+    plateEl = plate; Z = zones.slice(); POS = [];
+    for (const z of Z) {
+      plate.style.top = ''; plate.style.bottom = '';
+      layout(plate, z, S);
+      POS.push({ rail: el.style.top, top: plate.style.top, bottom: plate.style.bottom });
+    }
+    place(0);
+  };
+  const place = i => {
+    const p = POS[i]; if (!p) return;
+    el.style.top = p.rail; plateEl.style.top = p.top; plateEl.style.bottom = p.bottom;
+  };
+  const stepAt = t => { let i = 0; while (i < B.length - 1 && t >= B[i + 1][0]) i++; return i; };
+  const ENTER = .4;
+  // 1 except just after a cut that moved the column: then it rises back in with the new step
+  const enter = t => {
+    const i = stepAt(t);
+    if (!i || Z[i] === undefined || Z[i] === Z[i - 1]) return 1;
+    return M.outExpo((t - B[i][0]) / ENTER);
+  };
   const seek = t => {
     const t0 = B[0][0], t1 = B[B.length - 1][1];
     const on = t >= t0 && t < t1;
     el.style.display = on ? 'block' : 'none';
+    if (POS.length) place(stepAt(t));
     if (!on) return;
-    M.show(el, M.outExpo((t - t0 - .1) / .5) * (1 - M.inOutSine(M.prog(t, t1 - .25, t1))), 20);
+    M.show(el, M.outExpo((t - t0 - .1) / .5) * (1 - M.inOutSine(M.prog(t, t1 - .25, t1))) * enter(t), 20);
     B.forEach(([a, b], i) => {
       segs[i].style.transform = `scaleX(${M.prog(t, a, b)})`;
       // name swaps on the cut: old one lifts out just before, new one rises in just after
@@ -50,5 +74,5 @@ window.Steps = (() => {
       if (vis) { rows[i].style.opacity = k * o; rows[i].style.transform = `translateY(${(1 - k) * 26 - (1 - o) * 14}px)`; }
     });
   };
-  return { mount, layout, seek };
+  return { mount, layout, layoutSteps, seek, enter, stepAt };
 })();
