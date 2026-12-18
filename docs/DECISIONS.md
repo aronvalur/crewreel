@@ -644,3 +644,7 @@ Every run reads this file and follows it. Reverse a decision only with a written
   and zoom 1.12, like the hook's peek). The join still starts from the after card's own framing and slides to the tile's.
   Tiles keep fy .5 (at x1.12 there is only ~±5 % of vertical room).
 - No ElevenLabs credits spent.
+- **A lined-up deck card is washed board by board** when seams are found on the registered picture (P.registered.boards,
+  motion.js boardLayers: bands between seams under the card's push, 0.6 s each, staggered over the wash, fronts along the
+  boards; seams tilt about the card's centre lines). The hook teaser then cleans one band near the dirt's middle. No seams:
+  the rinse sheet as before. Windows keep one squeegee pull (pane-by-pane not built).

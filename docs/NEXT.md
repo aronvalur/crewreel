@@ -15,14 +15,15 @@
    run-34 proposal so leads / sign-ups / push keys are never in git history, then ship. Don't re-attempt without it.
 5. **People under the plate** (windowshd step 2: the worker's head). Since run 44 the plate takes a zone per step, but
    photo_subject only finds rare colours. Ideas: skin-tone / dark-blob cue in photo_subject, or a person detector that
-   ships with the worker (this OpenCV build has no Haar cascades; saliency tried, no better). If both zones are busy: end the
+   ships with the worker (this OpenCV build has no Haar cascades; saliency and the built-in HOG people detector tried, no
+   better; YuNet's face model lives on GitHub's opencv_zoo, not reachable from a nightly run — vendor it if a run can). If both zones are busy: end the
    plate on the cut (M.plateSteps already can).
 6. **Unaligned result hold on a weak after** (stuccohd: 3 s of blank beige wall; fencehd: 60 % lawn under the result line).
-   Ideas: when the after has no detail (weak) and the proof framing zooms tighter (fencehd: x1.30 on the fence), hold on the
-   proof framing instead of the detail points; or cut the hold short into the end card (VO timing permitting).
-7. In-place card: deck could wipe board by board and windows pane by pane when seams / panes are found on the
-   registered picture (boards.seams / panes.grid on the wide copies); today deck rinses, windows get one pull. No real
-   registered deck / windows pair exists to judge it on (the windows pair is now refused: the washer moved).
+   Tried in run 45: card_framing at the hold's zoom (framed lower than the detail points; reverted). Left: a tighter hold
+   (x1.3-1.6) on hi-res weak afters so the job can be centred, or cutting the hold short into the end card.
+7. In-place card, windows pane by pane (panes.grid on the registered picture; deck went board by board in run 45). Judge
+   the deck version on the first real same-spot deck pair: band count (boards.seams target 8 merges boards in pairs),
+   a sheen leading each board like the full-screen deck. No real registered windows pair exists.
 8. Aligned upright clips still use plan_alignment (similarity / mild homography about the centre); landscape and photos use the
    stricter whole-picture registration. One path for all would drop ~200 lines. Needs the 4K close-up reader on baked clips.
 9. align.arrived misses a grey figure on a grey wall (colour only; the flip test is the other net). If a real pair shows it:

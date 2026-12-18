@@ -1036,6 +1036,14 @@
     card now streaked shingles | clean shingles. Join unchanged (starts from the after card's framing). Fence / deck: same
     or no change.
   - Run 44's patch (method plate per step) applied by hand; its tests pass on main.
+  - **Lined-up deck card washed board by board** (NEXT #7): seams found on the registered picture (boards.seams), one band per
+    board pair between seams, staggered top first, each wiped along the boards; the hook teaser cleans one whole band instead
+    of a lane across the boards. Checked on a synthetic deck pair (8 bands, edges on the seams) — no real same-spot deck pair
+    exists. Windows pane-by-pane not done.
+  - Tried and dropped: hold the weak unaligned result on the job (card_framing at the hold's zoom) instead of the detail
+    points: on fencehd it framed lower (.41) than the detail points did (.31); the lawn is the photo's composition. Reverted.
+  - Tried for NEXT #5: OpenCV's built-in HOG people detector finds nobody in the process photos (a washer seen from below);
+    YuNet face model is on GitHub (opencv_zoo), which this run can't reach.
 - Evidence and its limits: 1 real moved pair (windows), 3 real same-spot pairs, 56 real photos with synthetic grime, 15 with
   synthetic shade, synthetic figures. No real clip with someone walking through exists. A grey figure on a grey wall could
   still pass arrived (colour), only the flip test catches that.
@@ -1043,6 +1051,6 @@
   not because anything failed) rejected half the bank -> switched to colour; (b) ~1 h 50: the first walking-clip test passed
   without the change (the flip test already caught a vest on a beige wall), rewritten to the windows case (bucket over the leg)
   so it fails without it.
-- Tests: 490 pass, 25 skipped (web not built), 11 min with 2 workers. New: 2 in test_registered, 5 in test_stacked, 1 in test_video_pair (+ run 44's 6). 0 ElevenLabs credits.
+- Tests: 492 pass, 25 skipped (web not built), 11 min with 2 workers. New: 4 in test_registered, 5 in test_stacked, 1 in test_video_pair (+ run 44's 6). 0 ElevenLabs credits.
 - Grade: A (holds). Two visible fixes on real bank photos, one of them the most damaging kind of artefact (a person cut in
   two in the money shot). Not higher: no real customer footage, nothing online, and the fixes are on the bank I tune on.
