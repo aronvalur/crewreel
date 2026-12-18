@@ -272,3 +272,34 @@ def test_stacked_peek_reads_the_wide_after(tpl):
     flat = {k: v for k, v in base.items() if k not in ("stacked", "stackHook", "peekWide")}
     pk = run(flat)
     assert pk and all(l["src"] == "after" and l["fx"] == .3 for l in pk), (tpl, pk)
+
+
+END_FX_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, P] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(P => { window.PARAMS = P; }, P);
+  await p.goto('file://' + tpl);
+  await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+  console.log(JSON.stringify(await p.evaluate(() => {
+    const end = META.cuts.at(-1), tiles = () => window.__plan.layers.filter(l => l.box && l.src).map(l => ({ src: l.src, fx: l.fx }));
+    seek(end); const join = tiles(); seek(end + 2.5); return { join, settled: tiles() };
+  })));
+  await b.close();
+})();"""
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "windows", "deck"])
+def test_stacked_end_tiles_frame_their_own_picture(tpl):
+    """Run 45: the end card's tiles were centred where the 9:16 window sat (real roof: half of each tile brick chimney).
+    They now land on P.endFx (focus.card_framing on each wide picture); the join still starts from the cards' framing."""
+    P = {"aligned": False, "stacked": True, "closeScale": .35, "wideFx": {"before": .85, "after": .87},
+         "endFx": {"before": .58, "after": .53},
+         "proofBefore": {"fx": .5, "fy": .5, "zoom": 1.12}, "proofAfter": {"fx": .5, "fy": .5, "zoom": 1.12}}
+    r = json.loads(subprocess.run(["node", "-e", END_FX_JS, json.dumps([f"{ROOT}/templates/{tpl}/index.html", P])],
+                                  capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    s = {l["src"]: l["fx"] for l in r["settled"]}
+    assert abs(s["after@wide"] - .53) < 1e-6 and abs(s["before@wide"] - .58) < 1e-6, (tpl, r["settled"])
+    ja = [l for l in r["join"] if l["src"] == "after@wide"]
+    assert ja and abs(ja[0]["fx"] - .87) < .02, (tpl, r["join"])

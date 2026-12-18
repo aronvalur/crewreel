@@ -599,6 +599,7 @@ def passes_alpha(p):
 
 _FRONTS = {}
 PEEK_ASPECT = 340 / 480        # motion.js PEEK (w / h)
+END_TILE_ASPECT, END_TILE_ZOOM = 444 / 560, 1.12   # endcard.js: one tile of the side-by-side proof (half of BOX), its zoom
 GROUND = ("driveway", "deck")   # templates whose subject is the ground: end-card framing aims at the surface
 RUN_WET = .16   # how much a run of water darkens the dirty surface it runs over (it wets the grime, it doesn't clean it)
 
@@ -996,6 +997,22 @@ def main():
                 print(f"stacked: peek on the wide after at x={pk['fx']:.2f}")
         except Exception as e:                        # the peek falls back to the 9:16 after
             print("stacked: peek framing skipped,", e)
+        # the end card's side-by-side tiles are slices of the wide pictures too: centred where the 9:16 window sat they
+        # showed what both visits share (real roof: each tile half brick chimney, half shingles). Each tile is framed
+        # on its own picture like the peek, at the tile's shape and zoom (endcard.js: half of BOX, x1.12)
+        if not reg:
+            try:
+                gnd = os.path.basename(os.path.normpath(args.template)) in GROUND
+                for n in ("before", "after"):
+                    wi = wide_first_frame(report[n])
+                    vw = END_TILE_ASPECT * wi.shape[0] / wi.shape[1]
+                    if vw < 1:
+                        pk = focus.card_framing(wi, END_TILE_ZOOM, view_w=vw, view_h=1.0, shade=True, ground=gnd)
+                        params.setdefault("endFx", {})[n] = round(float(pk["fx"]), 3)
+                if params.get("endFx"):
+                    print("stacked: end card tiles at", ", ".join(f"{k} x={v:.2f}" for k, v in params["endFx"].items()))
+            except Exception as e:                    # tiles fall back to where the 9:16 window sat
+                print("stacked: end tile framing skipped,", e)
         # very low-res: the full-bleed hook would be a 4-5x blow-up too -> the hook opens on the before card
         if reg or min(report["before"]["src_px"], report["after"]["src_px"]) < STACK_HOOK_PX:
             params["stackHook"] = True

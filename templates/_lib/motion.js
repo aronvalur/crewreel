@@ -328,7 +328,10 @@ window.M = (() => {
   // lands. last = the stack at the reveal's last frame (stack(P, end, ...)), start = the end card's start.
   const stackEnd = (P, t, start, last, ft, fx) => {
     const F = fx || {}, fa = F.after === undefined ? .5 : F.after, fb = F.before === undefined ? .5 : F.before;
-    EndCard.from(last.after, STACK.r, { after: 'after@wide', before: 'before@wide', fxA: fa, fxB: fb });
+    // the tiles land on their own framing of each wide picture (renderer: endFx); the join starts from the cards' own
+    const E = P.endFx || {};
+    EndCard.from(last.after, STACK.r, { after: 'after@wide', before: 'before@wide', fxA: E.after === undefined ? fa : E.after,
+                                        fxB: E.before === undefined ? fb : E.before });
     const L = EndCard.layers(t, start, { src: 'after@wide', t: ft, zoom: last.zoom, fx: fa, fy: .5 });
     const k = 1 - EndCard.entrance(t, start);
     if (k > .002 && !REG) L.push({ src: 'before@wide', t: ft, box: last.before, radius: STACK.r, zoom: last.zoomB || last.zoom, fx: fb, fy: .5,
