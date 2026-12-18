@@ -134,7 +134,8 @@ function teaser(t, ct, zoom, x = -.08 + 1.16 * inOutCubic(prog(t, TZ.at, TZ.at +
     : { ...base, mask: [-1, x], feather: 40, vmask: [y0 - .002, y1 + .002], vfeather: 6, slope: SLOPE, seams: true }];
 }
 // a gallery pair that lines up as a whole picture is cleaned in place, in its card (motion.js regWipe; null otherwise)
-const RW = M.regWipe(P, { kind: "rinse", at: T.action, w0: W0, w1: W1, seed: 2, fx: M.focusAt(P, 0, { fx: .5 }).fx });
+const RW = M.regWipe(P, { kind: "rinse", at: T.action, w0: W0, w1: W1, seed: 2, fx: M.focusAt(P, 0, { fx: .5 }).fx,
+                         boards: (P.registered || {}).boards });
 const TC = RW ? RW.impact : TIGHT !== null ? T.action + TIGHT : P.noProcess && !P.aligned ? T.action + .6 : W1 - .05;                    // the reveal's impact; unaligned footage cuts here
 // (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
 const TAGS_OUT = P.aligned ? W1 - .1 : W1 + .7;   // after a cut the AFTER tag needs a moment to be read

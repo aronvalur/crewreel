@@ -186,8 +186,19 @@ window.M = (() => {
     // hook teaser: one lane / one stripe comes clean while the hook reads (a pane pull would be the whole reveal on
     // a window, so windows keep the peek card)
     const tease = o.kind === 'squeegee' ? null : { at: 1.0, dur: .9, fx: clamp(o.fx === undefined ? .5 : o.fx, .28, .72) };
+    // deck (run 45): seams found on the registered picture (renderer: boards.seams on the lined-up crops) -> the card is
+    // washed board by board like the full-screen deck, and the hook teaser cleans one whole board instead of a lane that
+    // cuts across them. Only on real seams: a band edge mid-board shows the trick.
+    const bd = o.boards && o.boards.cuts && o.boards.cuts.length > 4 ? o.boards : null;
+    if (bd && tease) {
+      const c = clamp(bd.axis === 'v' ? tease.fx : (P.registered.mid || [.5, .5])[1], .3, .7);
+      let best = 0;
+      for (let i = 1; i < bd.cuts.length - 1; i++)
+        if (Math.abs((bd.cuts[i] + bd.cuts[i + 1]) / 2 - c) < Math.abs((bd.cuts[best] + bd.cuts[best + 1]) / 2 - c)) best = i;
+      tease.board = best;
+    }
     const sound = { rinse: 'rinse', surface: 'surface', squeegee: 'squeegee' }[o.kind];
-    REG = { kind: o.kind, w0, w1, box, tease, seed: o.seed || 0, impact: w1 - .1, poster: w0 + .55 * (w1 - w0),
+    REG = { kind: o.kind, boards: bd, w0, w1, box, tease, seed: o.seed || 0, impact: w1 - .1, poster: w0 + .55 * (w1 - w0),
             sfx: [tease ? { at: tease.at - .05, dur: tease.dur + .2, kind: sound } : { at: 1 - .08, dur: .45, kind: 'peek' },
                   { at: w0 - .05, dur: w1 - w0 + .3, kind: sound }] };
     return REG;
@@ -212,6 +223,33 @@ window.M = (() => {
     if (lane) Object.assign(L, { mask: [(x + lane[0] * w) / 1080, (x + lane[1] * w) / 1080], feather: 30 });
     return L;
   };
+  // Board-by-board wash of the in-place card (REG.boards): one band per board between its seams, wiped along the board
+  // (across: left to right, top board first; running away: top to bottom, left board first), a beat after the previous.
+  // u = per-board progress function (i -> 0..1). Masks are screen fractions; seams tilt about the card's centre lines.
+  const REG_BD = .6;
+  const boardLayers = (R, zoom, base, u) => {
+    const [x, y, w, h] = R.box, B = R.boards, n = B.cuts.length - 1, out = [];
+    const at = c => .5 + (c - .5) * zoom, cy = y + h / 2;
+    for (let i = 0; i < n; i++) {
+      const k = u(i);
+      if (k <= 0) continue;
+      const f = -.08 + 1.16 * inOutCubic(k);
+      if (B.axis === 'v') {
+        const a = x + at(B.cuts[i]) * w, b = x + at(B.cuts[i + 1]) * w, d = B.slope * (960 - cy);   // pivot y 960 -> card centre
+        out.push({ ...base, mask: [(a + d) / 1080 - .002, (b + d) / 1080 + .002], feather: 6, mslope: B.slope,
+                   vmask: [-1, (y + f * h) / 1920], vfeather: 30 });
+      } else {
+        const a = y + at(B.cuts[i]) * h, b = y + at(B.cuts[i + 1]) * h;
+        out.push({ ...base, vmask: [a / 1920 - .002, b / 1920 + .002], vfeather: 6, slope: B.slope,
+                   mask: [-1, (x + f * w) / 1080], feather: 30 });
+      }
+    }
+    return out;
+  };
+  const boardWash = (R, k) => {
+    const n = R.boards.cuts.length - 1, dur = R.w1 - R.w0, bd = Math.min(REG_BD, dur * .5), st = n > 1 ? (dur - bd) / (n - 1) : 0;
+    return i => clamp((k * dur - i * st) / bd);
+  };
   const regLayers = (P, t, ft, zoom) => {
     const R = REG, b = R.box, k = prog(t, R.w0, R.w1), bg = { t: ft, zoom: 1.12, blur: 64, tone: { luma: 34, sat: 1.35, fall: .4, lift: P.accent } };
     const card = { t: ft, box: b, radius: STACK.r, zoom, fx: .5, fy: .5, feather: 1.5 }, L = [];
@@ -221,13 +259,16 @@ window.M = (() => {
     if (k < 1) {
       L.push({ src: 'before@wide', ...card });
       const T = R.tease, tk = T ? prog(t, T.at, T.at + T.dur) : 0;
-      if (tk > 0) {                                           // the lane follows the picture under the push
+      if (tk > 0 && R.boards && T.board !== undefined) {      // one whole board washed end to end; it stays clean
+        L.push(...boardLayers(R, zoom, { src: 'after@wide', ...card }, i => i === T.board ? tk : 0));
+      } else if (tk > 0) {                                    // the lane follows the picture under the push
         const z = zoom, at = v => .5 + (v - .5) * z, lane = [at(T.fx - .095), at(T.fx + .095)];
         const m = tk < 1 || R.kind === 'surface' ? regMask(R, tk, lane)
           : { mask: lane.map(v => (b[0] + v * b[2]) / 1080), feather: 30 };
         L.push({ src: 'after@wide', ...card, ...m });
       }
-      if (k > 0) L.push({ src: 'after@wide', ...card, ...regMask(R, k) });
+      if (k > 0 && R.boards) L.push(...boardLayers(R, zoom, { src: 'after@wide', ...card }, boardWash(R, k)));
+      else if (k > 0) L.push({ src: 'after@wide', ...card, ...regMask(R, k) });
     } else L.push({ src: 'after@wide', ...card });
     regBlade(k);
     return L;

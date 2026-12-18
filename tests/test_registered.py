@@ -359,3 +359,33 @@ def test_new_shadows_are_not_something_that_moved():
     a = np.clip(a * (1 - .45 * m)[..., None] * np.float32([.96, .98, 1.04]), 0, 255).astype(np.uint8)
     assert not align.arrived(b, a)
     assert align.register_wide(b, step_aside(a))
+
+
+@pytest.mark.parametrize("no_process", [True, False])
+def test_registered_deck_washes_board_by_board(no_process):
+    """Run 45 (NEXT #7): a lined-up deck card with seams is washed one board at a time on its seams (like the full-screen
+    deck); the hook teaser cleans one whole board, not a lane across them. Without seams: the rinse as before."""
+    cuts = [0, .1, .22, .35, .49, .63, .78, .9, 1]
+    r = play("deck", noProcess=no_process, registered={"aspect": 1.5, "mid": [.5, .5],
+                                                       "boards": {"axis": "h", "slope": 0, "cuts": cuts}})
+    fr, hit = r["out"], r["meta"]["impacts"][0]
+    at = lambda t: min(fr, key=lambda f: abs(f["t"] - t))
+    card = next(l["box"] for f in fr for l in f["L"] if l["src"] == "before@wide")
+    after = lambda f: [l for l in f["L"] if l["src"] == "after@wide" and "vmask" in l]
+    # mid-wash: several bands at once, each between two seams (under the card's push), fronts staggered top first
+    mid = at(hit - .7)
+    assert len(after(mid)) >= 3, "no board-by-board wash"
+    for l in after(mid):
+        z = l["zoom"]
+        y0, y1 = (v * 1920 for v in l["vmask"])
+        ys = [card[1] + (.5 + (c - .5) * z) * card[3] for c in cuts]
+        assert min(abs(y0 + .002 * 1920 - y) for y in ys) < 1.5 and min(abs(y1 - .002 * 1920 - y) for y in ys) < 1.5, (y0, y1, ys)
+    going = [l for l in after(mid) if l["mask"][1] < (card[0] + card[2]) / 1080]      # (done boards and the teased one: whole)
+    fronts = [l["mask"][1] for l in sorted(going, key=lambda l: l["vmask"][0])]
+    assert len(fronts) >= 2 and fronts == sorted(fronts, reverse=True), fronts          # the upper board is further along
+    # the hook's teaser: one band (a whole board pair), between seams
+    tz = [l for l in at(1.6)["L"] if l["src"] == "after@wide"]
+    assert len(tz) == 1 and "vmask" in tz[0], tz
+    # no seams: the old rinse (one ragged sheet)
+    r = play("deck", noProcess=no_process, registered={"aspect": 1.5, "mid": [.5, .5]})
+    assert not any(len(after(f)) >= 2 for f in r["out"])

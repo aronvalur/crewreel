@@ -295,7 +295,7 @@ def register_pair(report, burned):
             burned[n]["avoided"] = True
             report[n]["warnings"] = [w for w in report[n].get("warnings", []) if w["code"] != "burned_label"]
     return dict(tiles=reg["tiles"], cover=reg["cover"], kind=reg["kind"], size=size, video=tb.video or ta.video,
-                focus=[dict(fx=reg["lane"], fy=.5, score=10)], mid=reg["mid"], match=cm["why"])
+                focus=[dict(fx=reg["lane"], fy=.5, score=10)], mid=reg["mid"], match=cm["why"], first=(fb, fa))
 
 
 def wide_mp4(r):
@@ -883,6 +883,13 @@ def main():
     if reg:
         al = dict(before=None, after=None, zoom=1.0, score=reg["tiles"], ok=False, kind=None)
         params["registered"] = dict(aspect=round(reg["size"][0] / reg["size"][1], 4), mid=reg["mid"])
+        rfb, rfa = reg.pop("first")
+        if os.path.basename(os.path.normpath(args.template)) == "deck":
+            # the card is washed board by board on the seams of the lined-up picture (motion.js boardLayers)
+            bd = boards.seams(rfa, rfb)
+            if bd:
+                params["registered"]["boards"] = bd
+                print(f"registered: {len(bd['cuts']) - 1} boards ({bd['axis']}) on seams, slope {bd['slope']:+.3f}")
         print(f"registered: the whole {'clips' if reg['video'] else 'photos'} line up (tiles {reg['tiles']:.2f}, {reg['cover']:.0%} of the width, "
               f"{reg['kind']}) -> cleaned in place; colour match: {reg['match']}")
     own = {n: True for n in ("before", "after") if (burned.get(n) or {}).get("kept") and not burned[n].get("avoided")}
