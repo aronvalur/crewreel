@@ -1054,3 +1054,22 @@
 - Tests: 492 pass, 25 skipped (web not built), 11 min with 2 workers. New: 4 in test_registered, 5 in test_stacked, 1 in test_video_pair (+ run 44's 6). 0 ElevenLabs credits.
 - Grade: A (holds). Two visible fixes on real bank photos, one of them the most damaging kind of artefact (a person cut in
   two in the money shot). Not higher: no real customer footage, nothing online, and the fixes are on the bank I tune on.
+
+## 2026-12-19 — run 46 (00:39 "daily build"; no push again: saved as a patch, code applied by run 47)
+- No uploads in the Project. Claimed NEXT #6 in the handoff doc at 00:45 so the 01:13 run picks other work.
+- Self-review (stuccohd, fencehd; then drivehd, roofhd, deckhd, windowshd, sidinghd). Weakest: (1) **the reveal of a sharp
+  unaligned pair with a plain after held ~3 s of blank beige wall** (stuccohd) or 60 % lawn (fencehd) under the result line:
+  the money shot showed no change at all; (2) the hook's AFTER peek on stucco is a blank card; (3) fencehd opens "Green
+  siding?" over a fence (hook copy is per template). Plus, as always: no real customer footage, nothing online.
+- Shipped:
+  - **Blank after -> stacked**: a sharp landscape pair whose after slice has no detail is shown as the two stacked cards
+    (whole pictures) like a soft pair. stuccohd: streaked wall above, clean wall below, "Same day. No damage." between;
+    fencehd: the whole fence both times. deckhd also stacks now; the other hd sets are unchanged (drivehd is portrait).
+  - **Its end card keeps the 9:16 proof tiles** (window_tile -> endFx + endTile, endcard.js): the first version framed the
+    tiles afresh on the wide pictures and the stucco before tile lost the streaks (plain wall | plain wall); now identical
+    to the full-bleed end card (streaks | clean; fence lattice | lattice).
+- Not done: the peek (NEXT #6 now), a by-eye deckhd before/after comparison.
+- Tests: 495 pass, 25 skipped (web not built), 11.7 min with 2 workers. New: weak-stack rule, window_tile, endTile in 2
+  templates. 0 ElevenLabs credits.
+- Grade: A (holds). The worst remaining frame on two phone-size jobs (a blank wall as the pay-off) is now the clearest
+  proof in the reel; small, and on the bank I tune on. Not higher: no real customer footage, nothing online, no push.

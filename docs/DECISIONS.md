@@ -648,3 +648,17 @@ Every run reads this file and follows it. Reverse a decision only with a written
   motion.js boardLayers: bands between seams under the card's push, 0.6 s each, staggered over the wash, fronts along the
   boards; seams tilt about the card's centre lines). The hook teaser then cleans one band near the dirt's middle. No seams:
   the rinse sheet as before. Windows keep one squeegee pull (pane-by-pane not built).
+
+## 2026-12-19 — stacked when the after's slice is blank (run 46; applied from its patch by run 47)
+- **A sharp landscape pair is stacked too when the after's 9:16 slice has nothing to show** (render: `weak` = unaligned
+  and no detail point scores 3; `stack_pair(..., weak=True)`). Full bleed held a plain clean surface for the whole reveal
+  (stuccohd 12 MP: ~3 s of blank beige wall under "Same day. No damage.", the streaks it removed never on screen with
+  it; fencehd: 60 % lawn). Two cards show the dirty and the clean visit at once: that is the proof. Not for aligned or
+  registered pairs (they have the in-place reveal), not for portrait uploads (no wide copy: drivehd unchanged).
+  The hook stays full bleed (src_px is fine). Crew hint: "The after is mostly plain clean surface... take both from the
+  same spot." On the bank: stuccohd, fencehd, deckhd change; roofhd, windowshd, sidinghd, drivehd don't.
+- **Its end card keeps the 9:16 proof tiles** (render.window_tile -> P.endFx + P.endTile {zoom, fy}; endcard.js wide
+  tiles take them): framed afresh on the wide picture (run 45's per-picture framing) the stucco before tile was plain wall
+  (x .34); the 9:16 tile (matched between visits) had the streaks. Same view height: zoom x END_TILE_ASPECT / (9/16).
+  Soft stacked pairs (the original case) keep run 45's per-picture framing (the roof chimney fix).
+- Tried nothing else on the hook's AFTER peek: on stuccohd it is still a blank beige card (it was before too).
