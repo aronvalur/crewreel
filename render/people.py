@@ -1,0 +1,95 @@
+"""Where people are in a photo: a small COCO object detector (NanoDet-Plus m 1.5x 416, Apache 2.0, from OpenCV Zoo,
+vendored at assets/models/nanodet_plus_m_416.onnx, 3.8 MB) run through cv2.dnn, person class only.
+
+Why: the method plate and the process rail keep off the work, and photo_subject finds the work by rare colour (steel, a
+blue bucket, a fan of spray). A washer's head and shoulders are not a rare colour, so on the real windows set the plate sat
+on his head for all of step 2 (run 44). Colour cues, OpenCV saliency and the built-in HOG people detector found nobody there.
+
+The pre / post processing is written here from the model's published layout (4 strides, GFL distribution of 8 bins per side,
+BGR mean / std); the zoo's demo code is not used. Fails soft: no model file or no cv2.dnn -> no people found.
+"""
+import os
+import numpy as np
+import cv2
+
+MODEL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "models",
+                     "nanodet_plus_m_416.onnx")
+SIZE = 416
+STRIDES = (8, 16, 32, 64)
+REG_MAX = 7
+MEAN = np.float32([103.53, 116.28, 123.675])
+STD = np.float32([57.375, 57.12, 58.395])
+MIN_SCORE = .35            # person confidence; below it the bank's buckets, ropes and dark frames came up as people
+MIN_AREA = .01             # share of the photo: a passer-by far down the street is not what the text must avoid
+
+_net = None
+
+
+def _load():
+    global _net
+    if _net is None:
+        _net = False
+        if os.path.exists(MODEL):
+            try:
+                _net = cv2.dnn.readNet(MODEL)
+            except cv2.error:
+                _net = False
+    return _net or None
+
+
+def _anchors():
+    out = []
+    for s in STRIDES:
+        n = int(np.ceil(SIZE / s))
+        ys, xs = np.mgrid[0:n, 0:n]
+        out.append(np.column_stack([xs.ravel() * s + .5 * (s - 1), ys.ravel() * s + .5 * (s - 1)]))
+    return out
+
+
+_ANCH = _anchors()
+
+
+def people(rgb, min_score=MIN_SCORE, min_area=MIN_AREA):
+    """[(score, x0, y0, x1, y1)] in 0..1 of the picture, people only, best first. rgb uint8 (h, w, 3)."""
+    net = _load()
+    if net is None:
+        return []
+    h, w = rgb.shape[:2]
+    s = min(SIZE / h, SIZE / w)
+    nh, nw = max(1, int(h * s)), max(1, int(w * s))
+    top, left = (SIZE - nh) // 2, (SIZE - nw) // 2
+    box = np.zeros((SIZE, SIZE, 3), np.uint8)
+    box[top:top + nh, left:left + nw] = cv2.resize(np.ascontiguousarray(rgb[..., ::-1]), (nw, nh),
+                                                   interpolation=cv2.INTER_AREA)
+    net.setInput(cv2.dnn.blobFromImage((box.astype(np.float32) - MEAN) / STD))
+    outs = net.forward(net.getUnconnectedOutLayersNames())
+    proj = np.arange(REG_MAX + 1, dtype=np.float32)
+    boxes, scores = [], []
+    # one class map (80 wide) and one box map (32 wide) per stride; output order differs between OpenCV builds
+    cls_maps = sorted((o for o in outs if o.shape[-1] == 80), key=lambda o: -o.shape[1])
+    reg_maps = sorted((o for o in outs if o.shape[-1] == 4 * (REG_MAX + 1)), key=lambda o: -o.shape[1])
+    for stride, cls, reg, anc in zip(STRIDES, cls_maps, reg_maps, _ANCH):
+        cls = cls.reshape(-1, cls.shape[-1])
+        assert len(cls) == len(anc), (stride, cls.shape)
+        reg = reg.reshape(-1, 4, REG_MAX + 1)
+        e = np.exp(reg - reg.max(-1, keepdims=True))
+        d = (e / e.sum(-1, keepdims=True) @ proj) * stride
+        b = np.column_stack([anc[:, 0] - d[:, 0], anc[:, 1] - d[:, 1], anc[:, 0] + d[:, 2], anc[:, 1] + d[:, 3]])
+        boxes.append(np.clip(b, 0, SIZE))
+        scores.append(cls[:, 0])                                    # COCO class 0: person
+    boxes, scores = np.concatenate(boxes), np.concatenate(scores)
+    keep = scores >= min_score
+    boxes, scores = boxes[keep], scores[keep]
+    if not len(scores):
+        return []
+    idx = cv2.dnn.NMSBoxes([[float(a), float(b), float(c - a), float(d - b)] for a, b, c, d in boxes],
+                           scores.tolist(), min_score, .5)
+    found = []
+    for i in np.array(idx).ravel():
+        x0, y0, x1, y1 = boxes[i]
+        x0, x1 = np.clip([(x0 - left) / s / w, (x1 - left) / s / w], 0, 1)
+        y0, y1 = np.clip([(y0 - top) / s / h, (y1 - top) / s / h], 0, 1)
+        if (x1 - x0) * (y1 - y0) >= min_area:
+            found.append((round(float(scores[i]), 3), round(float(x0), 3), round(float(y0), 3),
+                          round(float(x1), 3), round(float(y1), 3)))
+    return sorted(found, reverse=True)
