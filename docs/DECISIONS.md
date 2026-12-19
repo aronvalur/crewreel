@@ -662,3 +662,21 @@ Every run reads this file and follows it. Reverse a decision only with a written
   (x .34); the 9:16 tile (matched between visits) had the streaks. Same view height: zoom x END_TILE_ASPECT / (9/16).
   Soft stacked pairs (the original case) keep run 45's per-picture framing (the roof chimney fix).
 - Tried nothing else on the hook's AFTER peek: on stuccohd it is still a blank beige card (it was before too).
+
+## 2026-12-19 — people in the picture (run 47)
+- **A person detector ships with the worker**: NanoDet-Plus m 1.5x 416 (COCO; Apache 2.0; OpenCV Zoo's ONNX, 3.8 MB) vendored
+  at assets/models/nanodet_plus_m_416.onnx, run through cv2.dnn by render/people.py (our own pre / post code; the zoo's
+  demo code is not used). Person class only, score >= .5 (bank: the washer .67; a shoe .44, a wet leaf .36, hands .25).
+  Missing model -> nobody found, everything falls back to the colour cues. Chosen over a face model (YuNet): the crew is
+  often seen from below or behind. Fetched once from media.githubusercontent.com (reachable from a nightly run).
+- **Method plate / rail** (process photos): half the subject profile's weight goes on people, heads (top 40 % of a box)
+  double (ingest.photo_subject, PEOPLE_SHARE .5). Filmed process clips: the same fold on the clip's middle frame.
+- **Hook / result line** (calmZone): busy profiles of the before / after get the same fold (render: people.fold).
+  windowshd: "Crystal clear." moved off the washer's face to the low zone (over the bucket: a face under text is worse).
+- **In-place clean refuses a pair where a person is in one visit and not in the same place in the other**
+  (align.people_moved inside align.arrived: box IoU < .3). Someone standing still in both passes. Bank: the real
+  same-spot pairs (siding, fence, deck2, sidinghd) unchanged; windows refused (already by colour).
+- **The hook's AFTER peek cuts a hole in the scrim** (motion.js peek: an SVG mask the card's shape on #scrim, opacity
+  following the card). The scrim is DOM over every footage layer, so the clean after showed at ~55 % (stucco: 116 on an 89
+  wall; raw 210). The peek is the promise; it must look as clean as it is. Its shadow stays under the scrim.
+- **Blank-after stack: the peek keeps the 9:16 proof framing** (window_tile(..., aspect=PEEK_ASPECT)), like run 46's end tiles.

@@ -1073,3 +1073,33 @@
   templates. 0 ElevenLabs credits.
 - Grade: A (holds). The worst remaining frame on two phone-size jobs (a blank wall as the pay-off) is now the clearest
   proof in the reel; small, and on the bank I tune on. Not higher: no real customer footage, nothing online, no push.
+
+## 2026-12-19 — run 47 (01:13 "nightly build"; push worked; run 46's patch applied)
+- No uploads in the Project. Claimed NEXT #5 (people under the plate) in the handoff doc at 01:16; run 46 had #6.
+- Self-review (windowshd, then stuccohd, roofhd, sidingvid). Weakest: (1) **windowshd step 2: the method plate on the
+  washer's head** for the whole step; (2) **"Crystal clear. Inside and out." across his face** in the result hold, and the
+  hook partly over his silhouette; (3) (after applying run 46) **the hook's AFTER peek is a dim grey card** on stucco: the
+  scrim sits over it, so the clean wall showed at half brightness on a dirty grey wall — no promise at all.
+- Shipped:
+  - **render/people.py**: a vendored person detector (NanoDet-Plus, OpenCV Zoo ONNX, Apache 2.0, 3.8 MB) through cv2.dnn,
+    our own decoding. Found: the washer (.67) and nothing else in the bank's 50 photos at >= .5. Run 45 thought the zoo
+    unreachable: github.com is refused (403), but raw.githubusercontent.com and media.githubusercontent.com (LFS) work.
+  - Method plate / rail, hooks / result lines and filmed process clips keep off people (half the profile's weight, heads
+    double). windowshd: plate below him in step 2, result line off his face.
+  - align.people_moved in arrived(): a person in one visit and not in the same place in the other -> no in-place clean.
+    Covers NEXT #9 (grey figure on a grey wall) for people the detector sees.
+  - **Peek cuts a hole in the scrim** (all five templates): stuccohd's peek now reads as a bright cream card on the
+    streaked wall; roofhd's as crisp clean shingles.
+  - Run 46's patch applied (blank after -> stacked; end tiles keep the 9:16 proof framing); the peek on that stack keeps
+    the proof framing too (window_tile at the peek's shape).
+- Not fixed: the backlit washer in the windows *before* scores .40 (silhouette), so the hook still sits partly over him;
+  the result line now sits over his bucket (only two zones). The person detector has only seen one real person.
+- Self-check notes that changed direction: (a) ~10 min: the first detector run was blocked (imported the zoo's demo code
+  from a download) -> wrote the decoding ourselves from the model's layout, model file as data only; (b) the model has 3
+  strides, not the 4 the demo lists, and OpenCV returns the 6 outputs grouped, not interleaved: the demo's decoding would
+  have been wrong here; (c) ~1 h 50: after applying run 46 the peek still looked empty with the right framing: measured the
+  pixels, the scrim was the cause, not the framing.
+- Tests: 511 pass, 25 skipped (web not built), 12 min with 2 workers; new: 12 in test_people, 5 in test_templates (scrim hole), 1 in
+  test_stacked (+ run 46's). 0 ElevenLabs credits.
+- Grade: A (holds). Three visible fixes, two on the one real person in the bank (text on a face is the most amateur look
+  there is) and one on every unaligned reel's first 2 s. Not higher: no real customer footage, nothing online.
