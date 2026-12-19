@@ -170,6 +170,17 @@ STACK_HOOK_PX = .45   # below this the hook opens on the before card as well (a 
 STACK_PX = .8        # below this a landscape before/after is visibly upscaled at full bleed (1080p landscape: .56)
 
 
+def window_tile(pf, x, shape, vw):
+    """An end card tile framed inside a 9:16 window (pf: proofBefore / proofAfter: fx, fy, zoom of that window), as
+    the same view of the wide picture (shape h, w) whose window was centred at x: (fx, {zoom, fy}) for P.endFx /
+    P.endTile. The 9:16 tile showed (box h / w) * 9/16 of the window's (= the picture's) height at its zoom; a wide
+    tile at zoom 1 shows the whole height. vw: the tile's width at zoom 1, as a fraction of the picture's width."""
+    zw = max(1.0, pf.get("zoom", 1.12) * END_TILE_ASPECT / (9 / 16))
+    win = 9 / 16 * shape[0] / shape[1]
+    fx = float(np.clip(x + (pf["fx"] - .5) * win, vw / zw / 2, 1 - vw / zw / 2))
+    return round(fx, 3), dict(zoom=round(zw, 3), fy=round(float(np.clip(pf["fy"], .5 / zw, 1 - .5 / zw)), 3))
+
+
 def stack_pair(report, aligned, weak=False):
     """Stacked before/after cards instead of full-bleed (templates: P.stacked): only when the visits don't line
     up (an aligned pair keeps its in-place wipe, the better reveal), both are landscape with a native-aspect copy
@@ -1032,12 +1043,8 @@ def main():
                         # (and matched between the visits) inside each 9:16 window; the end tile keeps that framing,
                         # mapped into the wide picture. Framed afresh on a plain wall the before tile missed the
                         # streaks (real stucco: x .34, blank wall | blank wall; the 9:16 tile at .65 had them)
-                        # Same view as that tile: it showed (box h / w) * 9/16 of the window's height at its zoom; a
-                        # wide tile at zoom 1 shows the picture's whole height -> zoom / (1 / END_TILE_ASPECT * 9/16)
-                        win = 9 / 16 * wi.shape[0] / wi.shape[1]
-                        zw = max(1.0, pf.get("zoom", 1.12) * END_TILE_ASPECT / (9 / 16))
-                        params.setdefault("endFx", {})[n] = round(float(np.clip(fixed[n] + (pf["fx"] - .5) * win, vw / zw / 2, 1 - vw / zw / 2)), 3)
-                        params.setdefault("endTile", {})[n] = dict(zoom=round(zw, 3), fy=round(float(np.clip(pf["fy"], .5 / zw, 1 - .5 / zw)), 3))
+                        fx_, params.setdefault("endTile", {})[n] = window_tile(pf, fixed[n], wi.shape, vw)
+                        params.setdefault("endFx", {})[n] = fx_
                     elif vw < 1:
                         pk = focus.card_framing(wi, END_TILE_ZOOM, view_w=vw, view_h=1.0, shade=True, ground=gnd)
                         params.setdefault("endFx", {})[n] = round(float(pk["fx"]), 3)

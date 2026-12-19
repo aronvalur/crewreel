@@ -288,7 +288,7 @@ const { chromium } = require('playwright');
   await p.goto('file://' + tpl);
   await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
   console.log(JSON.stringify(await p.evaluate(() => {
-    const end = META.cuts.at(-1), tiles = () => window.__plan.layers.filter(l => l.box && l.src).map(l => ({ src: l.src, fx: l.fx }));
+    const end = META.cuts.at(-1), tiles = () => window.__plan.layers.filter(l => l.box && l.src).map(l => ({ src: l.src, fx: l.fx, fy: l.fy, zoom: l.zoom }));
     seek(end); const join = tiles(); seek(end + 2.5); return { join, settled: tiles() };
   })));
   await b.close();
@@ -308,3 +308,26 @@ def test_stacked_end_tiles_frame_their_own_picture(tpl):
     assert abs(s["after@wide"] - .53) < 1e-6 and abs(s["before@wide"] - .58) < 1e-6, (tpl, r["settled"])
     ja = [l for l in r["join"] if l["src"] == "after@wide"]
     assert ja and abs(ja[0]["fx"] - .87) < .02, (tpl, r["join"])
+
+
+def test_window_tile_keeps_the_9x16_framing():
+    """Run 46: a sharp pair stacked only because the after's slice was blank keeps the end tiles it had in the 9:16
+    windows (real stucco: framed afresh on the wide picture, the before tile was plain wall; the 9:16 one had the streaks)."""
+    vw = render.END_TILE_ASPECT * 2222 / 4032
+    fx, t = render.window_tile({"fx": .54, "fy": .47, "zoom": 1.12}, .64, (2222, 4032), vw)
+    assert abs(fx - (.64 + .04 * 9 / 16 * 2222 / 4032)) < 1e-3 and t["fy"] == .47
+    assert abs(t["zoom"] - 1.12 * render.END_TILE_ASPECT / (9 / 16)) < 1e-3          # same view height as the 9:16 tile
+    fx, t = render.window_tile({"fx": .9, "fy": .02, "zoom": 1.3}, .95, (2222, 4032), vw)
+    assert fx <= 1 - vw / t["zoom"] / 2 + 1e-3 and t["fy"] >= .5 / t["zoom"] - 1e-3   # never past the picture's edges
+
+
+@pytest.mark.parametrize("tpl", ["house-wash", "driveway"])
+def test_stacked_end_tiles_take_their_window_framing(tpl):
+    P = {"aligned": False, "stacked": True, "closeScale": .35, "wideFx": {"before": .64, "after": .66},
+         "endFx": {"before": .65, "after": .34}, "endTile": {"before": {"zoom": 1.58, "fy": .47}, "after": {"zoom": 1.83, "fy": .28}},
+         "proofBefore": {"fx": .5, "fy": .5, "zoom": 1.12}, "proofAfter": {"fx": .5, "fy": .5, "zoom": 1.12}}
+    r = json.loads(subprocess.run(["node", "-e", END_FX_JS, json.dumps([f"{ROOT}/templates/{tpl}/index.html", P])],
+                                  capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    s = {l["src"]: l for l in r["settled"]}
+    assert abs(s["after@wide"]["fy"] - .28) < 1e-6 and abs(s["before@wide"]["fy"] - .47) < 1e-6, r["settled"]
+    assert 1.83 <= s["after@wide"]["zoom"] < 1.9 and 1.58 <= s["before@wide"]["zoom"] < 1.65, r["settled"]
