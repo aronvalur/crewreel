@@ -170,18 +170,22 @@ STACK_HOOK_PX = .45   # below this the hook opens on the before card as well (a 
 STACK_PX = .8        # below this a landscape before/after is visibly upscaled at full bleed (1080p landscape: .56)
 
 
-def stack_pair(report, aligned):
+def stack_pair(report, aligned, weak=False):
     """Stacked before/after cards instead of full-bleed (templates: P.stacked): only when the visits don't line
     up (an aligned pair keeps its in-place wipe, the better reveal), both are landscape with a native-aspect copy
     (ingest wide / wide_pre), and at least one would be soft filling a 9:16 screen. On the real bank (roof 851x506,
     src_px .26) the full-bleed reveal was a 3.8x blow-up of a 9:16 slice; a 968 px card shows the whole photo at
-    ~1.1x. CREWREEL_NO_STACK=1 turns it off."""
+    ~1.1x. CREWREEL_NO_STACK=1 turns it off.
+    weak: the after's 9:16 slice has nothing to show (unaligned, no detail found: render's `weak`) -> stacked at any
+    resolution. Full bleed then held a plain clean surface for the whole reveal (stuccohd, 12 MP: ~3 s of blank beige
+    wall under the result line, the streaks it removed never on screen with it); two cards put the dirty and the clean
+    wall on screen together, which is the proof."""
     if aligned or os.environ.get("CREWREEL_NO_STACK"):
         return False
     b, a = report.get("before") or {}, report.get("after") or {}
     if not all(r.get("wide_size") and (r.get("wide") or "wide_pre" in r) for r in (b, a)):
         return False
-    return min(b.get("src_px", 1), a.get("src_px", 1)) < STACK_PX
+    return weak or min(b.get("src_px", 1), a.get("src_px", 1)) < STACK_PX
 
 
 LOCK_SECONDS = 6.5     # no template reads a before / after past ~5.5 s of clip time
@@ -985,8 +989,9 @@ def main():
     # low-res upload (mush at 1.6x) becomes a calm result hold (templates: M.close)
     weak = not al["ok"] and max([p["score"] for p in params.get("focus") or []] or [0]) < 3
     soft = (report.get("after") or {}).get("src_px", 1) < .55
-    if stack_pair(report, al["ok"]):
+    if stack_pair(report, al["ok"], weak=weak and not reg):
         params["stacked"] = True
+        sharp = not stack_pair(report, al["ok"])          # stacked only because the after's slice is blank
         for name in ("before", "after"):              # clips in cards hold still too (a registered pair already does)
             try:
                 z = None if reg else lock_wide(report[name])
@@ -1021,11 +1026,24 @@ def main():
                 for n in ("before", "after"):
                     wi = wide_first_frame(report[n])
                     vw = END_TILE_ASPECT * wi.shape[0] / wi.shape[1]
-                    if vw < 1:
+                    pf = params.get("proof" + n.capitalize())
+                    if sharp and pf and n in fixed and vw < 1:
+                        # stacked only because the after's slice is blank: the 9:16 proof tiles were already framed
+                        # (and matched between the visits) inside each 9:16 window; the end tile keeps that framing,
+                        # mapped into the wide picture. Framed afresh on a plain wall the before tile missed the
+                        # streaks (real stucco: x .34, blank wall | blank wall; the 9:16 tile at .65 had them)
+                        # Same view as that tile: it showed (box h / w) * 9/16 of the window's height at its zoom; a
+                        # wide tile at zoom 1 shows the picture's whole height -> zoom / (1 / END_TILE_ASPECT * 9/16)
+                        win = 9 / 16 * wi.shape[0] / wi.shape[1]
+                        zw = max(1.0, pf.get("zoom", 1.12) * END_TILE_ASPECT / (9 / 16))
+                        params.setdefault("endFx", {})[n] = round(float(np.clip(fixed[n] + (pf["fx"] - .5) * win, vw / zw / 2, 1 - vw / zw / 2)), 3)
+                        params.setdefault("endTile", {})[n] = dict(zoom=round(zw, 3), fy=round(float(np.clip(pf["fy"], .5 / zw, 1 - .5 / zw)), 3))
+                    elif vw < 1:
                         pk = focus.card_framing(wi, END_TILE_ZOOM, view_w=vw, view_h=1.0, shade=True, ground=gnd)
                         params.setdefault("endFx", {})[n] = round(float(pk["fx"]), 3)
                 if params.get("endFx"):
-                    print("stacked: end card tiles at", ", ".join(f"{k} x={v:.2f}" for k, v in params["endFx"].items()))
+                    print("stacked: end card tiles at", ", ".join(f"{k} x={v:.2f}" + (f" y={params['endTile'][k]['fy']:.2f} x{params['endTile'][k]['zoom']:.2f}"
+                          if k in params.get("endTile", {}) else "") for k, v in params["endFx"].items()))
             except Exception as e:                    # tiles fall back to where the 9:16 window sat
                 print("stacked: end tile framing skipped,", e)
         # very low-res: the full-bleed hook would be a 4-5x blow-up too -> the hook opens on the before card
@@ -1041,8 +1059,11 @@ def main():
             "sideways and low resolution, so it plays as a card; film both upright with the Film button and it fills "
             "the screen.") if reg else (
             "The before and after were sideways and low resolution, so the reel shows them as two cards, one above "
-            "the other, to keep them sharp. For the full-screen reveal, film both upright with the Film button.")))
-        print("stacked: before/after are landscape and soft at full bleed (src_px "
+            "the other, to keep them sharp. For the full-screen reveal, film both upright with the Film button.") if not sharp else (
+            "The after is mostly plain clean surface, so the reel shows the before and after as two cards, one above "
+            "the other, so the change is on screen at once. For the full-screen reveal, take both from the same spot.")))
+        print(("stacked: the after's 9:16 slice is plain surface (no detail) -> both whole, stacked" if sharp else
+               "stacked: before/after are landscape and soft at full bleed") + " (src_px "
               f"{report['before']['src_px']:.2f} / {report['after']['src_px']:.2f}) -> stacked cards from the originals")
     stacked = params.get("stacked")                    # the stacked cards are the result shot; no punch-in after them
     if weak or soft or stacked:

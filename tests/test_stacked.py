@@ -36,9 +36,14 @@ def test_stack_pair_rules():
     assert not render.stack_pair({"before": {"src_px": .3, "wide_size": None}, "after": L(.3)}, aligned=False)  # portrait
     vid = dict(wide_pre=["crop=1920:1080:0:0"], wide_size=[1920, 1080], src_px=.5625)    # 1080p landscape video
     assert render.stack_pair({"before": vid, "after": vid}, aligned=False)
+    # run 46: a sharp landscape pair whose after slice is blank (weak) is stacked too, so both visits are on screen
+    assert render.stack_pair({"before": L(.98), "after": L(.99)}, aligned=False, weak=True)
+    assert not render.stack_pair({"before": L(.98), "after": L(.99)}, aligned=True, weak=True)   # aligned keeps its wipe
+    assert not render.stack_pair({"before": {"src_px": .98, "wide_size": None}, "after": L(.99)}, aligned=False, weak=True)
     os.environ["CREWREEL_NO_STACK"] = "1"
     try:
         assert not render.stack_pair({"before": L(.26), "after": L(.26)}, aligned=False)
+        assert not render.stack_pair({"before": L(.98), "after": L(.99)}, aligned=False, weak=True)
     finally:
         del os.environ["CREWREEL_NO_STACK"]
 

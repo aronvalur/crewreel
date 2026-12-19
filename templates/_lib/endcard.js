@@ -147,8 +147,9 @@ window.EndCard = (() => {
       const push = .05 * M.inOutSine(M.prog(e, 1.2, 3.2));
       // wide readers: tiles framed in the native frame (centred where the 9:16 window sat, so the subject holds)
       const wide = AS !== 'after';
-      const pa = wide ? { zoom: 1, fx: SRC.fxA === undefined ? .5 : SRC.fxA, fy: .5 } : P.proofBefore && P.proofAfter;
-      const pbF = wide ? { zoom: 1, fx: SRC.fxB === undefined ? .5 : SRC.fxB, fy: .5 } : P.proofBefore;
+      // (renderer: endTile = a tile's zoom + height when it keeps the framing it had in the 9:16 window)
+      const pa = wide ? Object.assign({ zoom: 1, fx: SRC.fxA === undefined ? .5 : SRC.fxA, fy: .5 }, SRC.tileA) : P.proofBefore && P.proofAfter;
+      const pbF = wide ? Object.assign({ zoom: 1, fx: SRC.fxB === undefined ? .5 : SRC.fxB, fy: .5 }, SRC.tileB) : P.proofBefore;
       if (pa && x > 0) {
         // the after makes room: its box's left edge rides the divider (extended by the corner radius under the
         // before, so no rounded notch shows at the seam) and its framing eases from the card's to its own tile's,
