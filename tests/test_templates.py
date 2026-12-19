@@ -1047,3 +1047,39 @@ def test_plate_that_barely_crosses_a_cut_ends_on_it():
     # a long method keeps reading across the cut (2 s into step 2)
     r = run_steps("roof", {"method": "Soft wash, not pressure. Kills the algae, spares the shingles."}, [6.0])
     assert r["out"] > 7 and r["frames"][0]["op"] > .9
+
+
+SCRIM_HOLE_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, params] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + tpl);
+  await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+  console.log(JSON.stringify(await p.evaluate(() => {
+    const out = [];
+    for (let t = 0; t < 6; t += .1) { seek(t);
+      const ring = document.getElementById('peekRing'), sc = document.getElementById('scrim');
+      const on = !!ring && getComputedStyle(ring).display !== 'none' && +ring.style.opacity > .9;
+      const m = decodeURIComponent(sc.style.maskImage || sc.style.webkitMaskImage || '');
+      const R = ring && ring.getBoundingClientRect();
+      out.push({ t: +t.toFixed(1), on, shown: !!ring && getComputedStyle(ring).display !== 'none', mask: m.includes('<svg'),
+                 at: R ? Math.abs(parseFloat((m.split('H0ZM')[1] || 'NaN')) - (R.left + parseFloat(ring.style.borderRadius))) < 1.5 : false });
+    }
+    return out;
+  })));
+  await b.close();
+})();"""
+
+
+@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "deck", "windows"])
+def test_peek_cuts_a_hole_in_the_scrim(tpl):
+    """Run 47: the scrim (DOM, above every footage layer) halved the clean after in the peek (real stucco: 116 grey on an
+    89 grey wall; the clean wall is 210). While the card is up the scrim has a hole its shape; gone with the card."""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", dict(aligned=False)])
+    r = json.loads(subprocess.run(["node", "-e", SCRIM_HOLE_JS, arg], capture_output=True, text=True, check=True,
+                                  cwd=ROOT).stdout)
+    full = [f for f in r if f["on"]]
+    assert len(full) > 5 and all(f["mask"] and f["at"] for f in full), full[:3]
+    assert all(not f["mask"] for f in r if not f["shown"]), [f for f in r if not f["shown"] and f["mask"]][:3]

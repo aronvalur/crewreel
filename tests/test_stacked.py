@@ -331,3 +331,11 @@ def test_stacked_end_tiles_take_their_window_framing(tpl):
     s = {l["src"]: l for l in r["settled"]}
     assert abs(s["after@wide"]["fy"] - .28) < 1e-6 and abs(s["before@wide"]["fy"] - .47) < 1e-6, r["settled"]
     assert 1.83 <= s["after@wide"]["zoom"] < 1.9 and 1.58 <= s["before@wide"]["zoom"] < 1.65, r["settled"]
+
+
+def test_window_tile_for_the_peek_box():
+    """Run 47: the hook's peek on a blank-after stack keeps the 9:16 proof framing too, at the peek's own box shape."""
+    vw = render.PEEK_ASPECT * 2222 / 4032
+    fx, t = render.window_tile({"fx": .5, "fy": .46, "zoom": 1.12}, .66, (2222, 4032), vw, aspect=render.PEEK_ASPECT)
+    assert abs(fx - .66) < 1e-3 and t["fy"] == .46
+    assert abs(t["zoom"] - 1.12 * render.PEEK_ASPECT / (9 / 16)) < 1e-3

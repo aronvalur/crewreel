@@ -461,13 +461,27 @@ window.M = (() => {
     const kin = outExpo(prog(t, start, start + .55)), kout = inOutSine(prog(t, end - .35, end));
     const k = on ? kin * (1 - kout) : 0;
     ring.style.display = chip.style.display = k > 0 ? 'block' : 'none';
-    if (k <= 0) return [];
+    const sc = $('scrim');
+    if (k <= 0) { if (sc) sc.style.webkitMaskImage = sc.style.maskImage = ''; return []; }
     const cs = getComputedStyle(document.documentElement);
     const st = parseFloat(cs.getPropertyValue('--st')) || 330, sb = parseFloat(cs.getPropertyValue('--sb')) || 600;
     const s = .92 + .08 * kin, w = PEEK.w * s, h = PEEK.h * s;
     const x = 1080 - PEEK.margin - PEEK.w + (PEEK.w - w) / 2;
     const y = (zone === 1 ? st : 1920 - sb - PEEK.h) + (PEEK.h - h) / 2 + 36 * (1 - kin) + 18 * kout;
     const box = [x, y, w, h], r = PEEK.r * s;
+    // the scrim (DOM, over every footage layer) left the clean after at half its brightness: on the real stucco the peek
+    // read 116 grey on a 89 grey wall, the clean wall raw is 210. The promise is how clean it is, so the scrim gets a hole
+    // the card's shape, opening as the card fades in (run 47).
+    if (sc) {
+      const rr = (X, Y, W, H, R) => `M${X + R} ${Y}H${X + W - R}A${R} ${R} 0 0 1 ${X + W} ${Y + R}V${Y + H - R}A${R} ${R} 0 0 1 ${X + W - R} ${Y + H}` +
+        `H${X + R}A${R} ${R} 0 0 1 ${X} ${Y + H - R}V${Y + R}A${R} ${R} 0 0 1 ${X + R} ${Y}Z`;
+      const hole = rr(x, y, w, h, r);
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1080' height='1920'><path fill-rule='evenodd' d='M0 0H1080V1920H0Z${hole}'/>` +
+        `<path d='${hole}' fill-opacity='${(1 - k).toFixed(3)}'/></svg>`;
+      sc.style.webkitMaskImage = sc.style.maskImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+      sc.style.webkitMaskSize = sc.style.maskSize = '1080px 1920px';
+      sc.style.webkitMaskRepeat = sc.style.maskRepeat = 'no-repeat';
+    }
     Object.assign(ring.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: r + 'px', opacity: k });
     chip.style.left = (x + 16) + 'px'; chip.style.top = (y + h - 16 - chip.offsetHeight) + 'px';
     chip.style.opacity = k * outExpo(prog(t, start + .25, start + .65));

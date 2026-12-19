@@ -170,12 +170,13 @@ STACK_HOOK_PX = .45   # below this the hook opens on the before card as well (a 
 STACK_PX = .8        # below this a landscape before/after is visibly upscaled at full bleed (1080p landscape: .56)
 
 
-def window_tile(pf, x, shape, vw):
+def window_tile(pf, x, shape, vw, aspect=None):
     """An end card tile framed inside a 9:16 window (pf: proofBefore / proofAfter: fx, fy, zoom of that window), as
     the same view of the wide picture (shape h, w) whose window was centred at x: (fx, {zoom, fy}) for P.endFx /
     P.endTile. The 9:16 tile showed (box h / w) * 9/16 of the window's (= the picture's) height at its zoom; a wide
-    tile at zoom 1 shows the whole height. vw: the tile's width at zoom 1, as a fraction of the picture's width."""
-    zw = max(1.0, pf.get("zoom", 1.12) * END_TILE_ASPECT / (9 / 16))
+    tile at zoom 1 shows the whole height. vw: the tile's width at zoom 1, as a fraction of the picture's width.
+    aspect: the box's w / h (default an end card tile; the hook's peek passes PEEK_ASPECT, run 47)."""
+    zw = max(1.0, pf.get("zoom", 1.12) * (aspect or END_TILE_ASPECT) / (9 / 16))
     win = 9 / 16 * shape[0] / shape[1]
     fx = float(np.clip(x + (pf["fx"] - .5) * win, vw / zw / 2, 1 - vw / zw / 2))
     return round(fx, 3), dict(zoom=round(zw, 3), fy=round(float(np.clip(pf["fy"], .5 / zw, 1 - .5 / zw)), 3))
@@ -1021,7 +1022,15 @@ def main():
         try:
             wa = wide_first_frame(report["after"])
             vw = PEEK_ASPECT * wa.shape[0] / wa.shape[1]
-            if vw < 1:
+            pf = params.get("proofAfter")
+            if sharp and pf and "after" in fixed and vw < 1:
+                # run 47: stacked only because the after's slice is blank: framed afresh on the wide after, the peek
+                # was a plain beige card on the stucco wall (x .18), the same grey as the hook behind it. The 9:16 proof
+                # tile (matched to the before's) keeps the wall's door edge, so the peek reads as the same wall, clean.
+                fx_, t_ = window_tile(pf, fixed["after"], wa.shape, vw, aspect=PEEK_ASPECT)
+                params["peekWide"] = dict(fx=fx_, fy=t_["fy"], zoom=t_["zoom"])
+                print(f"stacked: peek keeps the 9:16 proof framing, x={fx_:.2f} y={t_['fy']:.2f} x{t_['zoom']:.2f}")
+            elif vw < 1:
                 gnd = os.path.basename(os.path.normpath(args.template)) in GROUND
                 pk = focus.card_framing(wa, 1.0, view_w=vw, view_h=1.0, shade=True, ground=gnd)
                 params["peekWide"] = dict(fx=pk["fx"], fy=pk["fy"], zoom=1.0)
