@@ -476,7 +476,31 @@ def arrived(b_rgb, a_rgb):
     t = np.hypot(d[..., 0], d[..., 1]) > 8
     come, gone = float(((Ea > 2.5 * Eb + ref) & t).mean()), float(((Eb > 2.5 * Ea + ref) & t).mean())
     if os.environ.get("ALIGN_DEBUG"): print("arrived", round(come, 4), "left", round(gone, 4))
-    return come > ARRIVED or gone > LEFT
+    return come > ARRIVED or gone > LEFT or people_moved(b_rgb, a_rgb)
+
+
+SAME_PERSON = .3   # IoU of a person's box in the two visits for 'stood still' (a washer shifting his weight: .5-.8)
+
+
+def people_moved(b_rgb, a_rgb):
+    """Someone is in one visit and not at the same place in the other (render/people.py, run 47). The colour test misses a
+    grey figure on a grey wall; a wipe across a person who moved cuts them in two whatever their colour. A person who
+    stood still in both (a homeowner at the door) passes: the wipe shows them unchanged."""
+    from people import people
+    pb, pa = people(b_rgb), people(a_rgb)
+    if not pb and not pa:
+        return False
+
+    def iou(p, q):
+        ix = max(0., min(p[3], q[3]) - max(p[1], q[1]))
+        iy = max(0., min(p[4], q[4]) - max(p[2], q[2]))
+        u = (p[3] - p[1]) * (p[4] - p[2]) + (q[3] - q[1]) * (q[4] - q[2]) - ix * iy
+        return ix * iy / u if u > 0 else 0.
+
+    lone = [p for p in pb if not any(iou(p, q) >= SAME_PERSON for q in pa)] + \
+           [q for q in pa if not any(iou(q, p) >= SAME_PERSON for p in pb)]
+    if os.environ.get("ALIGN_DEBUG"): print("people", pb, pa, "moved" if lone else "still")
+    return bool(lone)
 
 
 def _polish(b, a, H):

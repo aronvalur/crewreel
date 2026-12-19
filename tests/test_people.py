@@ -53,7 +53,40 @@ def test_photo_subject_moves_weight_onto_a_person(monkeypatch):
 def test_real_windows_washer_found_and_others_not():
     from PIL import Image
     load = lambda s, n: np.asarray(Image.open(os.path.join(BANK, s, n + ".jpg")).convert("RGB"))
-    found = PE.people(load("windowshd", "action2"), min_score=ingest.PEOPLE_SCORE)
+    found = PE.people(load("windowshd", "action2"), min_score=PE.MIN_SCORE)
     assert found and found[0][2] < .1 and found[0][4] < .6        # his upper body: top half of the photo
     for s, n in [("drive", "action1"), ("deck", "action1"), ("roof", "action1"), ("door", "action1")]:
-        assert PE.people(load(s, n), min_score=ingest.PEOPLE_SCORE) == [], (s, n)
+        assert PE.people(load(s, n), min_score=PE.MIN_SCORE) == [], (s, n)
+
+
+def test_people_moved_rules(monkeypatch):
+    import align
+    z = np.zeros((300, 400, 3), np.uint8)
+    seq = {}
+    monkeypatch.setattr(PE, "people", lambda a, min_score=0: seq[id(a)])
+    b, a = z.copy(), z.copy()
+    for pb, pa, want in [([], [], False),
+                         ([(.7, .1, .1, .3, .9)], [], True),                      # left
+                         ([], [(.7, .1, .1, .3, .9)], True),                      # walked in
+                         ([(.7, .1, .1, .3, .9)], [(.6, .12, .1, .32, .88)], False),   # stood still
+                         ([(.7, .1, .1, .3, .9)], [(.6, .5, .1, .7, .9)], True)]:     # moved across
+        seq[id(b)], seq[id(a)] = pb, pa
+        assert align.people_moved(b, a) is want, (pb, pa)
+
+
+def test_arrived_counts_a_grey_figure(monkeypatch):
+    # identical grey pictures: the colour test sees nothing; a person the detector finds only in the after refuses the pair
+    import align
+    g = np.full((300, 400, 3), 128, np.uint8)
+    b, a = g.copy(), g.copy()
+    assert not align.arrived(b, a)
+    monkeypatch.setattr(PE, "people", lambda x, min_score=0: [(.7, .4, .1, .6, .9)] if x is a else [])
+    assert align.arrived(b, a)
+
+
+@pytest.mark.skipif(not os.path.exists(os.path.join(BANK, "windows", "after.jpg")), reason="real bank not fetched")
+def test_real_windows_pair_people_moved():
+    import align
+    from PIL import Image
+    load = lambda s, n: np.asarray(Image.open(os.path.join(BANK, s, n + ".jpg")).convert("RGB"))
+    assert align.people_moved(load("windowshd", "before"), load("windowshd", "after"))

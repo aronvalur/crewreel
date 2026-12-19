@@ -428,26 +428,11 @@ def photo_subject(a):
 # Run 47: people in a process photo (render/people.py). On the real windows set the washer's head and shoulders fill the top
 # of step 2's photo; the rare-colour finder saw the blue bucket below him and put the method plate on his head.
 PEOPLE_SHARE = .5
-PEOPLE_SCORE = .5          # bank: the washer .67; a shoe .44, a wet leaf .36, hands at a squeegee .25 (work anyway)
-HEAD_SHARE = .4            # the top of a person's box (head, shoulders) counts double: a face under text is the worst case
 
 
 def people_rows(a):
-    """BINS floats (sum 1) of where people are top to bottom in a photo, or None if nobody is."""
-    from people import people
-    found = people(a, min_score=PEOPLE_SCORE)
-    if not found:
-        return None
-    ys = (np.arange(BINS * 8) + .5) / (BINS * 8)
-    w = np.zeros_like(ys)
-    for sc, x0, y0, x1, y1 in found:
-        inside = (ys >= y0) & (ys <= y1)
-        head = ys <= y0 + HEAD_SHARE * (y1 - y0)
-        w += sc * (x1 - x0) * inside * np.where(head, 2.0, 1.0)
-    if w.sum() <= 0:
-        return None
-    w = w.reshape(BINS, -1).sum(1)
-    return w / w.sum()
+    from people import rows
+    return rows(a, BINS)
 
 
 def photo_pan(w, h, cx):

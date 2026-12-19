@@ -23,6 +23,7 @@ import audio
 import focus
 import boards
 import panes
+import people   # run 47: hooks / result lines keep off the crew (busy profiles get half their weight on people)
 import ingest
 import labels
 import match
@@ -908,7 +909,7 @@ def main():
         if path:
             fr = focus.to_render_space(first_frame(path), al.get(name) if al["ok"] else None,
                                        al["zoom"] if al["ok"] else 1.0)
-            params["busy"][name] = focus.busy_profile(fr)
+            params["busy"][name] = people.fold(focus.busy_profile(fr), fr)
             if name == "before":
                 fb = fr
     luts = {}
@@ -926,7 +927,7 @@ def main():
         print(f"colour match: {cm['why']} gain={cm['gain']}")
         if cm["after_lut"] is not None:
             fb, fr = match.apply(fb, cm["before_lut"]), match.apply(fr, cm["after_lut"])
-            params["busy"] = {"before": focus.busy_profile(fb), "after": focus.busy_profile(fr)}
+            params["busy"] = {"before": people.fold(focus.busy_profile(fb), fb), "after": people.fold(focus.busy_profile(fr), fr)}
         dirt = focus.cleaned_map(fb, fr, os.path.basename(os.path.normpath(args.template)) == "windows") if tight else None
         params["focus"] = focus.change_points(fb, fr, change=dirt)
         params["proof"] = focus.proof_point(fb, fr, change=dirt)

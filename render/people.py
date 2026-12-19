@@ -19,7 +19,7 @@ STRIDES = (8, 16, 32, 64)
 REG_MAX = 7
 MEAN = np.float32([103.53, 116.28, 123.675])
 STD = np.float32([57.375, 57.12, 58.395])
-MIN_SCORE = .35            # person confidence; below it the bank's buckets, ropes and dark frames came up as people
+MIN_SCORE = .5             # bank: the washer .67; a shoe .44, a wet leaf .36, hands at a squeegee .25 (work anyway)
 MIN_AREA = .01             # share of the photo: a passer-by far down the street is not what the text must avoid
 
 _net = None
@@ -93,3 +93,32 @@ def people(rgb, min_score=MIN_SCORE, min_area=MIN_AREA):
             found.append((round(float(scores[i]), 3), round(float(x0), 3), round(float(y0), 3),
                           round(float(x1), 3), round(float(y1), 3)))
     return sorted(found, reverse=True)
+
+
+HEAD_SHARE = .4            # the top of a person's box (head, shoulders) counts double: a face under text is the worst case
+
+
+def rows(rgb, bins=24, min_score=MIN_SCORE):
+    """bins floats (sum 1): where people are top to bottom in the picture, heads double; None if nobody is."""
+    found = people(rgb, min_score=min_score)
+    if not found:
+        return None
+    ys = (np.arange(bins * 8) + .5) / (bins * 8)
+    w = np.zeros_like(ys)
+    for sc, x0, y0, x1, y1 in found:
+        inside = (ys >= y0) & (ys <= y1)
+        head = ys <= y0 + HEAD_SHARE * (y1 - y0)
+        w += sc * (x1 - x0) * inside * np.where(head, 2.0, 1.0)
+    if w.sum() <= 0:
+        return None
+    w = w.reshape(bins, -1).sum(1)
+    return w / w.sum()
+
+
+def fold(profile, rgb, share=.5):
+    """A text-zone profile (busy / subject rows, sum 1) with share of its weight moved onto the people in rgb."""
+    r = rows(rgb, len(profile))
+    if r is None:
+        return profile
+    out = (1 - share) * np.asarray(profile, np.float64) + share * r
+    return [round(float(v), 4) for v in out / out.sum()]
