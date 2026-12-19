@@ -930,6 +930,11 @@ def ingest(src, out, max_seconds=None, fixed_x=None, fit=False):
     else:
         meta = ingest_video(src, out, max_seconds, fixed_x, fit)
         meta["activity"] = activity_profile(out)
+        if meta["activity"]:                            # run 47: someone holding still (a washer on a rope) isn't motion
+            mid = list(decode(out, [], 270, 480, fps=1))
+            if mid:
+                from people import fold
+                meta["activity"]["profile"] = fold(meta["activity"]["profile"], mid[len(mid) // 2], PEOPLE_SHARE)
         sample = list(decode(out, [], 135, 240, fps=2))[:8]
     meta["warnings"] = quality_warnings(meta, sample)
     return meta

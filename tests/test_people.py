@@ -90,3 +90,12 @@ def test_real_windows_pair_people_moved():
     from PIL import Image
     load = lambda s, n: np.asarray(Image.open(os.path.join(BANK, s, n + ".jpg")).convert("RGB"))
     assert align.people_moved(load("windowshd", "before"), load("windowshd", "after"))
+
+
+def test_fold_keeps_profile_when_nobody(monkeypatch):
+    prof = [1 / 24] * 24
+    monkeypatch.setattr(PE, "people", lambda a, min_score=0: [])
+    assert PE.fold(prof, np.zeros((10, 10, 3), np.uint8)) == prof
+    monkeypatch.setattr(PE, "people", lambda a, min_score=0: [(.8, .2, .0, .8, .25)])
+    out = PE.fold(prof, np.zeros((10, 10, 3), np.uint8))
+    assert abs(sum(out) - 1) < 1e-3 and sum(out[:6]) > .5 and out[-1] < prof[-1]
