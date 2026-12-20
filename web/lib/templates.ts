@@ -74,8 +74,8 @@ export const TEMPLATES: Template[] = [
     surfaces: [
       { id: "siding", label: "Siding", hook: "Green siding?\n*One* visit.", method: "Low-pressure soft wash. Safe on siding, tough on algae." },
       { id: "stucco", label: "Stucco / render", hook: "Stained stucco?\n*One* visit.", method: "Low-pressure soft wash. Safe on stucco, tough on algae." },
-      { id: "brick", label: "Brick", hook: "Green brick?\n*One* visit.", method: "Low-pressure soft wash. Safe on brick, tough on algae." },
-      { id: "fence", label: "Fence", hook: "Green fence?\n*One* visit.", method: "Low-pressure soft wash. Safe on the fence, tough on algae." },
+      { id: "brick", label: "Brick", hook: "Stained brick?\n*One* visit.", method: "Low-pressure soft wash. Safe on brick, tough on algae." },
+      { id: "fence", label: "Fence", hook: "Grimy fence?\n*One* visit.", method: "Low-pressure soft wash. Safe on fences, tough on algae." },
     ],
   },
   {

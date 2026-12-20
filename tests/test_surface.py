@@ -49,7 +49,7 @@ def web_surfaces():
 
 def test_fence_reel_says_fence_and_keeps_its_voice():
     seen = " | ".join(on_screen({"surface": "fence"}))
-    assert "Green fence?" in seen and "siding" not in seen.lower()
+    assert "Grimy fence?" in seen and "siding" not in seen.lower()
     v = vo({"surface": "fence"})
     assert not v["hook"].get("mute") and v["hook"]["skip"] == 2          # "hadn't been washed in years."
     assert not v["method"].get("mute") and v["method"]["keep"] == 3      # "Low-pressure soft wash."

@@ -50,9 +50,9 @@ const SURFACES = {
   siding: {},
   stucco: { hook: "Stained stucco?\n*One* visit.", method: "Low-pressure soft wash. Safe on stucco, tough on algae.",
             vo: { method: { keep: 3 } } },
-  brick:  { hook: "Green brick?\n*One* visit.", method: "Low-pressure soft wash. Safe on brick, tough on algae.",
+  brick:  { hook: "Stained brick?\n*One* visit.", method: "Low-pressure soft wash. Safe on brick, tough on algae.",
             vo: { method: { keep: 3 } } },
-  fence:  { hook: "Green fence?\n*One* visit.", method: "Low-pressure soft wash. Safe on the fence, tough on algae.",
+  fence:  { hook: "Grimy fence?\n*One* visit.", method: "Low-pressure soft wash. Safe on fences, tough on algae.",
             vo: { hook: { skip: 2 }, method: { keep: 3 } } },
 };
 M.surface(DEF, SURFACES, (window.PARAMS || {}).surface);
