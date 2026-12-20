@@ -18,6 +18,11 @@ import tempfile
 
 import cv2
 import numpy as np
+try:                       # iPhone photos are HEIC by default; the upload form takes them, so the renderer must read them
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except ImportError:        # pragma: no cover  (requirements.txt has it; without it a .heic upload fails with a clear error)
+    pillow_heif = None
 
 LABEL_WORDS = ("BEFORE", "AFTER")
 MIN_CONF_LABEL = 80        # real labels read at 92-96, noise at <= 75 (bank)

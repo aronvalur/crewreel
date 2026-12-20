@@ -17,6 +17,11 @@ usage: python render/ingest.py <in> <out.mp4|out.png>   (prints the info JSON)
 """
 import json, os, subprocess, sys
 import numpy as np
+try:                       # iPhone photos are HEIC by default; the upload form takes them, so the renderer must read them
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except ImportError:        # pragma: no cover  (requirements.txt has it; without it a .heic upload fails with a clear error)
+    pillow_heif = None
 import cv2
 
 W, H, FPS = 1080, 1920, 30

@@ -3,3 +3,4 @@ opencv-python-headless
 pillow
 pytest
 pytest-xdist
+pillow-heif

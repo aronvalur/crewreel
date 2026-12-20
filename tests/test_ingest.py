@@ -406,3 +406,22 @@ def test_hairline_trim_takes_the_blend_line_and_a_border_a_corner_pokes_into():
     # flat sky into a picture is not a border (no jump), nor is a soft gradient
     sky = np.zeros((400, 900, 3), np.uint8) + np.linspace(200, 120, 400).astype(np.uint8)[:, None, None]
     assert ingest.trim_hairline(sky).shape == sky.shape
+
+
+def test_iphone_heic_photos_are_read_like_jpegs(tmp_path):
+    """iPhones save HEIC by default and the upload form takes .heic; without a decoder every iPhone photo job failed
+    at the first Image.open (run 49). Same picture as HEIC and JPEG, rotated by EXIF: same upright pixels."""
+    from PIL import Image
+    assert ".heic" in ingest.IMAGE_EXT and ingest.pillow_heif is not None
+    im = Image.new("RGB", (400, 300), (200, 30, 30))
+    im.paste((30, 30, 200), (0, 0, 400, 60))                       # blue band along the top
+    ex = Image.Exif()
+    ex[0x0112] = 6                                                 # held upright: stored sideways
+    for ext in ("heic", "jpg"):
+        im.save(tmp_path / f"p.{ext}", exif=ex.tobytes(), quality=90)
+    outs = {}
+    for ext in ("heic", "jpg"):
+        meta = ingest.ingest_image(str(tmp_path / f"p.{ext}"), str(tmp_path / f"{ext}.png"))
+        outs[ext] = (meta["src_size"], cv2.imread(str(tmp_path / f"{ext}.png")).astype(np.float32))
+    assert outs["heic"][0] == outs["jpg"][0] == [300, 400]
+    assert np.abs(outs["heic"][1] - outs["jpg"][1]).mean() < 6
