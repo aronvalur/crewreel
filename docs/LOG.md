@@ -1121,3 +1121,28 @@
   mute / trim per surface, unknown surfaces, web table == template table, the trim on the real take). 0 ElevenLabs credits.
 - Grade: A (holds). A wrong word in the first second of a fence or stucco reel is the kind of thing a contractor notices
   instantly; now gone without a new take. Small. Not higher: no real customer footage, nothing online, no push.
+
+## 2026-12-20 — run 49 (01:13 "nightly build"; push worked; run 48's patch applied)
+- No uploads in the Project. Applied run 48's patch (house-wash surfaces) with `git am`; its docs merged by hand.
+- Self-review (windowshd, fencehd, drivehd; later deckhd, roofhd, sidinghd, stuccohd). Weakest: (1) **windowshd's two "UP
+  CLOSE" shots were the washer's legs and his blue bucket** — the proof beat proved nothing; (2) windows hook partly over
+  him, result line over the bucket; (3) fencehd's "Detail" step: a soft card with a black notch (bank screenshot source with
+  a burnt-in "AFTER" — not product, left alone).
+- Shipped:
+  - **Close-ups keep off the crew** (people.mask at .35 + detail_points): windowshd now holds the clean after calmly instead
+    of punching in on legs; stays full bleed (new crew_only path, not the blank-after stack — the first try stacked it).
+  - **iPhone HEIC photos render** (pillow-heif). The upload form accepted .heic, but every such job failed at the first
+    Image.open: an end-to-end blocker for the most common phone. HEIC reel = JPEG reel (0.6/255), EXIF rotation once.
+  - **Job form**: web build verified for run 48's untested form change; surface select styled like the other fields;
+    job-name example per job; HEIC preview says "Photo added" in Chrome instead of a broken image.
+  - Checked, no change needed: 48 MP photos (94 s, 1.2 GB); HDR video was already tone-mapped; end card layout (content
+    above IG's bottom UI on purpose); deckhd stacked beats full bleed (NEXT #7 closed).
+- Self-check notes that changed direction: (a) ~25 min: the ".40 backlit silhouette" NEXT #5a wanted to catch is his
+  shadow on the curtain — dropped lowering the gate; (b) ~40 min: the first close-up fix flipped windowshd into stacked
+  cards (empty focus read as "blank after") — split the two cases; (c) ~1 h 20: bank reels all looked right, so switched
+  from tuning on the bank to what a real phone sends -> found HEIC.
+- Tests: 545 pass, 5 skipped (web built this run), 11 min with 2 workers; new: 2 in test_people (mask, close-ups off a figure) + 1 real-bank windows test,
+  1 in test_ingest (HEIC = JPEG, EXIF rotated). 0 ElevenLabs credits.
+- Grade: A. One visible fix on the one real crew photo, and one real blocker removed from the job -> reel flow (an iPhone
+  user's first reel would have failed). Not higher: still no real customer footage, nothing online.
+

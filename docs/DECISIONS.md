@@ -694,3 +694,21 @@ Every run reads this file and follows it. Reverse a decision only with a written
   is grey, not green). Siding keeps "Green siding?" (the template's original, and what the stock take was written for).
 - Only house wash has surfaces: the other templates' hooks are surface-neutral already (driveway "8 years of grime",
   roof, deck, windows). Text-only change, so no golden frames move (default params = siding = unchanged).
+
+## 2026-12-20 — run 49 (01:13 run)
+- **Close-ups never land on the crew.** focus.detail_points masks people (people.mask, boxes padded 8 %) and drops views
+  more than a quarter on them. Gate .35, lower than text's .5, because the costs differ: a false alarm only moves a
+  punch-in (the shadow on the curtain, .40, is a fine thing to avoid too); a miss is "UP CLOSE" of legs and a bucket.
+- **"Only the crew had detail" is not "blank after".** When the masked search finds nothing but the unmasked one did, the
+  after stays full bleed (not the run-46 stacked cards) and the close-ups become the calm wide hold ("The result").
+- **windows result line stays over the bucket**: the other zone is his face; text on equipment beats text on a face.
+- **The windows before's .40 "silhouette" is his shadow on the curtain**, not him (box drawn, run 49). Tiling the photo
+  finds him at .37 — no better than the shadow — so the text gate stays .5.
+- **deckhd stays stacked** (NEXT #7 closed): stacked shows the green-streaked rail over the clean one; full bleed showed
+  only the after.
+- **HEIC is a first-class photo format**: pillow-heif in requirements, registered where originals are opened (ingest,
+  labels). The browser can't preview HEIC; the form says "Photo added" instead of a broken icon.
+- 48 MP photos need no special path: 94 s / 1.2 GB peak for a driveway reel (12 MP: 64 s).
+- Job-name example follows the job ("Fence, 14 Oak Street"); the surface select is styled like the other fields.
+- 0 ElevenLabs credits.
+
