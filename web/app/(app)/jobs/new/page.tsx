@@ -21,6 +21,9 @@ function SlotInput({ slot, file, ghost, onPick }: { slot: Slot; file?: File; gho
   // Same rules the renderer's footage check uses (render/ingest.py), said before the upload, not after.
   const [meta, setMeta] = useState<{ dur: number; w: number; h: number } | null>(null);
   useEffect(() => setMeta(null), [file]);
+  // Chrome / Android can't show a HEIC (iPhone) photo in an <img>; the renderer reads it fine, so say so, no broken icon
+  const [noPreview, setNoPreview] = useState(false);
+  useEffect(() => setNoPreview(false), [file]);
   const notes: string[] = [];
   if (meta && isVideo) {
     if (slot.min && meta.dur > 0 && meta.dur < slot.min * .8)
@@ -37,7 +40,7 @@ function SlotInput({ slot, file, ghost, onPick }: { slot: Slot; file?: File; gho
         onChange={e => onPick(e.target.files?.[0])} />
       <div className="pv">
         {url ? (isVideo ? <video src={url + "#t=0.5"} muted playsInline preload="metadata"
-          onLoadedMetadata={e => { const v = e.currentTarget; setMeta({ dur: v.duration, w: v.videoWidth, h: v.videoHeight }); }} /> : <img src={url} alt="" />) : "9:16"}
+          onLoadedMetadata={e => { const v = e.currentTarget; setMeta({ dur: v.duration, w: v.videoWidth, h: v.videoHeight }); }} /> : noPreview ? "Photo added" : <img src={url} alt="" onError={() => setNoPreview(true)} />) : "9:16"}
       </div>
       <div>
         <b>{slot.label}</b>{slot.optional && <span className="muted small"> · optional</span>}
