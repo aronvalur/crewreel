@@ -59,11 +59,13 @@ export default function NewReel() {
   const [tplId, setTplId] = useState(TEMPLATES[0].id);
   const [files, setFiles] = useState<Record<string, File | undefined>>({});
   const [text, setText] = useState<Record<string, string>>({});
+  const [surfaceId, setSurfaceId] = useState("");
   const [title, setTitle] = useState("");
   const [feed, setFeed] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
   const tpl = TEMPLATES.find(t => t.id === tplId)!;
+  const surface = tpl.surfaces?.find(s => s.id === surfaceId) || tpl.surfaces?.[0];
   const missing = tpl.slots.filter(s => !s.optional && !files[s.name]);
   // clips stay on the phone between visits (film the before on arrival, the after when done)
   useEffect(() => {
@@ -102,7 +104,7 @@ export default function NewReel() {
       }
       const r = await fetch("/api/jobs", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ draft: id, template: tpl.id, title, fields: text, feed }),
+        body: JSON.stringify({ draft: id, template: tpl.id, title, fields: text, feed, surface: surface?.id }),
       });
       const body = await r.json().catch(() => ({}));
       if (r.status !== 201) throw new Error(body.error || "Couldn't start the render. Try again.");
@@ -169,9 +171,18 @@ export default function NewReel() {
               onChange={e => setTitle(e.target.value)} />
             <small>Only you see this.</small>
           </label>
+          {tpl.surfaces && (
+            <label className="field"><span>What did you wash?</span>
+              <select value={surface?.id} onChange={e => setSurfaceId(e.target.value)}>
+                {tpl.surfaces.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+              </select>
+              <small>Sets the suggested opening line and method below.</small>
+            </label>
+          )}
           {tpl.fields.map(f => (
             <label key={tpl.id + f.name} className="field"><span>{f.label}</span>
-              <textarea rows={2} maxLength={f.max} placeholder={f.placeholder} value={text[f.name] || ""}
+              <textarea rows={2} maxLength={f.max}
+                placeholder={(surface && (f.name === "hook" || f.name === "method") ? surface[f.name] : f.placeholder)} value={text[f.name] || ""}
                 onChange={e => setText(prev => ({ ...prev, [f.name]: e.target.value }))} />
               {f.hint && <small>{f.hint}</small>}
             </label>

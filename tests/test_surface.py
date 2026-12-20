@@ -1,0 +1,101 @@
+"""Hook copy follows the job's surface, not the template (run 48): house wash shoots siding, stucco, brick and fences;
+a fence reel opened on "Green siding?" and its voice said "This house ... Safe on siding". The job's surface swaps in
+its own lines, and the stock take is trimmed (skip / keep words) to what is true of that surface, so it still speaks."""
+import json, os, re, subprocess
+import pytest
+
+from tests.test_templates import template_meta, ROOT
+import sys
+sys.path.insert(0, os.path.join(ROOT, "render"))
+import audio  # noqa: E402
+
+HW = "house-wash"
+TAKE = os.path.join(ROOT, "assets/vo/house-wash_blain.mp3")
+
+TEXT_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, params] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + tpl);
+  await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+  console.log(JSON.stringify(await p.evaluate(() => {
+    const seen = new Set();
+    for (let t = 0; t < window.META.duration; t += .1) { seek(t);
+      for (const id of ['hook', 'plateV']) { const e = document.getElementById(id);
+        if (e && getComputedStyle(e).display !== 'none' && +getComputedStyle(e).opacity > .5) seen.add(e.textContent.trim()); } }
+    return [...seen];
+  })));
+  await b.close();
+})();"""
+
+
+def on_screen(params):
+    arg = json.dumps([f"{ROOT}/templates/{HW}/index.html", params])
+    return json.loads(subprocess.run(["node", "-e", TEXT_JS, arg], capture_output=True, text=True, check=True,
+                                     cwd=ROOT).stdout)
+
+
+def vo(params):
+    return {l.get("field"): l for l in template_meta(HW, params)["meta"]["vo"]}
+
+
+def web_surfaces():
+    src = open(os.path.join(ROOT, "web/lib/templates.ts")).read()
+    rows = re.findall(r'\{ id: "(\w+)", label: "[^"]+", hook: "((?:[^"\\]|\\.)*)", method: "((?:[^"\\]|\\.)*)" \}', src)
+    return {i: (json.loads(f'"{h}"'), json.loads(f'"{m}"')) for i, h, m in rows}
+
+
+def test_fence_reel_says_fence_and_keeps_its_voice():
+    seen = " | ".join(on_screen({"surface": "fence"}))
+    assert "Green fence?" in seen and "siding" not in seen.lower()
+    v = vo({"surface": "fence"})
+    assert not v["hook"].get("mute") and v["hook"]["skip"] == 2          # "hadn't been washed in years."
+    assert not v["method"].get("mute") and v["method"]["keep"] == 3      # "Low-pressure soft wash."
+    assert not v["result"].get("mute")
+
+
+@pytest.mark.parametrize("surface", ["stucco", "brick"])
+def test_house_walls_keep_the_house_line_and_drop_siding_from_the_method(surface):
+    seen = " | ".join(on_screen({"surface": surface}))
+    assert "siding" not in seen.lower() and surface in seen.lower()
+    v = vo({"surface": surface})
+    assert not v["hook"].get("mute") and "skip" not in v["hook"]          # a house wall: "This house ..." is true
+    assert not v["method"].get("mute") and v["method"]["keep"] == 3
+
+
+@pytest.mark.parametrize("params", [{}, {"surface": "siding"}, {"surface": "toString"}, {"surface": "nope"}])
+def test_siding_and_unknown_surfaces_are_the_template_as_it_was(params):
+    v = vo(params)
+    assert all("keep" not in l and "skip" not in l and not l.get("mute") for l in v.values())
+    assert "Green siding?" in " | ".join(on_screen(params))
+
+
+def test_a_rewritten_line_on_a_surface_is_still_muted():
+    v = vo({"surface": "fence", "hook": "Moss on the fence?\n*Gone.*"})
+    assert v["hook"].get("mute") and not v["method"].get("mute")
+
+
+def test_web_form_offers_the_same_lines_as_the_template():
+    web = web_surfaces()
+    assert set(web) == {"siding", "stucco", "brick", "fence"}
+    for sid, (hook, method) in web.items():
+        m = template_meta(HW, {"surface": sid})["meta"]
+        assert m["vo"] is not None
+        seen = on_screen({"surface": sid})
+        assert any(s.replace("\n", "") == hook.replace("*", "").replace("\n", "") for s in seen), (sid, seen)
+        assert method in seen, (sid, seen)
+
+
+def test_trimmed_stock_take_says_only_the_true_part():
+    """On the real house-wash take: the fence hook plays from "Hadn't" (caption capitalised), the method line stops
+    after "wash." in its sentence pause."""
+    lines = [dict(l) for l in template_meta(HW, {"surface": "fence"})["meta"]["vo"]]
+    full_t, full_c = audio.take_timing(TAKE, [{k: v for k, v in l.items() if k not in ("keep", "skip")} for l in lines])
+    timing, clips = audio.take_timing(TAKE, lines)
+    assert [w["w"] for w in timing[0]["words"]] == ["Hadn't", "been", "washed", "in", "years."]
+    assert [w["w"] for w in timing[1]["words"]] == ["Low-pressure", "soft", "wash."]
+    assert 0 <= timing[0]["words"][0]["t0"] < .2
+    assert .3 < len(clips[0]) / len(full_c[0]) < .9 and .25 < len(clips[1]) / len(full_c[1]) < .7
+    assert abs(clips[0][0]) < 1e-3 and abs(clips[1][-1]) < 1e-3

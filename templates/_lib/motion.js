@@ -502,6 +502,21 @@ window.M = (() => {
     P.vo = (P.vo || []).map(l => l.field && norm(P[l.field]) !== norm(DEF[l.field])
       ? Object.assign({}, l, { mute: true, caption: false }) : l);
   };
+  // One template, several surfaces (house wash shoots siding, stucco, brick and fences): the job's P.surface swaps
+  // in that surface's default lines before P is built, so a fence reel doesn't open on "Green siding?". The stock
+  // take was recorded for the template's own defaults; a surface's VO tweaks (keep / skip words) keep the voice
+  // saying only what is true of that surface ("Low-pressure soft wash." without "Safe on siding"), so its defaults
+  // are not "rewritten" lines and stay voiced (honestVo compares against the surface's defaults). An unknown or
+  // missing surface leaves DEF as it is.
+  const surface = (DEF, SURFACES, name) => {
+    const S = SURFACES && name && Object.prototype.hasOwnProperty.call(SURFACES, name) ? SURFACES[name] : null;
+    if (!S) return DEF;
+    Object.keys(S).forEach(k => { if (k !== 'vo') DEF[k] = S[k]; });
+    DEF.vo = (DEF.vo || []).map(l => l.field && S.vo && S.vo[l.field]
+      ? Object.assign({}, l, S.vo[l.field]) : l);
+    DEF.surface = name;
+    return DEF;
+  };
   // Seconds a viewer needs to read a line: 0.9 s + 0.28 s per word, at least 2.2 s.
   const readTime = text => Math.max(2.2, .9 + .28 * String(text).trim().split(/\s+/).length);
   // Text safe zones per output frame. 'reel' (9:16): clear of the IG/TikTok UI. 'feed' (4:5): the renderer
@@ -656,5 +671,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

@@ -78,7 +78,7 @@ def build_params(job):
         "cta": prof.get("cta") or "Get a free quote",
         "musicSeed": job.get("id", ""),         # each reel gets its own key / chords / arp (render/music.py)
     }
-    for k in ("hook", "method", "result"):
+    for k in ("hook", "method", "result", "surface"):   # surface: what was washed (templates' SURFACES)
         if job.get("params", {}).get(k):
             p[k] = job["params"][k]
     return p

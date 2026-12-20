@@ -16,6 +16,11 @@ export type Slot = {
 
 export type Field = { name: string; label: string; placeholder: string; max: number; hint?: string };
 
+// What was washed, for templates that shoot several surfaces (house wash: siding, stucco, brick, a fence). Each one
+// swaps in its own opening line and method (the template's SURFACES table, same text: tests/test_surface.py), so a
+// fence reel doesn't open on "Green siding?", and the stock voiceover still plays (trimmed to what's true).
+export type Surface = { id: string; label: string; hook: string; method: string };
+
 export type Template = {
   id: "driveway" | "house-wash" | "roof" | "windows" | "deck";
   title: string;
@@ -23,6 +28,7 @@ export type Template = {
   blurb: string;
   slots: Slot[];
   fields: Field[];
+  surfaces?: Surface[];  // first one is the default
 };
 
 export const TEMPLATES: Template[] = [
@@ -64,6 +70,12 @@ export const TEMPLATES: Template[] = [
         hint: "Wrap one word in *stars* to colour it." },
       { name: "method", label: "How you cleaned it", placeholder: "Low-pressure soft wash. Safe on siding, tough on algae.", max: 70 },
       { name: "result", label: "Result line", placeholder: "Same day.\nNo damage.", max: 30 },
+    ],
+    surfaces: [
+      { id: "siding", label: "Siding", hook: "Green siding?\n*One* visit.", method: "Low-pressure soft wash. Safe on siding, tough on algae." },
+      { id: "stucco", label: "Stucco / render", hook: "Stained stucco?\n*One* visit.", method: "Low-pressure soft wash. Safe on stucco, tough on algae." },
+      { id: "brick", label: "Brick", hook: "Green brick?\n*One* visit.", method: "Low-pressure soft wash. Safe on brick, tough on algae." },
+      { id: "fence", label: "Fence", hook: "Green fence?\n*One* visit.", method: "Low-pressure soft wash. Safe on the fence, tough on algae." },
     ],
   },
   {

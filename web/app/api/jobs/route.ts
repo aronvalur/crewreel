@@ -45,6 +45,8 @@ export async function POST(req: Request) {
     const v = String(fields[fld.name] || "").replace(/\r\n/g, "\n").trim().slice(0, fld.max);
     if (v) params[fld.name] = v;
   }
+  const surface = String(body.surface || "");
+  if (tpl.surfaces?.some(s => s.id === surface)) params.surface = surface;
   const title = String(body.title || "").trim().slice(0, 60) || tpl.title;
   // half-sent clips the crew gave up on (resumable uploads) don't travel with the job
   for (const n of present) if (n.endsWith(".part")) await fs.rm(path.join(jobDir(job.id), "in", n), { force: true });

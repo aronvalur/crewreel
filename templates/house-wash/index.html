@@ -43,6 +43,19 @@ const DEF = {
     { at: 17.3, text: "Get a free quote at the link." }
   ]
 };
+// The surface the crew washed (job form): its own opening line and method; the stock take still fits each one —
+// "This house hadn't been washed in years." is true of any house wall; a fence drops "This house" (skip: 2);
+// "Safe on siding" is cut off the method line wherever the wall isn't siding (keep: 3 -> "Low-pressure soft wash.")
+const SURFACES = {
+  siding: {},
+  stucco: { hook: "Stained stucco?\n*One* visit.", method: "Low-pressure soft wash. Safe on stucco, tough on algae.",
+            vo: { method: { keep: 3 } } },
+  brick:  { hook: "Green brick?\n*One* visit.", method: "Low-pressure soft wash. Safe on brick, tough on algae.",
+            vo: { method: { keep: 3 } } },
+  fence:  { hook: "Green fence?\n*One* visit.", method: "Low-pressure soft wash. Safe on the fence, tough on algae.",
+            vo: { hook: { skip: 2 }, method: { keep: 3 } } },
+};
+M.surface(DEF, SURFACES, (window.PARAMS || {}).surface);
 const P = Object.assign({}, DEF, window.PARAMS || {});
 M.honestVo(P, DEF);   // a stock VO line never contradicts text the crew rewrote
 const T = { hook: 2.5, a1: 4.6, a2: 6.8, action: 9.0, sweep: 14.0, d1: 15.5, details: 17.0, total: 20.0 };

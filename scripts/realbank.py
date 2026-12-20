@@ -9,7 +9,7 @@ usage:
                                               # (+ <set>.sheet.jpg contact sheet) and print the pair window /
                                               # alignment / focus lines
 """
-import os, subprocess, sys, time
+import json, os, subprocess, sys, time
 import cv2
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -228,14 +228,24 @@ def handheld(name, size, secs=7, deg=1.0, walk=0.0):
             subprocess.run(["cp", os.path.join(d, f), os.path.join(o, f)], check=True)
 
 
+# what was washed (the job form's "What did you wash?", templates' SURFACES): a fence set renders as a fence job
+SURFACE = {"stucco": "stucco", "fence": "fence", "fencepo": "fence"}
+SURFACE.update({n + "hd": s for n, s in list(SURFACE.items()) if n + "hd" in SETS})
+
+
 def render(names):
     out = os.path.join(CC, "out")
     os.makedirs(out, exist_ok=True)
     for name in names or SETS:
         tpl = SETS[name][0]
+        extra = []
+        if name in SURFACE and os.environ.get("CREWREEL_NO_SURFACE") != "1":
+            pf = os.path.join(out, name + ".params.json")
+            json.dump({"surface": SURFACE[name]}, open(pf, "w"))
+            extra = ["--params", pf]
         r = subprocess.run([sys.executable, os.path.join(ROOT, "render", "render.py"), os.path.join(ROOT, "templates", tpl),
                             os.path.join(CC, "bank", name), os.path.join(out, name + ".mp4"),
-                            "--vo-take", os.path.join(ROOT, "assets", "vo", tpl + "_blain.mp3")],
+                            "--vo-take", os.path.join(ROOT, "assets", "vo", tpl + "_blain.mp3")] + extra,
                            capture_output=True, text=True, env=dict(os.environ, CREWREEL_HOMOG="1"))
         keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
                                                                     "panes", "window", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered"))]

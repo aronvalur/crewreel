@@ -267,7 +267,9 @@ def _skip_words(clip, words, n):
     f = min(len(out), int(.03 * SR))
     out[:f] *= np.linspace(0, 1, f)
     d = cut / SR
-    return out, [dict(w, t0=round(max(0.0, w["t0"] - d), 3), t1=round(w["t1"] - d, 3)) for w in words[n:]]
+    kept = [dict(w, t0=round(max(0.0, w["t0"] - d), 3), t1=round(w["t1"] - d, 3)) for w in words[n:]]
+    kept[0]["w"] = kept[0]["w"][:1].upper() + kept[0]["w"][1:]   # the caption starts a sentence ("Hadn't been ...")
+    return out, kept
 
 
 def _keep_words(clip, words, n):
