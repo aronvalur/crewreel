@@ -970,6 +970,7 @@ def main():
             fb = match.apply(fb, luts.get("before"))
         if a:
             fr = match.apply(fr, luts.get("after"))
+    crew_only = False                                   # the only detail in the after is the crew (no close-ups on them)
     if not al["ok"] and a:
         # side-by-side end card (two framings can't share a divider): the after lands filling the card on its own
         # framing, then slides into the right tile while the before wipes into the left (endcard.js). Both tiles
@@ -996,10 +997,16 @@ def main():
             print("card:", f"after ({tile['fx']:.2f},{tile['fy']:.2f}) x{za:.2f}", f"before ({pb['fx']:.2f},"
                   f"{pb['fy']:.2f}) x{zb:.2f}", f"matched s={off[0]:.2f}" if off else "own framing")
         params["focus"] = reg["focus"] if reg else focus.detail_points(fr)       # close-ups on real detail, not a fixed (maybe blown-out) spot
-        print("focus (after only):", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
+        if not reg and not params["focus"]:
+            # nothing to punch in on but the crew (detail_points keeps off people): the after itself is not blank, so
+            # it stays a full-bleed result (not the blank-after stack); only the close-ups become a calm wide hold
+            detail_seen = focus.detail_points(fr, avoid_people=False)
+            crew_only = max([p["score"] for p in detail_seen] or [0]) >= 3
+        print("focus (after only):", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or
+              ("none: only the crew to show" if crew_only else "none"))
     # close-ups that would show nothing: a punch-in on blank clean surface (unaligned, no detail found) or on a
     # low-res upload (mush at 1.6x) becomes a calm result hold (templates: M.close)
-    weak = not al["ok"] and max([p["score"] for p in params.get("focus") or []] or [0]) < 3
+    weak = not al["ok"] and not crew_only and max([p["score"] for p in params.get("focus") or []] or [0]) < 3
     soft = (report.get("after") or {}).get("src_px", 1) < .55
     if stack_pair(report, al["ok"], weak=weak and not reg):
         params["stacked"] = True
@@ -1082,10 +1089,11 @@ def main():
                "stacked: before/after are landscape and soft at full bleed") + " (src_px "
               f"{report['before']['src_px']:.2f} / {report['after']['src_px']:.2f}) -> stacked cards from the originals")
     stacked = params.get("stacked")                    # the stacked cards are the result shot; no punch-in after them
-    if weak or soft or stacked:
+    if weak or soft or stacked or crew_only:
         params["closeScale"] = .35
         params.setdefault("closeLabel", "The result")      # a calm wide hold isn't "up close"
-        print("close-ups: held wide (" + ("no detail to show" if weak else "low-res after" if soft else "stacked") + ")")
+        print("close-ups: held wide (" + ("no detail to show" if weak else "low-res after" if soft else "stacked" if stacked
+                                          else "only the crew up close") + ")")
     # before|after photos: 4:3 for the Google Business post, 4:5 for a feed photo post; same frames + framings as the card
     if b and a and args.frame == "reel":
         try:

@@ -99,3 +99,39 @@ def test_fold_keeps_profile_when_nobody(monkeypatch):
     monkeypatch.setattr(PE, "people", lambda a, min_score=0: [(.8, .2, .0, .8, .25)])
     out = PE.fold(prof, np.zeros((10, 10, 3), np.uint8))
     assert abs(sum(out) - 1) < 1e-3 and sum(out[:6]) > .5 and out[-1] < prof[-1]
+
+
+def test_mask_pads_the_box(monkeypatch):
+    monkeypatch.setattr(PE, "people", lambda a, min_score=0: [(.4, .4, .2, .6, .6)])
+    m = PE.mask(np.zeros((100, 100, 3), np.uint8), (100, 100))
+    assert m[40, 50] == 1 and m[18, 50] == 1 and m[50, 39] == 1      # padded 8 % of the box each side
+    assert m[10, 50] == 0 and m[50, 20] == 0 and m[80, 80] == 0
+    monkeypatch.setattr(PE, "people", lambda a, min_score=0: [])
+    assert PE.mask(np.zeros((100, 100, 3), np.uint8), (100, 100)) is None
+
+
+def test_close_ups_keep_off_the_crew(monkeypatch):
+    """Real windows after (run 49): both "UP CLOSE" shots were the washer's legs and his blue bucket. A textured crew
+    figure on a plain-but-exposed background: with people avoided the close-ups go to the other detail or to none."""
+    import cv2, focus
+    rng = np.random.default_rng(3)
+    img = np.full((1920, 1080, 3), 150, np.uint8)
+    fig = (cv2.resize(rng.random((60, 30)).astype(np.float32), (420, 1200)) * 200 + 20).astype(np.uint8)
+    img[300:1500, 330:750] = fig[..., None]
+    monkeypatch.setattr(PE, "people", lambda a, min_score=0: [(.4, 330 / 1080, 300 / 1920, 750 / 1080, 1500 / 1920)])
+    assert focus.detail_points(img, avoid_people=False)                # the figure is the most detailed thing
+    assert focus.detail_points(img) == []                              # but never a close-up
+
+
+@pytest.mark.skipif(not os.path.exists(os.path.join(BANK, "windowshd", "after.jpg")), reason="real bank not fetched")
+def test_real_windows_after_has_no_close_up_on_the_washer():
+    import cv2, focus
+    im = cv2.imread(os.path.join(BANK, "windowshd", "after.jpg"))[..., ::-1]
+    h, w = im.shape[:2]
+    cw = int(h * 9 / 16)
+    x0 = int(.44 * w - cw / 2)
+    sl = cv2.resize(np.ascontiguousarray(im[:, x0:x0 + cw]), (1080, 1920), interpolation=cv2.INTER_AREA)
+    every = focus.detail_points(sl, avoid_people=False)
+    assert every and every[0]["fx"] < .7 and .45 < every[0]["fy"] < .75     # the bucket, before run 49
+    for p in focus.detail_points(sl):
+        assert not (.15 < p["fx"] < .75 and p["fy"] > .3)

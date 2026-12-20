@@ -13,6 +13,7 @@ busy_profile(img)             -> how much visual detail (edges, texture contrast
 import cv2
 import ingest
 import align
+import people
 import numpy as np
 
 SW, SH = 270, 480          # analysis size (1080x1920 / 4)
@@ -142,7 +143,7 @@ def change_points(before, after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75, chan
     return pts
 
 
-def detail_points(after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
+def detail_points(after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75, avoid_people=True):
     """Close-up points (same shape as `change_points`) for footage that couldn't be aligned: no clean-up to aim at,
     so the views with the most visible surface detail that is properly exposed (real phone footage of a white wall
     in sun clips to flat white; a push-in there is a blank frame), nothing sliced by the crop, toward the middle.
@@ -156,6 +157,9 @@ def detail_points(after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
     # (real driveway photos: both close-ups landed on the shrubs). Detail saturates early: concrete grain or a
     # siding edge is enough, a hedge isn't worth more.
     d = np.minimum(tex, 14) * expo * (1 - ingest.scenery(sm, shade=True))
+    # nor is the crew: a washer, his legs and the bucket on his belt are the most detailed thing on a pane of clear
+    # glass (real windows after: both "UP CLOSE" shots were his legs and the blue bucket). The view must not hold them.
+    crew = people.mask(after, (SH, SW)) if avoid_people else None
     vw, vh = int(SW / zoom), int(SH / zoom)
     win = cv2.boxFilter(d, -1, (vw, vh), normalize=True, borderType=cv2.BORDER_CONSTANT)
     ys, xs = np.mgrid[0:SH, 0:SW]
@@ -165,6 +169,11 @@ def detail_points(after, n=2, zoom=1.6, min_dist=.3, end_zoom=1.75):
     cut = edge_cut(objectness(after), int(SW / end_zoom), int(SH / end_zoom))
     frame = 1 - .7 * np.clip(cut / .35, 0, 1)
     centre = 1 - .6 * np.hypot(xs / SW - .5, ys / SH - .55)     # the crew framed the job in the middle
+    if crew is not None:
+        # share of the final (most zoomed) view that is crew: a view half on him is out, a sliver at the edge is fine
+        held = cv2.boxFilter(crew, -1, (int(SW / end_zoom), int(SH / end_zoom)), normalize=True,
+                             borderType=cv2.BORDER_CONSTANT)
+        frame = frame * np.clip(1 - held / .25, 0, 1)
     score = np.where(valid, win * frame * centre, -1)
     pts = []
     for _ in range(n):

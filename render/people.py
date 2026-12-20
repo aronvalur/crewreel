@@ -122,3 +122,24 @@ def fold(profile, rgb, share=.5):
         return profile
     out = (1 - share) * np.asarray(profile, np.float64) + share * r
     return [round(float(v), 4) for v in out / out.sum()]
+
+
+CLOSE_SCORE = .35          # close-ups avoid people at a lower gate than text does: a false alarm (the washer's shadow on a
+                           # curtain, .40) only moves a punch-in elsewhere; a miss is an "UP CLOSE" of a man's legs and
+                           # his bucket (real windows after, 9:16 slice: whole body .40, only his top half passes .5)
+
+
+def mask(rgb, shape, min_score=CLOSE_SCORE, pad=.08):
+    """0..1 float map of `shape` (h, w): 1 on people (box padded by `pad` of its size each side, so what they hold or
+    hang from their belt goes too), 0 elsewhere. None if nobody is there."""
+    found = people(rgb, min_score=min_score)
+    if not found:
+        return None
+    h, w = shape
+    m = np.zeros((h, w), np.float32)
+    for sc, x0, y0, x1, y1 in found:
+        px, py = pad * (x1 - x0), pad * (y1 - y0)
+        a, b = int(max(0, x0 - px) * w), int(min(1, x1 + px) * w + .999)
+        c, d = int(max(0, y0 - py) * h), int(min(1, y1 + py) * h + .999)
+        m[c:d, a:b] = 1
+    return m
