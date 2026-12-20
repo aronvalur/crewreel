@@ -1103,3 +1103,21 @@
   test_stacked (+ run 46's). 0 ElevenLabs credits.
 - Grade: A (holds). Three visible fixes, two on the one real person in the bank (text on a face is the most amateur look
   there is) and one on every unaligned reel's first 2 s. Not higher: no real customer footage, nothing online.
+
+## 2026-12-20 — run 48 (00:39 "daily build"; NO PUSH: patch, applied by run 49)
+- No uploads in the Project. Claimed NEXT #6 in the handoff doc at 00:41 (01:13 run: #5).
+- Self-review (fencehd, stuccohd hooks + method plates at phone size). Weakest: (1) **the fence reel opened on "Green
+  siding?" and the voice said "This house ... Safe on siding"** over a fence; stuccohd's method plate also said "Safe on
+  siding"; (2) the backlit washer under the windows hook (NEXT #5, untouched); (3) the bank's house-wash process clips are
+  siding, so a fence job shows a siding wall in its steps (bank artifact, not product: a real job has its own clips).
+- Shipped:
+  - **House wash has surfaces** (siding default, stucco, brick, fence): M.surface swaps in the surface's opening line
+    and method; the job form asks "What did you wash?" (also changes the suggestions shown); worker passes `surface`.
+  - **The stock voice stays honest and keeps talking (0 credits)**: fence hook plays "Hadn't been washed in years." (skip
+    2, caption capitalised), the method line stops at "Low-pressure soft wash." on every non-siding surface (keep 3).
+  - fencehd now: "Grimy fence? One visit." + "Safe on fences, tough on algae."; stuccohd: "Stained stucco? One visit."
+  - realbank renders stucco / fence sets as those surfaces (`CREWREEL_NO_SURFACE=1` for the old behaviour).
+- Tests: 521 pass, 25 skipped (web not built), 12 min with 2 workers; new test_surface.py (10: on-screen copy, VO
+  mute / trim per surface, unknown surfaces, web table == template table, the trim on the real take). 0 ElevenLabs credits.
+- Grade: A (holds). A wrong word in the first second of a fence or stucco reel is the kind of thing a contractor notices
+  instantly; now gone without a new take. Small. Not higher: no real customer footage, nothing online, no push.

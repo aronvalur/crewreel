@@ -147,7 +147,7 @@ def test_skip_drops_the_start_of_a_stock_line_in_its_pause():
     full_t, full_c = audio.take_timing(take, lines)
     timing, clips = audio.take_timing(take, [dict(l, skip=2) if i == 1 else l for i, l in enumerate(lines)])
     w = timing[1]["words"]
-    assert w[0]["w"] == "then" and 0 <= w[0]["t0"] < .2                    # speech starts right away
+    assert w[0]["w"] == "Then" and 0 <= w[0]["t0"] < .2                    # starts right away, capitalised
     d = (len(full_c[1]) - len(clips[1])) / audio.SR
     fw = full_t[1]["words"]
     assert fw[1]["t1"] - .05 <= d <= fw[2]["t0"] + .12

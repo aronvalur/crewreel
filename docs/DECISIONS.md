@@ -680,3 +680,17 @@ Every run reads this file and follows it. Reverse a decision only with a written
   following the card). The scrim is DOM over every footage layer, so the clean after showed at ~55 % (stucco: 116 on an 89
   wall; raw 210). The peek is the promise; it must look as clean as it is. Its shadow stays under the scrim.
 - **Blank-after stack: the peek keeps the 9:16 proof framing** (window_tile(..., aspect=PEEK_ASPECT)), like run 46's end tiles.
+
+## 2026-12-20 — hook copy follows the surface (run 48, 00:39 run, no push; applied by run 49)
+- **House wash knows what was washed**: `P.surface` (siding default, stucco, brick, fence) from the job form ("What did
+  you wash?", web/lib/templates.ts `surfaces`, worker passes it). `M.surface(DEF, SURFACES, name)` swaps the surface's
+  hook + method into DEF *before* P is built, so honestVo compares against the surface's own defaults: they are not
+  "rewritten" lines and stay voiced. Unknown names (incl. `toString`) leave the template as it was.
+- **No new VO take: the stock take is trimmed to what is true** (0 credits). Fence: the hook line plays from "Hadn't been
+  washed in years." (`skip: 2`, caption capitalised in audio._skip_words); every non-siding surface: the method line stops
+  at "Low-pressure soft wash." (`keep: 3`) — "Safe on siding" is never said over stucco or a fence. A house wall keeps
+  "This house hadn't been washed in years." A crew-rewritten line is still muted as before.
+- **Copy makes no colour claim the picture may not back**: "Stained stucco?", "Stained brick?", "Grimy fence?" (fencehd
+  is grey, not green). Siding keeps "Green siding?" (the template's original, and what the stock take was written for).
+- Only house wash has surfaces: the other templates' hooks are surface-neutral already (driveway "8 years of grime",
+  roof, deck, windows). Text-only change, so no golden frames move (default params = siding = unchanged).
