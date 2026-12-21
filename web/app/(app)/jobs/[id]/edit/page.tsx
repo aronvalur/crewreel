@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import path from "path";
-import { getJob } from "@/lib/store";
+import { getJob, getProfile } from "@/lib/store";
+import { lookOf } from "@/lib/look";
 import { templateById } from "@/lib/templates";
 import { canEdit } from "@/lib/edit";
 import { VIDEO_EXT } from "@/lib/upload";
@@ -21,5 +22,5 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
     current[slot] = { url: `/api/jobs/${id}/in/${slot}?v=${job.version || 0}.${job.edits || 0}`, video: VIDEO_EXT.includes(path.extname(file)),
       bad: job.bad?.includes(slot) };
   }
-  return <EditForm id={id} tplId={tpl.id} title={job.title} params={job.params} feed={!!job.feed} current={current} failed={job.status === "failed"} />;
+  return <EditForm id={id} tplId={tpl.id} title={job.title} params={job.params} feed={!!job.feed} current={current} failed={job.status === "failed"} look={lookOf(await getProfile())} />;
 }

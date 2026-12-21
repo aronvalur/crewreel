@@ -649,3 +649,35 @@ def test_reel_ready_alert_says_what_happened_and_old_drafts_are_cleared(tmp_path
     assert len(sent) == 3 and by["1"][0] == "Your reel is ready" and by["2"][0] == "Your new version is ready"
     assert "Swap it" in by["3"][1] and by["1"][3] == "reel-20261221-aaaa0001"
     assert not stale.exists() and fresh.exists()
+
+
+def test_words_preview_is_the_template_itself(server, tmp_path):
+    """The job form shows the crew's words over their own photo with the reel's own HTML (api/preview), updated as they type."""
+    base, _ = server
+    for bad in ("/api/preview/_lib/../../worker/worker.py", "/api/preview/_lib/%2e%2e%2f%2e%2e%2fREADME.md", "/api/preview/nope/index.html",
+                "/api/preview/ad-reel-sells/index.html", "/api/preview/_lib/nope.js"):
+        assert get(base, bad) == 404, bad
+    assert get(base, "/api/preview/_lib/motion.js") == 200 and get(base, "/api/preview/_lib/fonts/InterDisplay-Bold.otf") == 200
+    import cv2, numpy as np
+    img = tmp_path / "x.jpg"; cv2.imwrite(str(img), np.full((640, 360, 3), 120, np.uint8))
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [base, img] = JSON.parse(process.argv.at(-1)); const b = await chromium.launch(); const out = { errs: [] };
+      const p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', e => out.errs.push(e.message));
+      await p.goto(base + '/jobs/new'); await p.getByText('Roof soft wash').click();
+      const inp = p.locator('.drop input[type=file]');
+      await inp.nth(0).setInputFiles(img); await inp.nth(1).setInputFiles(img); await inp.nth(3).setInputFiles(img);
+      const said = async i => { const f = await (await p.locator('.still iframe').nth(i).elementHandle()).contentFrame();
+        await f.waitForSelector('body[data-ready]', { state: 'attached' });
+        return f.evaluate(() => ['hook', 'plateV', 'big'].filter(i => { const e = document.getElementById(i), w = e.querySelector('.w') || e;
+          return getComputedStyle(e).display !== 'none' && +getComputedStyle(w).opacity > .9 && w.getBoundingClientRect().height > 0; }).map(i => document.getElementById(i).textContent)); };
+      await p.waitForTimeout(900); out.stock = [await said(0), await said(1), await said(2)];
+      await p.locator('textarea[name=hook]').fill('<img src=x onerror=alert(1)> Moss?\\n*Gone.*'); await p.waitForTimeout(1500);
+      out.mine = await said(0); out.n = await p.locator('.still').count(); out.wide = await p.evaluate(() => document.documentElement.scrollWidth);
+      console.log(JSON.stringify(out)); await b.close();
+    })();"""
+    r = json.loads(subprocess.run(["node", "-e", js, json.dumps([base, str(img)])], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    assert r["errs"] == [] and r["n"] == 3 and r["wide"] == 390
+    assert "Black streaks?" in r["stock"][0][0] and "Soft wash" in r["stock"][1][0] and "Ridge to gutter." in r["stock"][2][0], r
+    assert "Moss?" in r["mine"][0] and "<img" in r["mine"][0]              # shown as text, never run

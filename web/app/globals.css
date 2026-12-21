@@ -205,3 +205,12 @@ button.q-shot { position: relative; border: 0; padding: 0; cursor: pointer; disp
 .usage { font-variant-numeric: tabular-nums; margin: 0 0 4px; }
 .card.limit { background: var(--warn-bg); border-color: transparent; }
 .card.limit h2 { color: var(--warn); }
+
+/* the words as the reel will set them (jobs/preview.tsx): the template's 1080x1920 page at 176 px */
+.stills { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px 10px; padding: 0 16px 4px; scrollbar-width: none; }
+.still { flex: none; width: 176px; margin: 0; }
+.still-f { position: relative; width: 176px; height: 313px; border-radius: 12px; overflow: hidden; background: linear-gradient(#4a5058, #2c3036); }
+.still-f img, .still-f video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.still-f iframe { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; border: 0; transform: scale(.16297); transform-origin: 0 0;
+  pointer-events: none; background: transparent; color-scheme: light; }
+.still figcaption { margin-top: 6px; }

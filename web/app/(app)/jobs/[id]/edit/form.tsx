@@ -6,11 +6,13 @@ import { TEMPLATES } from "@/lib/templates";
 import { sendAll } from "@/lib/send";
 import SlotInput, { type Current } from "../../slot";
 import Words from "../../words";
+import Preview from "../../preview";
+import type { Look } from "@/lib/look";
 
 // Change a finished (or failed) reel: only what's different is sent, the other clips are already here.
-export default function EditForm({ id, tplId, title: title0, params, feed: feed0, current, failed }: {
+export default function EditForm({ id, tplId, title: title0, params, feed: feed0, current, failed, look }: {
   id: string; tplId: string; title: string; params: Record<string, string>; feed: boolean;
-  current: Record<string, Current>; failed: boolean;
+  current: Record<string, Current>; failed: boolean; look: Look;
 }) {
   const router = useRouter();
   const tpl = TEMPLATES.find(t => t.id === tplId)!;
@@ -67,6 +69,7 @@ export default function EditForm({ id, tplId, title: title0, params, feed: feed0
         <h2>Words</h2>
         <p className="muted small">Leave a line blank to use the suggestion. The voiceover reads the suggested lines, so a line you rewrite shows on screen and the voice stays quiet there.</p>
         <div className="stack">
+          <Preview tpl={tpl} look={look} text={text} surfaceId={surface} files={files} current={current} out={out} />
           <Words tpl={tpl} text={text} onText={setText} surfaceId={surface} onSurface={setSurface} />
         </div>
       </section>
