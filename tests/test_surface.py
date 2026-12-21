@@ -31,19 +31,21 @@ const { chromium } = require('playwright');
 })();"""
 
 
-def on_screen(params):
-    arg = json.dumps([f"{ROOT}/templates/{HW}/index.html", params])
+def on_screen(params, tpl=HW):
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", params])
     return json.loads(subprocess.run(["node", "-e", TEXT_JS, arg], capture_output=True, text=True, check=True,
                                      cwd=ROOT).stdout)
 
 
-def vo(params):
-    return {l.get("field"): l for l in template_meta(HW, params)["meta"]["vo"]}
+def vo(params, tpl=HW):
+    return {l.get("field"): l for l in template_meta(tpl, params)["meta"]["vo"]}
 
 
-def web_surfaces():
+def web_surfaces(tpl=HW):
     src = open(os.path.join(ROOT, "web/lib/templates.ts")).read()
-    rows = re.findall(r'\{ id: "(\w+)", label: "[^"]+", hook: "((?:[^"\\]|\\.)*)", method: "((?:[^"\\]|\\.)*)" \}', src)
+    src = src[src.index(f'id: "{tpl}",\n'):]
+    src = src[src.index("surfaces: ["):]
+    rows = re.findall(r'\{ id: "(\w+)", label: "[^"]+", hook: "((?:[^"\\]|\\.)*)", method: "((?:[^"\\]|\\.)*)" \}', src[:src.index("\n    ],")])
     return {i: (json.loads(f'"{h}"'), json.loads(f'"{m}"')) for i, h, m in rows}
 
 
@@ -77,15 +79,25 @@ def test_a_rewritten_line_on_a_surface_is_still_muted():
     assert v["hook"].get("mute") and not v["method"].get("mute")
 
 
-def test_web_form_offers_the_same_lines_as_the_template():
-    web = web_surfaces()
-    assert set(web) == {"siding", "stucco", "brick", "fence"}
+@pytest.mark.parametrize("tpl,ids", [(HW, {"siding", "stucco", "brick", "fence"}),
+                                     ("driveway", {"driveway", "patio", "walkway", "pooldeck"})])
+def test_web_form_offers_the_same_lines_as_the_template(tpl, ids):
+    web = web_surfaces(tpl)
+    assert set(web) == ids
     for sid, (hook, method) in web.items():
-        m = template_meta(HW, {"surface": sid})["meta"]
-        assert m["vo"] is not None
-        seen = on_screen({"surface": sid})
+        seen = on_screen({"surface": sid}, tpl)
         assert any(s.replace("\n", "") == hook.replace("*", "").replace("\n", "") for s in seen), (sid, seen)
         assert method in seen, (sid, seen)
+
+
+@pytest.mark.parametrize("surface", [None, "patio", "walkway", "pooldeck"])
+def test_driveway_lines_hold_for_every_surface_and_invent_no_numbers(surface):
+    """The stock hook said "8 years of grime. Gone in one morning." over every job, and its voice "on this driveway"."""
+    p = {"surface": surface} if surface else {}
+    lines = vo(p, "driveway").values()
+    assert not any(l.get("mute") or "keep" in l or "skip" in l for l in lines)       # one take, true of all of them
+    said = " ".join(l["text"] for l in lines) + " ".join(on_screen(p, "driveway"))
+    assert not re.search(r"\d|eight|morning", said, re.I) and "this driveway" not in said
 
 
 def test_trimmed_stock_take_says_only_the_true_part():

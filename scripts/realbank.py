@@ -229,7 +229,7 @@ def handheld(name, size, secs=7, deg=1.0, walk=0.0):
 
 
 # what was washed (the job form's "What did you wash?", templates' SURFACES): a fence set renders as a fence job
-SURFACE = {"stucco": "stucco", "fence": "fence", "fencepo": "fence"}
+SURFACE = {"stucco": "stucco", "fence": "fence", "fencepo": "fence", "drive": "walkway", "pool": "pooldeck"}
 SURFACE.update({n + "hd": s for n, s in list(SURFACE.items()) if n + "hd" in SETS})
 
 

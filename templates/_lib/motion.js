@@ -310,7 +310,7 @@ window.M = (() => {
   };
   // where a caption goes on a card reel (screen px, its middle), or null = the usual spot: above the card that is
   // cleaned in place, or in the gap between the two cards when the template opened one for it (driveway: no result
-  // line of its own, so its "Same morning." sat on the clean concrete)
+  // line of its own, so its "Same day." sat on the clean concrete)
   const capSpot = P => {
     if (REG) return REG.box[1] - 104;
     if (!P.stacked || P.aligned || $('big')) return null;
@@ -428,7 +428,7 @@ window.M = (() => {
   };
   // Unaligned reels: the result line is spoken as the after lands. The stock times were set for the aligned reveal's
   // impact; a photo-only reel cuts ~1.7 s sooner (the line, the thump and the music's drop all came late, over an
-  // after that had been on screen for two seconds), and the driveway's "Same morning." came .7 s before its cut.
+  // after that had been on screen for two seconds), and the driveway's "Same day." came .7 s before its cut.
   // Never before 1.4 s into the reveal section: the longest hook line (deck, 3.8 s) is still finishing until then.
   const syncVo = (P, at, end, tc) => {
     if (P.aligned) return;
@@ -496,7 +496,7 @@ window.M = (() => {
   // The stock VO take says each template's default hook / method / result. When the crew rewrote one of those
   // (their own method, their own opening line), the voice saying the default would contradict the screen — or
   // claim a method they didn't use ("No harsh chemicals"). That line is muted (and never captioned); the music
-  // carries it. Lines with no field (the CTA, "Same morning.") always play.
+  // carries it. Lines with no field (the CTA, "Same day.") always play.
   const norm = s => String(s || '').replace(/[*\s]+/g, ' ').trim().toLowerCase();
   const honestVo = (P, DEF) => {
     P.vo = (P.vo || []).map(l => l.field && norm(P[l.field]) !== norm(DEF[l.field])

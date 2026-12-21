@@ -8,9 +8,9 @@ sys.path.insert(0, os.path.join(ROOT, "render"))
 import audio  # noqa: E402
 
 TAKE = os.path.join(ROOT, "assets/vo/driveway_blain.mp3")
-LINES = [{"at": .4, "text": "Eight years of grime on this driveway."},
-         {"at": 3.4, "text": "Surface cleaner, then a soft rinse. No harsh chemicals."},
-         {"at": 8.6, "text": "Same morning."},
+LINES = [{"at": .4, "text": "Years of grime, gone in one visit."},
+         {"at": 3.4, "text": "Surface cleaner, then a soft rinse."},
+         {"at": 8.6, "text": "Same day."},
          {"at": 12.4, "text": "Get your free quote at the link."}]
 META = {"duration": 15, "cuts": [3, 8, 12], "impacts": [8.05], "vo": LINES}
 
@@ -42,6 +42,7 @@ def test_words_after_a_pause_start_after_it():
 def test_real_take_timing_and_mix_balance(tmp_path):
     timing, clips = audio.take_timing(TAKE, LINES)
     assert len(timing) == 4 and timing[2]["words"][0]["w"] == "Same"
+    assert timing[0]["dur"] > 1.8 and timing[1]["dur"] > 1.8 and .4 < timing[2]["dur"] < 1   # split between the lines, not in "grime, gone"
     assert all(t["dur"] < 4 for t in timing)
     music, fx, vo = audio.mix_stems(META, str(tmp_path), clips)
     speaking = audio._envelope(vo) > .5
@@ -125,16 +126,16 @@ def test_muted_line_lifts_the_bed_there_and_only_there(tmp_path):
 
 
 def test_keep_drops_the_end_of_a_stock_line_in_its_pause():
-    """keep: n plays the line's first n words: the driveway take's method line ends on "No harsh chemicals.", a
-    claim not every crew can make. Cut in the pause after "rinse.", nothing of "No" left, faded."""
+    """keep: n plays the line's first n words (house wash on stucco stops before "Safe on siding"). Cut in the pause
+    after word n, nothing of the next word left, faded."""
     lines = [dict(l) for l in LINES]
-    lines[1]["keep"] = 6
+    lines[1]["keep"] = 2
     timing, clips = audio.take_timing(TAKE, lines)
     full_t, full_c = audio.take_timing(TAKE, LINES)
-    assert [w["w"] for w in timing[1]["words"]] == ["Surface", "cleaner,", "then", "a", "soft", "rinse."]
+    assert [w["w"] for w in timing[1]["words"]] == ["Surface", "cleaner,"]
     words = full_t[1]["words"]
     cut = len(clips[1]) / audio.SR
-    assert words[5]["t1"] - .05 <= cut <= words[6]["t0"] + .12 and timing[1]["dur"] == round(cut, 3)
+    assert words[1]["t1"] - .05 <= cut <= words[2]["t0"] + .12 and timing[1]["dur"] == round(cut, 3)
     assert abs(clips[1][-1]) < 1e-3                                         # faded, no click
     assert len(clips[0]) == len(full_c[0]) and len(clips[3]) == len(full_c[3])   # the other lines untouched
 

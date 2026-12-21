@@ -55,7 +55,7 @@ export default function SlotInput({ slot, file, current, removed, ghost, onPick,
         {notes.map(n => <p key={n} className="small warn">⚠ {n}</p>)}
       </div>
       <span className="drop-acts">
-        <button type="button" className="btn sm" onClick={e => { e.preventDefault(); setFilming(true); }}>
+        <button type="button" className={`btn sm${has ? " ghost" : ""}`} onClick={e => { e.preventDefault(); setFilming(true); }}>
           {has ? "Refilm" : "Film"}</button>
         <span className="btn ghost sm">{has ? "Change" : "Choose"}</span>
         {onRemove && (has || removed) && (

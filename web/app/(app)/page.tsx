@@ -51,7 +51,7 @@ export default async function Home() {
                 <p className="muted small">
                   {templateById(j.template)?.title} · {new Date(j.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                 </p>
-                {hasReel(j) && <p className="muted small">{statusText(j)}</p>}
+                {hasReel(j) && <p className="muted small">{["queued", "rendering"].includes(j.status) ? "Making a new version" : statusText(j)}</p>}
               </div>
             </Link>
           ))}

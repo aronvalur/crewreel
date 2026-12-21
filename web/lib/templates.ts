@@ -46,9 +46,15 @@ export const TEMPLATES: Template[] = [
         hint: "Same spot as the before shot. Line it up, hold still for 5 seconds." },
     ],
     fields: [
-      { name: "hook", label: "Opening line", placeholder: "8 years of grime.\n*Gone* in one morning.", max: 60,
+      { name: "hook", label: "Opening line", placeholder: "Years of grime.\n*Gone* in one visit.", max: 60,
         hint: "Wrap one word in *stars* to colour it." },
       { name: "method", label: "How you cleaned it", placeholder: "Surface clean + soft rinse. An even finish, edge to edge.", max: 70 },
+    ],
+    surfaces: [
+      { id: "driveway", label: "Driveway", hook: "Years of grime.\n*Gone* in one visit.", method: "Surface clean + soft rinse. An even finish, edge to edge." },
+      { id: "patio", label: "Patio", hook: "Grimy patio?\n*One* visit.", method: "Surface clean + soft rinse. An even finish, edge to edge." },
+      { id: "walkway", label: "Path / walkway", hook: "Grimy walkway?\n*One* visit.", method: "Surface clean + soft rinse. An even finish, edge to edge." },
+      { id: "pooldeck", label: "Pool deck", hook: "Grimy pool deck?\n*One* visit.", method: "Surface clean + soft rinse. An even finish, edge to edge." },
     ],
   },
   {

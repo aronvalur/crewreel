@@ -74,6 +74,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
     ...(profile.reviewUrl ? [{ title: "Review request", note: "Text it to the customer today, while they're happy.", body: reviewText(job, profile) }] : []),
   ];
   return (
+    <>
+    {state && <div className="card stack" role="status" style={{ marginBottom: 20 }}>{state}</div>}
     <div className="player">
       <video key={v} src={`/api/files/${job.id}/reel.mp4${v}`} poster={`/api/files/${job.id}/poster.jpg${v}`} controls playsInline />
       <div className="stack">
@@ -81,7 +83,6 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           <h1>{job.title}</h1>
           <p className="muted" style={{ marginTop: 6 }}>{tpl?.title}{!again && " · ready to post"}</p>
         </div>
-        {state && <div className="card stack" role="status">{state}</div>}
         <div className="row">
           <a className="btn" href={`/api/files/${job.id}/reel.mp4${v}&download`}>Download reel</a>
           {existsSync(path.join(jobDir(job.id), "feed.mp4")) && (
@@ -121,6 +122,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         )}
       </div>
     </div>
+    </>
   );
 }
 

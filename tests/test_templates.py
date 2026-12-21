@@ -719,7 +719,7 @@ def test_stock_vo_never_contradicts_rewritten_text(tpl):
     assert [bool(l.get("mute")) for l in meta] == [l.get("field") == "method" for l in base]
     assert not any(l.get("caption") for l in meta if l.get("mute"))
     if tpl == "driveway":                                     # same words, accent moved / spacing: still theirs
-        same = plan_at(tpl, {"hook": "*8 years* of grime.  Gone in one morning."}, [0])["meta"]["vo"]
+        same = plan_at(tpl, {"hook": "*Years* of grime.  Gone in one visit."}, [0])["meta"]["vo"]
         assert not any(l.get("mute") for l in same)
 
 

@@ -547,3 +547,69 @@ def test_film_flow_capture_for_ad_b(tmp_path):
     j = json.loads(info)
     assert (j["streams"][0]["width"], j["streams"][0]["height"]) == (1080, 1920)
     assert 12 < float(j["format"]["duration"]) < 25          # before + review + after with ghost + review
+
+
+# ---- run 51: changing a reel after seeing it ----
+def finished(base, data, **kw):
+    """A job that has been through the renderer (driveway, all three shots)."""
+    jid = draft(base)
+    for slot, name in (("before", "a.jpg"), ("action1", "b.mp4"), ("after", "c.jpg")):
+        assert put(base, jid, slot, name, slot.encode() * 50)[0] == 200
+    assert call(base, "POST", "/api/jobs", {"draft": jid, "template": "driveway", "title": "Drive, 14 Oak Street"})[0] == 201
+    f = data / "jobs" / jid / "job.json"
+    f.write_text(json.dumps({**json.loads(f.read_text()), "status": "done", "version": 1, **kw}))
+    for n in ("reel.mp4", "poster.jpg"):
+        (data / "jobs" / jid / n).write_bytes(b"v1")
+    return jid, f
+
+
+def test_change_words_and_one_shot_keeps_the_rest(server):
+    base, data = server
+    jid, f = finished(base, data)
+    d2 = call(base, "POST", "/api/drafts", {"for": jid})[1]["id"]
+    assert put(base, d2, "after", "new.mov", b"better after")[0] == 200
+    code, b = call(base, "PATCH", f"/api/jobs/{jid}", {"draft": d2, "remove": ["action1", "before"], "surface": "patio",
+                                                       "fields": {"hook": "Moss?\n*Gone.*", "nope": "x"}, "title": "Patio"})
+    assert code == 200 and b["rendering"] is True
+    j = json.loads(f.read_text())
+    assert j["status"] == "queued" and j["title"] == "Patio" and j["params"] == {"hook": "Moss?\n*Gone.*", "surface": "patio"}
+    assert j["files"] == {"before": "before.jpg", "after": "after.mov"}           # the before is required: it stays
+    assert sorted(os.listdir(data / "jobs" / jid / "in")) == ["after.mov", "before.jpg"]
+    assert (data / "jobs" / jid / "in" / "after.mov").read_bytes() == b"better after"
+    assert not (data / "jobs" / d2).exists()
+    assert get(base, f"/api/files/{jid}/reel.mp4") == 200                          # the last version is still up
+    html = urllib.request.urlopen(f"{base}/jobs/{jid}").read().decode()
+    assert "Making the new version" in html and "reel.mp4?v=1" in html
+    assert call(base, "PATCH", f"/api/jobs/{jid}", {"title": "x"})[0] == 409      # not while it's being made
+
+
+def test_change_limits_and_no_needless_renders(server):
+    base, data = server
+    jid, f = finished(base, data)
+    code, b = call(base, "PATCH", f"/api/jobs/{jid}", {"title": "New name", "surface": "driveway", "fields": {}})
+    j = json.loads(f.read_text())
+    assert code == 200 and b["rendering"] is False and j["status"] == "done" and j["title"] == "New name"
+    f.write_text(json.dumps({**j, "edits": 5}))
+    assert call(base, "PATCH", f"/api/jobs/{jid}", {"fields": {"hook": "Hi"}})[0] == 409
+    assert call(base, "POST", "/api/drafts", {"for": jid})[0] == 409
+    f.write_text(json.dumps({**j, "edits": 5, "status": "failed", "version": 0, "bad": ["after"]}))   # a failed job can always be fixed
+    html = urllib.request.urlopen(f"{base}/jobs/{jid}").read().decode()
+    assert "open After" in html.replace("<!-- -->", "") and f"/jobs/{jid}/edit" in html
+    d2 = call(base, "POST", "/api/drafts", {"for": jid})[1]["id"]
+    put(base, d2, "after", "x.jpg", b"ok")
+    assert call(base, "PATCH", f"/api/jobs/{jid}", {"draft": d2})[0] == 200
+    j = json.loads(f.read_text())
+    assert j["status"] == "queued" and not j.get("bad") and j["version"] == 0
+
+
+def test_source_clips_are_private_and_the_quote_page_never_shows_the_job_name(locked):
+    base, data, jar = locked[0], locked[1], None
+    jid = "20261221-abcd1234"
+    d = data / "jobs" / jid
+    (d / "in").mkdir(parents=True)
+    (d / "in" / "before.jpg").write_bytes(b"x")
+    (d / "job.json").write_text(json.dumps(dict(id=jid, createdAt="2026-12-21T01:00:00Z", template="driveway", status="done",
+                                                title="Mrs Hall, 14 Oak Street", params={}, files={"before": "before.jpg"})))
+    assert get(base, f"/api/jobs/{jid}/in/before") == 401
+    html = urllib.request.urlopen(f"{base}/q?r={jid}").read().decode()
+    assert jid in html and "Oak Street" not in html

@@ -124,7 +124,7 @@ export default function NewReel() {
         <p className="muted small">Optional. Leave blank to use the suggestions. The voiceover reads the suggested lines, so a line you rewrite shows on screen and the voice stays quiet there.</p>
         <div className="stack">
           <label className="field"><span>Job name</span>
-            <input type="text" value={title} maxLength={60} placeholder={`${surface && surface.id !== "siding" ? surface.label.split(" /")[0] : JOB_NOUN[tpl.id]}, 14 Oak Street`}
+            <input type="text" value={title} maxLength={60} placeholder={`${surface && surface !== tpl.surfaces?.[0] ? surface.label.split(" /")[0] : JOB_NOUN[tpl.id]}, 14 Oak Street`}
               onChange={e => setTitle(e.target.value)} />
             <small>Only you see this.</small>
           </label>
