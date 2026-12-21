@@ -1146,7 +1146,10 @@ def main():
         except Exception as e:                    # a measurement never sinks the reel
             print(f"light {name}: skipped,", e)
     # a past job's camera roll: a before and an after, no process shot -> templates go hook -> reveal (dropProcess)
-    if not any(find_clip(footage, f"action{i}") for i in range(1, 4)):
+    # some of the process shots: the section is built from those (M.process). Every slot is optional in the job form, yet
+    # a house wash with one clip used to fail at the very end: "missing footage: action2"
+    params["process"] = [f"action{i}" for i in range(1, 4) if find_clip(footage, f"action{i}")]
+    if not params["process"]:
         params["noProcess"] = True
         print("process: none uploaded -> hook straight into the reveal")
     pfile = os.path.join(work, "params.json")

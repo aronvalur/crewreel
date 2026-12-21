@@ -16,6 +16,7 @@ window.Steps = (() => {
       <div class="st-rows">${names.map((n, i) =>
         `<div class="st-row"><span class="st-n">${String(i + 1).padStart(2, '0')}</span><span class="st-name">${M.esc(n)}</span></div>`).join('')}</div>`;
     document.body.appendChild(el);
+    if (names.length < 2) el.querySelector('.st-n').style.display = 'none';   // one shot: a title and a clock, no "01" of one
     segs = [...el.querySelectorAll('.st-bar b')];
     rows = [...el.querySelectorAll('.st-row')];
   };

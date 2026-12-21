@@ -413,6 +413,27 @@ window.M = (() => {
       : l.at >= b ? Object.assign({}, l, { at: +(l.at - dt).toFixed(2) }) : l);
     return dt;
   };
+  // The process section's shots: the ones this job really has (P.process, renderer: set when only some of the
+  // template's process slots were filled — each is optional in the job form). Each keeps its own step name; the section
+  // is shared out evenly. One shot alone doesn't stretch past SOLO s (house wash's section is 6.5 s: three shots
+  // long), and what follows moves up. All slots filled: exactly the template's own cuts (ends = its T values).
+  // Call right after dropProcess. -> { src: [clip names], b: [[start, end], ...], names: [step names] }
+  const SOLO = 4.8;
+  const process = (P, T, slots, ends, steps) => {
+    const has = P.noProcess || !P.process ? [] : slots.filter(n => P.process.includes(n));
+    if (!has.length || has.length === slots.length) {
+      return { src: slots, b: ends.map((e, i) => [i ? ends[i - 1] : T.hook, e]), names: steps };
+    }
+    const cut = has.length === 1 ? Math.max(0, +(T.action - T.hook - SOLO).toFixed(2)) : 0, b = T.action;
+    if (cut) {
+      Object.keys(T).forEach(k => { if (T[k] >= b) T[k] = +(T[k] - cut).toFixed(3); });
+      P.vo = P.vo.map(l => l.at >= b ? Object.assign({}, l, { at: +(l.at - cut).toFixed(2) }) : l);
+    }
+    const d = (T.action - T.hook) / has.length, at = i => i === has.length ? T.action : +(T.hook + d * i).toFixed(3);
+    return { src: has, b: has.map((_, i) => [at(i), at(i + 1)]), names: has.map(n => steps[slots.indexOf(n)]) };
+  };
+  // the process shot on screen at t: { i, src, s: its start }
+  const shotAt = (PR, t) => { let i = 0; while (i < PR.b.length - 1 && t >= PR.b[i][1]) i++; return { i, src: PR.src[i], s: PR.b[i][0] }; };
   // Unaligned reel with process shots: the hook already held the dirty surface and the process cards showed the work, yet
   // the before card sat alone for another ~2 s before the after rose in (real stucco 9.0 -> 11.2 s) — a dead beat right
   // before the pay-off. The after now comes .9 s in (the BEFORE chip has been readable for ~.6 s), and the section
@@ -679,5 +700,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

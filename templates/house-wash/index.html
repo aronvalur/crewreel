@@ -60,6 +60,7 @@ const P = Object.assign({}, DEF, window.PARAMS || {});
 M.honestVo(P, DEF);   // a stock VO line never contradicts text the crew rewrote
 const T = { hook: 2.5, a1: 4.6, a2: 6.8, action: 9.0, sweep: 14.0, d1: 15.5, details: 17.0, total: 20.0 };
 M.dropProcess(P, T);   // past job, no process shots: hook -> reveal
+const PR = M.process(P, T, ["action1", "action2", "action3"], [T.a1, T.a2, T.action], P.steps);   // the process shots this job has
 // Close-ups held wide (nothing to punch into, or a low-res after): a detail shot would be the same still after
 // again at nearly the reveal's framing (real fence reel: the after on screen 11.2 -> 15.5 s, a jump cut at 14 s into
 // the same picture). No detail shots: the end card grows straight out of the reveal's last frame, 3 s sooner — the
@@ -97,8 +98,8 @@ const TC = RW ? RW.impact : TIGHT !== null ? T.action + TIGHT : P.noProcess && !
 // (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
 const TAGS_OUT = P.aligned ? W1 - .1 : W1 + .7;   // after a cut the AFTER tag needs a moment to be read
 M.syncVo(P, T.action, T.sweep, TC);          // unaligned: the result line lands with the after
-window.META = { fps: 30, duration: T.total, sources: M.sourcesFor(P, ["before", "after", "action1", "action2", "action3"]),
-  cuts: [T.hook, T.a1, T.a2, T.action, T.sweep].concat(HELD ? [] : [T.d1, T.details]), impacts: [P.aligned ? W1 - .1 : TC], vo: P.vo,
+window.META = { fps: 30, duration: T.total, sources: M.sourcesFor(P, ["before", "after"].concat(PR.src)),
+  cuts: PR.b.map(b => b[0]).concat([T.action, T.sweep]).concat(HELD ? [] : [T.d1, T.details]), impacts: [P.aligned ? W1 - .1 : TC], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
   poster: P.aligned ? (W0 + W1) / 2 + .1 : RW ? RW.poster : T.sweep - .6,
   sfx: (TEASE !== null ? [{ at: TZ.at - .05, dur: TZ.dur + .25, kind: "rinse" }] : []).concat([{ at: W0 - .1, dur: W1 - W0 + .4, kind: "rinse" }]).concat(CLOSE ? [{ at: T.sweep + .2, dur: 1.0, kind: "rinse" }] : []) };
@@ -115,15 +116,15 @@ EndCard.mount(P);
 Byline.mount(P);
 Captions.mount();
 const PLATE_IN = T.hook + .3, PLATE_READ = Math.min(T.action, T.hook + .3 + M.readTime("The method " + P.method) + .4);   // the method plate's reading window
-const STEP_B = [[T.hook, T.a1], [T.a1, T.a2], [T.a2, T.action]];
-Steps.mount(P.steps, STEP_B);
+const STEP_B = PR.b;
+Steps.mount(PR.names, STEP_B);
 // method plate spans all three action clips: high (under the step label) unless the action is up top
 window.relayout = () => {                // re-run after web fonts load (overlay.js calls it)
   const el = $("plate"), d = el.style.display;
   el.style.display = "block"; el.style.top = ""; el.style.bottom = "";
   const ph = el.offsetHeight;
   // one zone per step (M.plateSteps): each clip keeps its own work clear; the plate ends on a cut it would barely cross
-  const PS = M.plateSteps(P, ["action1", "action2", "action3"], STEP_B, PLATE_IN, PLATE_READ, [[S.t + 70, S.t + 70 + ph], [1920 - S.b - ph, 1920 - S.b]]);
+  const PS = M.plateSteps(P, PR.src, STEP_B, PLATE_IN, PLATE_READ, [[S.t + 70, S.t + 70 + ph], [1920 - S.b - ph, 1920 - S.b]]);
   Steps.layoutSteps(el, PS.zones, S);
   el.style.display = d;
   window.PLATE_ZONE = PS.zones[0]; window.PLATE_ZONES = PS.zones; window.PLATE_OUT = PS.out;
@@ -153,8 +154,8 @@ window.seek = function (t) {
     if (lane) L.push({ src: "after", ...wide, ...lane });
     L.push(...PK);
   } else if (t < T.action) {
-    const i = t < T.a1 ? 0 : t < T.a2 ? 1 : 2, s = [T.hook, T.a1, T.a2][i];
-    L.push({ src: "action" + (i + 1), t: t - s, zoom: 1.03 + .03 * prog(t, s, s + 2.2) });
+    const { src, s } = M.shotAt(PR, t);
+    L.push({ src, t: t - s, zoom: 1.03 + .03 * prog(t, s, s + 2.2) });
   } else if (t < T.sweep) {
     // before → after: the rinse runs from above the frame to below it, runs and all
     const ct = 2 + (t - T.action) * .4;
