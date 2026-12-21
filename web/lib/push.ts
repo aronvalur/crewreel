@@ -1,4 +1,4 @@
-// New-quote alerts on the contractor's phone via Web Push. No accounts or services: VAPID keys are made on
+// New-quote and reel-ready alerts on the contractor's phone via Web Push. No accounts or services: VAPID keys are made on
 // first use and kept in $CREWREEL_DATA/vapid.json (or come from CREWREEL_VAPID_PUBLIC/PRIVATE), subscriptions
 // live in $CREWREEL_DATA/push/. Android Chrome works in the browser; iPhone once the app is on the home screen.
 import { promises as fs } from "fs";
@@ -51,7 +51,7 @@ async function subs(): Promise<Sub[]> {
 }
 
 // Fire-and-forget from the lead route: never let a push failure lose a quote request.
-export async function notifyAll(title: string, body: string, url = "/quotes") {
+export async function notifyAll(title: string, body: string, url = "/quotes", tag = "quote") {
   const list = await subs();
   if (!list.length) return 0;
   const k = await vapidKeys();
@@ -59,7 +59,7 @@ export async function notifyAll(title: string, body: string, url = "/quotes") {
   let sent = 0;
   await Promise.all(list.map(async s => {
     try {
-      await webpush.sendNotification(s, JSON.stringify({ title, body, url }),
+      await webpush.sendNotification(s, JSON.stringify({ title, body, url, tag }),
         { vapidDetails: { subject, publicKey: k.publicKey, privateKey: k.privateKey }, TTL: 24 * 3600, urgency: "high" });
       sent++;
     } catch (e) {

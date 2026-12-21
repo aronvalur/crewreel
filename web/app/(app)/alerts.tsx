@@ -1,5 +1,5 @@
 "use client";
-// "Alert me on this phone" for new quote requests (Web Push).
+// "Alert me on this phone" (Web Push): one switch for new quote requests and finished reels, offered in both places.
 import { useEffect, useState } from "react";
 
 const b64 = (s: string) => {
@@ -7,7 +7,7 @@ const b64 = (s: string) => {
   return Uint8Array.from(atob(p), c => c.charCodeAt(0));
 };
 
-export default function Alerts() {
+export default function Alerts({ reel }: { reel?: boolean }) {
   const [state, setState] = useState<"loading" | "off" | "on" | "blocked" | "unsupported" | "ios">("loading");
   useEffect(() => {
     (async () => {
@@ -46,10 +46,11 @@ export default function Alerts() {
   return (
     <div className="card row" style={{ justifyContent: "space-between" }}>
       <div>
-        <h2>{state === "on" ? "Alerts are on for this phone" : "Get an alert for every request"}</h2>
+        <h2>{state === "on" ? "Alerts are on for this phone" : (reel ? "Get an alert when it's ready" : "Get an alert for every request")}</h2>
         <p className="muted small" style={{ marginTop: 4 }}>
           {state === "ios" ? "On iPhone: Share → Add to Home Screen, open Crewreel from there, then turn alerts on."
             : state === "blocked" ? "Notifications are blocked for this site. Allow them in your browser settings."
+            : reel ? (state === "on" ? "We'll ping you when the reel is ready. Close the app if you like." : "Put the phone away and get on with the job. You'll hear about new quote requests too.")
             : "Reply first, win the job: call back while they are still looking."}
         </p>
       </div>

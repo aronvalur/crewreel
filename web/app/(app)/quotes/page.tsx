@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { listLeads, markSeen, quoteLink } from "@/lib/leads";
 import { getProfile, listJobs } from "@/lib/store";
-import Alerts from "./alerts";
+import Alerts from "../alerts";
 
 export const dynamic = "force-dynamic";
 

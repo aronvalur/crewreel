@@ -9,6 +9,7 @@ import { caption, gbpPost, reviewText } from "@/lib/caption";
 import { statusText } from "@/lib/status";
 import { revalidatePath } from "next/cache";
 import Poll from "./poll";
+import Alerts from "../../alerts";
 import CopyButton from "./copy";
 import { groupHints } from "@/lib/hints";
 
@@ -56,7 +57,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
     </>
   ) : null;
 
-  if (!reel) return <div style={{ maxWidth: 560 }} className="stack"><h1>{job.title}</h1>{state}</div>;
+  if (!reel) return <div style={{ maxWidth: 560 }} className="stack"><h1>{job.title}</h1>{state}{job.status !== "failed" && <Alerts reel />}</div>;
 
   const v = `?v=${job.version || 1}`;                     // a new version is a new address, or the browser plays the old reel
   const text = caption(job, profile);

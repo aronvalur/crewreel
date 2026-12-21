@@ -285,6 +285,17 @@ def test_push_alerts_subscribe_and_never_block_a_quote(server):
     assert len(list((data / "push").glob("*.json"))) == 1
     code, _ = call(base, "POST", "/api/leads", {"name": "Push Test", "contact": "p@example.com", "services": ["Roof"]})
     assert code == 201 and any(l["name"] == "Push Test" for l in leads(data))
+    # a finished reel rings once per version (.told), a dead push service doesn't matter; stale drafts go, fresh stay
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    jid, f = finished(base, data, finishedAt=now)
+    old, _ = finished(base, data, finishedAt="2026-01-01T00:00:00Z")
+    keep = draft(base)
+    told = data / "jobs" / jid / ".told"
+    for _ in range(40):
+        if told.exists():
+            break
+        time.sleep(.5)
+    assert told.read_text() == now and not (data / "jobs" / old / ".told").exists() and (data / "jobs" / keep).exists()
     assert call(base, "DELETE", "/api/push", {"endpoint": sub["endpoint"]})[0] == 200
     assert list((data / "push").glob("*.json")) == []
 
@@ -613,3 +624,28 @@ def test_source_clips_are_private_and_the_quote_page_never_shows_the_job_name(lo
     assert get(base, f"/api/jobs/{jid}/in/before") == 401
     html = urllib.request.urlopen(f"{base}/q?r={jid}").read().decode()
     assert jid in html and "Oak Street" not in html
+
+
+def test_reel_ready_alert_says_what_happened_and_old_drafts_are_cleared(tmp_path):
+    """lib/ready.ts on its own: one alert per finished version, the failed ones say what to do, 3-day-old drafts go."""
+    def job(i, **kw):
+        d = tmp_path / "jobs" / f"20261221-aaaa000{i}"
+        (d / "in").mkdir(parents=True)
+        (d / "job.json").write_text(json.dumps({**dict(id=d.name, createdAt="2026-12-21T00:00:00Z", template="roof", title=f"Job {i}",
+                                                       params={}, files={}, finishedAt="2026-12-21T10:00:00Z"), **kw}))
+        return d
+    job(1, status="done", version=1); job(2, status="done", version=2); job(3, status="failed", bad=["after"])
+    job(4, status="rendering"); stale = job(5, status="draft", createdAt="2026-12-17T00:00:00Z"); fresh = job(6, status="draft")
+    out = tmp_path / "out"
+    subprocess.run(["npx", "tsc", "--outDir", str(out), "--module", "commonjs", "--target", "es2022", "--esModuleInterop", "--skipLibCheck",
+                    "--moduleResolution", "node", "lib/ready.ts"], cwd=WEB, check=True, capture_output=True)
+    js = """const r = require(process.argv[1]); (async () => { const sent = [], s = async (...a) => { sent.push(a); };
+      const now = Date.parse('2026-12-21T10:05:00Z'); await r.tellReady(now, s); await r.tellReady(now, s); await r.clearDrafts(now);
+      console.log(JSON.stringify(sent)); })();"""
+    ready = next(out.rglob("ready.js"))
+    sent = json.loads(subprocess.run(["node", "-e", js, str(ready)], capture_output=True, text=True, check=True, cwd=WEB,
+                                     env={**os.environ, "CREWREEL_DATA": str(tmp_path), "NODE_PATH": os.path.join(WEB, "node_modules")}).stdout)
+    by = {s[2][-1]: s for s in sent}
+    assert len(sent) == 3 and by["1"][0] == "Your reel is ready" and by["2"][0] == "Your new version is ready"
+    assert "Swap it" in by["3"][1] and by["1"][3] == "reel-20261221-aaaa0001"
+    assert not stale.exists() and fresh.exists()
