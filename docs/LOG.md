@@ -1170,3 +1170,35 @@
   0 ElevenLabs credits.
 - Grade: A. Two of the three hit nearly every iPhone job; all invisible on the bank, whose photos and clips are plain sRGB and
   short. Not higher: still no real customer footage, nothing online, no push.
+
+## 2026-12-21 — run 51 (01:13 "nightly build"; push worked; run 50's patch applied)
+- No uploads in the Project. Claimed "the job -> reel flow as a contractor meets it on a phone" (run 50 had phone input).
+- Self-review (walked the app at phone size with real photos through the real worker; drivehd, roofhd, deckhd, windowshd).
+  Weakest: (1) **"Try again" on a failed reel did nothing**: the claim's lock file stayed, the job waited forever; and a typo
+  in a finished reel meant sending every clip again (the phone's copies are deleted on send); (2) **the driveway's money shot
+  was the darkest shot in the reel**: "Same morning." pulled the bottom scrim over the just-cleaned concrete for the whole
+  reveal, 61 % of its brightness, darker than the dirty before; result lines did the same to roofs (~60 % up top);
+  (3) **invented facts**: every driveway reel said "8 years of grime. Gone in one morning.", on screen and spoken.
+- Shipped:
+  - **Clean surfaces at full light**: captions and result lines sit on their own plate, no scrim over the after; the scrim
+    leaves completely where no text needs it. drivehd's reveal: mean 95 -> 127 (the before: 131).
+  - **Change a reel after seeing it** (/jobs/<id>/edit): words, one shot, leave a step out; only what's new is uploaded, the last
+    version stays up until the new one is done, 5 changes per reel, none cost a reel.
+  - **Failures that can be fixed**: retry works; a render whose worker died starts again once; the page names the shot that
+    didn't open and leads to swapping it (was "one of the clips" for any crash).
+  - **Honest driveway copy** + surfaces (driveway / patio / walkway / pool deck), new VO take: "Years of grime, gone in one
+    visit. ... Same day." Caption, Google post and review text follow the surface (a fence reel's caption said "Green siding?").
+  - **"Your reel is ready" alert** on the phone (same switch as quote alerts), offered on the waiting page.
+  - **Privacy**: the public quote page carried each job's name (often the customer's address; the form says "Only you see
+    this") in its HTML. Gone. Source clips are only served signed in.
+  - 4:5 feed hook: a pale ghost box under the AFTER card on every unaligned feed cut since run 47 (scrim hole 285 px low).
+  - Changing the style after picking photos keeps the before and after. Shot hints: "10 seconds or more: we use the best part."
+  - Run 50's patch applied (phone colours, best moment of a clip, any subset of process shots).
+- Self-check notes that changed direction: (a) ~10 min: reading the worker before touching the UI found the dead retry; (b)
+  ~25 min: first new VO take couldn't be trimmed for other surfaces (no pause after "grime"), so the line was rewritten to be
+  true of all of them; (c) ~35 min: the edited reel's contact sheet looked fine until the after was measured against its
+  source photo: five runs of looking at sheets had missed it. Measure the pay-off, don't just look.
+- Tests: 584 passed, 1 skipped before the last feed fix (web built, 14 min, 2 workers); after it test_templates + test_golden (197) pass.
+  ElevenLabs: 115 credits, ~245 characters (two takes; the first is unused).
+- Grade: A. The reveal is the product and it was dimmed on every driveway; and the flow now survives a typo and a bad clip. Not
+  higher: still no real customer footage, nothing online.

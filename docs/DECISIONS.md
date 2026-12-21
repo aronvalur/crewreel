@@ -725,3 +725,22 @@ Every run reads this file and follows it. Reverse a decision only with a written
   25 % (before / after); ties go to the earliest. `CREWREEL_NO_MOMENT=1` turns it off.
 - **A repeated clip is never shown under another step's name.** With one of three process shots the reel shows one step,
   not the same clip labelled "Soft wash", "Rinse" and "Detail".
+
+## 2026-12-21 — run 51 (01:13 run)
+- **Nothing dims the after.** Text over the clean surface brings its own plate (captions: captions.js, always >= .35; result line:
+  `#big.plated` + M.resultLine). The scrim is for the hook and the process rail only, and SCRIM_FLOOR is 0 (reverses run
+  36's .3 "for the app's own UI": Instagram and TikTok draw their own). Check a reveal change by measuring the after against
+  its source photo, not by eye on a contact sheet.
+- **Stock copy never states a number or time the crew didn't give** ("8 years", "one morning"). "One visit" / "Same day" stay:
+  true of nearly every job, and editable. VO lines are written to be true of every surface, so nothing needs trimming.
+- **The driveway take is spliced**: .16 s taken out of the comma pause, .4 s added between lines, so split_take (longest pauses)
+  finds the lines. Source: ElevenLabs flow La21nhzXwClXuIu704v8, session qa7h0wkx8ognjOrfCzsO.
+- **Changing a reel is free, 5 times per reel**, same job id and month; a failed job can always be changed. Not offered: another
+  style (its shots differ; make a new reel). The voice still goes quiet on rewritten lines.
+- **Job claim = flock on jobs/<id>/.lock** (released by the kernel when a worker dies), not an O_EXCL file. A job left "rendering"
+  with nobody holding it is queued again once, then fails as "our side". `version` = finished versions; the reel's URLs carry ?v=.
+- **Renders go to jobs/<id>/new/ and replace the reel only when complete** (worker.publish removes outputs the new one lacks).
+- **Reel-ready alerts come from the web server** (instrumentation.ts -> lib/ready.ts, every 5 s, .told per finished version), so
+  local and GitHub renders both ring. It also deletes upload drafts older than 3 days, as the phone does with its own copies.
+- **Job names never leave the app** (public quote page uses the service's name).
+- ElevenLabs: 115 credits.
