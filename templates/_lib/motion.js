@@ -506,6 +506,8 @@ window.M = (() => {
         `<path d='${hole}' fill-opacity='${(1 - k).toFixed(3)}'/></svg>`;
       sc.style.webkitMaskImage = sc.style.maskImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
       sc.style.webkitMaskSize = sc.style.maskSize = '1080px 1920px';
+      // the mask is drawn in page px; the scrim starts lower on a 4:5 feed cut (scrimFit), where the hole sat 285 px under the card
+      sc.style.webkitMaskPosition = sc.style.maskPosition = `0 ${-sc.offsetTop}px`;
       sc.style.webkitMaskRepeat = sc.style.maskRepeat = 'no-repeat';
     }
     Object.assign(ring.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: r + 'px', opacity: k });

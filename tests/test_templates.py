@@ -1087,7 +1087,9 @@ const { chromium } = require('playwright');
       const on = !!ring && getComputedStyle(ring).display !== 'none' && +ring.style.opacity > .9;
       const m = decodeURIComponent(sc.style.maskImage || sc.style.webkitMaskImage || '');
       const R = ring && ring.getBoundingClientRect();
+      const my = parseFloat((m.split('H0ZM')[1] || 'NaN NaN').split(' ')[1]) + parseFloat((sc.style.maskPosition || '0 0').split(' ')[1]) + sc.getBoundingClientRect().top;
       out.push({ t: +t.toFixed(1), on, shown: !!ring && getComputedStyle(ring).display !== 'none', mask: m.includes('<svg'),
+                 dy: R ? Math.round(Math.abs(my - R.top) * 10) / 10 : null,
                  at: R ? Math.abs(parseFloat((m.split('H0ZM')[1] || 'NaN')) - (R.left + parseFloat(ring.style.borderRadius))) < 1.5 : false });
     }
     return out;
@@ -1097,12 +1099,14 @@ const { chromium } = require('playwright');
 
 
 @pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "deck", "windows"])
-def test_peek_cuts_a_hole_in_the_scrim(tpl):
+@pytest.mark.parametrize("frame", ["reel", "feed"])
+def test_peek_cuts_a_hole_in_the_scrim(tpl, frame):
     """Run 47: the scrim (DOM, above every footage layer) halved the clean after in the peek (real stucco: 116 grey on an
-    89 grey wall; the clean wall is 210). While the card is up the scrim has a hole its shape; gone with the card."""
-    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", dict(aligned=False)])
+    89 grey wall; the clean wall is 210). While the card is up the scrim has a hole its shape; gone with the card.
+    Run 51: also on the 4:5 feed cut, whose scrim starts lower (the hole showed as a pale box under the card)."""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", dict(aligned=False, **({"frame": "feed"} if frame == "feed" else {}))])
     r = json.loads(subprocess.run(["node", "-e", SCRIM_HOLE_JS, arg], capture_output=True, text=True, check=True,
                                   cwd=ROOT).stdout)
     full = [f for f in r if f["on"]]
-    assert len(full) > 5 and all(f["mask"] and f["at"] for f in full), full[:3]
+    assert len(full) > 5 and all(f["mask"] and f["at"] and f["dy"] < 1.5 for f in full), full[:3]
     assert all(not f["mask"] for f in r if not f["shown"]), [f for f in r if not f["shown"] and f["mask"]][:3]
