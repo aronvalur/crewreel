@@ -974,15 +974,37 @@ def test_a_caption_never_darkens_the_reveal(aligned):
     assert reveal and all(s[2] == 0 for s in reveal)
 
 
-def test_result_line_scrim_lands_on_the_unaligned_reveal_cut():
-    """Unaligned reveal = a zoom-through cut before -> after that isn't in META.cuts; the result line rises right
-    after it. Its top scrim must come up on that very frame, not ease in over the freshly revealed after."""
-    r = scrim_track("windows", {"aligned": False})
-    extra = [c for c in r["cuts"] if all(abs(c - m) > .05 for m in r["metaCuts"])]
-    assert len(extra) == 1                                        # the before -> after cut, found from the plan
-    c, before, after = next(a for a in r["at"] if a[0] == extra[0])
-    assert before[0] == pytest.approx(r["floor"]) and after[0] == 1
-    assert not [s for s in r["seq"] if r["floor"] + 1e-3 < s[1] < 1 - 1e-3]   # no eases anywhere on this reel
+@pytest.mark.parametrize("tpl", ["house-wash", "roof", "windows", "deck"])
+@pytest.mark.parametrize("aligned", [False, True])
+def test_result_line_brings_a_plate_not_a_scrim_over_the_clean_surface(tpl, aligned):
+    """Run 51: the result line pulled the top scrim over the after for its whole hold (real roof: the clean top half at
+    ~60 %). It sits on a plate now; the plate is up while its words are, covers them, and the frame stays at full light."""
+    js = """
+    const { chromium } = require('playwright');
+    (async () => {
+      const [tpl, params] = JSON.parse(process.argv.at(-1));
+      const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+      await p.addInitScript(x => { window.PARAMS = x; }, params);
+      await p.goto('file://' + tpl);
+      await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+      console.log(JSON.stringify(await p.evaluate(() => {
+        const out = [], e = document.getElementById('big'), sc = document.getElementById('scrim');
+        for (let i = 0; i / 10 < META.duration; i++) { seek(i / 10); const r = e.getBoundingClientRect();
+          const w = [...e.querySelectorAll('.w')];
+          out.push({ t: i / 10, shown: e.style.display !== 'none', word: Math.max(...w.map(x => +getComputedStyle(x).opacity)),
+            on: +e.style.getPropertyValue('--on'), zt: +sc.style.getPropertyValue('--zt'), zb: +sc.style.getPropertyValue('--zb'),
+            left: r.left, right: r.right, wr: Math.max(...w.map(x => x.getBoundingClientRect().right)) }); }
+        return out;
+      })));
+      await b.close();
+    })();"""
+    arg = json.dumps([f"{ROOT}/templates/{tpl}/index.html", {"aligned": aligned, "result": "Ridge to gutter, all of it.\nStreak-free."}])
+    r = json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    up = [s for s in r if s["shown"] and s["word"] > .9]
+    assert len(up) >= 12
+    for s in up:
+        assert s["on"] > .3 and s["zt"] == s["zb"] == 0, s
+        assert s["left"] - 34 == 80 and s["right"] + 34 <= 1000 and s["wr"] <= s["right"] + 8, s
 
 
 # ---- run 44: one zone per step -------------------------------------------------------------------------------------

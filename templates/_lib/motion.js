@@ -426,6 +426,11 @@ window.M = (() => {
     Object.keys(T).forEach(k => { if (T[k] >= e) T[k] = +(T[k] - trim).toFixed(3); });
     return STACK_CUT;
   };
+  // The result line's words + its plate (base.css .plated), which comes up just ahead of them and leaves with them.
+  const resultLine = (el, ws, t, start, end) => {
+    riseWords(ws, t, start, { out: end, outDur: .3 });
+    el.style.setProperty('--on', (outCubic(prog(t, start - .1, start + .25)) * (1 - prog(t, end - .3, end))).toFixed(3));
+  };
   // Unaligned reels: the result line is spoken as the after lands. The stock times were set for the aligned reveal's
   // impact; a photo-only reel cuts ~1.7 s sooner (the line, the thump and the music's drop all came late, over an
   // after that had been on screen for two seconds), and the driveway's "Same day." came .7 s before its cut.
@@ -559,7 +564,8 @@ window.M = (() => {
   // floor of .3 "for the app's own UI" took 15 % off every reveal; IG and TikTok draw their own shade). Text on its own
   // plate or chip (background alpha >= .3) needs no scrim, nor do captions (their plate is a pseudo-element, captions.js:
   // counted as bare text, "Same morning." pulled the bottom scrim over the just-cleaned drive for the whole reveal —
-  // 61 % of its brightness, darker than the dirty before); hooks, result lines and the process rail do. The depth changes on a cut when one falls within 1.2 s
+  // 61 % of its brightness, darker than the dirty before); a result line on the after brings its own
+  // plate too (.plated: the real roof's clean top half played at ~60 %); hooks and the process rail do. The depth changes on a cut when one falls within 1.2 s
   // of the text arriving / leaving (the picture changes there anyway, so the light change is invisible), otherwise
   // it eases in over 0.7 s before the text and out over 0.8 s after it. Gaps under 1.6 s stay dark (no pumping).
   // Templates call M.scrimAt(t) in seek(); the envelope is measured once per layout by seeking the timeline at 10 Hz.
@@ -578,7 +584,7 @@ window.M = (() => {
     const mid = sc ? (sc.getBoundingClientRect().top + sc.getBoundingClientRect().bottom) / 2 : 960;
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), rg = document.createRange();
     for (let n = w.nextNode(); n; n = w.nextNode()) {
-      if (!n.textContent.trim() || !n.parentElement || (sc && sc.contains(n)) || n.parentElement.closest('.cap')) continue;
+      if (!n.textContent.trim() || !n.parentElement || (sc && sc.contains(n)) || n.parentElement.closest('.cap, .plated')) continue;
       const v = vis(n.parentElement);
       if (v.o < .05 || v.plate) continue;
       rg.selectNodeContents(n);
@@ -673,5 +679,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();

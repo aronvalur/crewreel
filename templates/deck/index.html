@@ -153,6 +153,7 @@ const S = M.safe(P);                     // text safe zones: reel (IG/TikTok UI)
 const { $, prog, outExpo, inOutCubic, inOutSine, clamp, show } = M;
 const hookWords = M.words($("hook"), P.hook);
 const bigWords = M.words($("big"), P.result);
+if (!STK) $("big").classList.add("plated");   // over the after itself: its own plate, no scrim on the clean surface
 $("plateK").textContent = P.methodLabel; $("plateV").textContent = P.method;
 $("label").textContent = P.closeLabel;
 for (let i = 0; i < N; i++) {
@@ -305,7 +306,7 @@ window.seek = function (t) {
   if (STK && inRev && window.__stack)                  // stacked: each card keeps its chip through the reveal
     M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * (1 - prog(t, T.reveal - .3, T.reveal)));
 
-  M.riseWords(bigWords, t, RW ? RW.w1 + .15 : TIGHT !== null || (P.noProcess && !P.aligned) ? TC + .7 : W1 + .25, { out: T.reveal, outDur: .3 });
+  M.resultLine($("big"), bigWords, t, RW ? RW.w1 + .15 : TIGHT !== null || (P.noProcess && !P.aligned) ? TC + .7 : W1 + .25, T.reveal);
   $("big").style.display = inRev ? "block" : "none";
   if (STK && inRev && window.__stack) M.stackText($("big"), window.__stack);   // between the cards
 
