@@ -39,7 +39,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const state = job.status === "failed" ? (
     <>
       <p className="error">{again ? "The new version didn't render." : "This reel didn't render."}</p>
-      <p className="muted small">{labels.length ? `We couldn't open ${labels.join(" and ")}. Pick ${labels.length > 1 ? "them" : "it"} again from your phone, or use another shot.`
+      <p className="muted small">{labels.length ? `We couldn't open the ${labels.join(" and ")} shot${labels.length > 1 ? "s" : ""}. Pick ${labels.length > 1 ? "them" : "it"} again from your phone, or use another shot.`
         : job.error || "Something went wrong on our side."}{again && " Your last version is still here."}</p>
       <div className="row">
         {labels.length > 0 && <Link className="btn" href={`/jobs/${job.id}/edit`}>Swap {labels.length > 1 ? "the clips" : "the clip"}</Link>}

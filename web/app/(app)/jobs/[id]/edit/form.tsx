@@ -60,20 +60,19 @@ export default function EditForm({ id, tplId, title: title0, params, feed: feed0
     }
   }
 
-  return (
-    <form onSubmit={submit} style={{ maxWidth: 720 }}>
-      <h1>{failed ? "Fix this reel" : "Change this reel"}</h1>
-      <p className="muted" style={{ marginTop: 6 }}>Change only what you want different. Your other clips are already here.</p>
-
-      <section className="section">
+  // a clip that didn't open is why they're here: shots first then
+  const anyBad = Object.values(current).some(c => c.bad);
+  const wordsPart = (
+      <section key="words" className="section">
         <h2>Words</h2>
         <p className="muted small">Leave a line blank to use the suggestion. The voiceover reads the suggested lines, so a line you rewrite shows on screen and the voice stays quiet there.</p>
         <div className="stack">
           <Words tpl={tpl} text={text} onText={setText} surfaceId={surface} onSurface={setSurface} />
         </div>
       </section>
-
-      <section className="section">
+  );
+  const shotsPart = (
+      <section key="shots" className="section">
         <h2>Shots</h2>
         <p className="muted small">Swap any clip or photo for a better one.</p>
         <div className="slots">
@@ -87,6 +86,14 @@ export default function EditForm({ id, tplId, title: title0, params, feed: feed0
           ))}
         </div>
       </section>
+  );
+
+  return (
+    <form onSubmit={submit} style={{ maxWidth: 720 }}>
+      <h1>{failed ? "Fix this reel" : "Change this reel"}</h1>
+      <p className="muted" style={{ marginTop: 6 }}>Change only what you want different. Your other clips are already here.</p>
+
+      {anyBad ? [shotsPart, wordsPart] : [wordsPart, shotsPart]}
 
       <section className="section stack">
         <label className="field"><span>Job name</span>

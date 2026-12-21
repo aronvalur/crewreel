@@ -605,7 +605,7 @@ def test_change_limits_and_no_needless_renders(server):
     assert call(base, "POST", "/api/drafts", {"for": jid})[0] == 409
     f.write_text(json.dumps({**j, "edits": 5, "status": "failed", "version": 0, "bad": ["after"]}))   # a failed job can always be fixed
     html = urllib.request.urlopen(f"{base}/jobs/{jid}").read().decode()
-    assert "open After" in html.replace("<!-- -->", "") and f"/jobs/{jid}/edit" in html
+    assert "open the After shot" in html.replace("<!-- -->", "") and f"/jobs/{jid}/edit" in html
     d2 = call(base, "POST", "/api/drafts", {"for": jid})[1]["id"]
     put(base, d2, "after", "x.jpg", b"ok")
     assert call(base, "PATCH", f"/api/jobs/{jid}", {"draft": d2})[0] == 200
