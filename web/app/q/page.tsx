@@ -1,7 +1,7 @@
 // Public quote page: where the reel's link lands. Proof first (recent before/after frames), then a
 // short form a homeowner can finish on a phone in under a minute.
 import type { Metadata } from "next";
-import { getProfile, listJobs } from "@/lib/store";
+import { getProfile, hasReel, listJobs } from "@/lib/store";
 import { SERVICES, SERVICE_FOR } from "@/lib/leads";
 import QuoteForm from "./form";
 import Work from "./work";
@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function QuotePage({ searchParams }: { searchParams: Promise<{ r?: string }> }) {
   const { r } = await searchParams;
   const [p, jobs] = await Promise.all([getProfile(), listJobs()]);
-  const done = jobs.filter(j => j.status === "done");
+  const done = jobs.filter(hasReel);
   const ref = done.find(j => j.id === r);
   const work = (ref ? [ref, ...done.filter(j => j !== ref)] : done).slice(0, 6);
   const initial = (p.business || "?").trim()[0]?.toUpperCase() || "?";
@@ -39,7 +39,7 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
       {work.length > 0 && (
         <section aria-label="Recent work">
           <p className="q-k">Recent work</p>
-          <Work items={work.map(j => ({ id: j.id, title: j.title }))} />
+          <Work items={work.map(j => ({ id: j.id, title: SERVICE_FOR[j.template] || "Recent job", v: j.version || 1 }))} />
         </section>
       )}
 

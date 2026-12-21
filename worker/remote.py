@@ -14,7 +14,7 @@ import json, os, time, urllib.error, urllib.parse, urllib.request
 
 API = os.environ.get("GITHUB_API", "https://api.github.com")
 WORKFLOW = "render-job.yml"
-OUTPUTS = ("reel.mp4", "poster.jpg", "reel.footage.json", "feed.mp4", "photo.jpg", "photo-feed.jpg")
+OUTPUTS = ("reel.mp4", "poster.jpg", "reel.footage.json", "feed.mp4", "photo.jpg", "photo-feed.jpg", "reel.meta.json")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -85,6 +85,10 @@ class GitHub:
         return self._req("POST", f"/actions/workflows/{WORKFLOW}/dispatches", {"ref": self.ref, "inputs": inputs})
 
 
+def size_of(path):
+    return os.path.getsize(path) if os.path.exists(path) else None
+
+
 def tag_for(job):
     return f"job-{job['id']}"
 
@@ -93,8 +97,14 @@ def ship(gh, job_dir, job, params_file):
     """Upload the job's clips + params and start the render. Returns the remote record for job.json."""
     tag = tag_for(job)
     rel = gh.release(tag) or gh.create_release(tag, f"Crewreel render job {job['id']} (temporary, auto-deleted)")
-    have = {a["name"] for a in rel.get("assets", [])}
     ind = os.path.join(job_dir, "in")
+    if any(a["name"] in ("params.json", "error.txt") or a.get("size", -1) != size_of(os.path.join(ind, a["name"]))
+           for a in rel.get("assets", [])):
+        # an earlier version of this job (words or a clip have changed since), or a half-sent clip: start clean.
+        # Only an upload that was cut off between clips carries on from where it was.
+        gh.delete_release(rel)
+        rel = gh.create_release(tag, rel.get("body") or "")
+    have = {a["name"] for a in rel.get("assets", [])}
     for f in sorted(os.listdir(ind)):
         if f not in have and not f.endswith(".part"):
             gh.upload(rel, os.path.join(ind, f))
@@ -105,26 +115,27 @@ def ship(gh, job_dir, job, params_file):
 
 
 def poll(gh, job_dir, job, timeout_s=45 * 60):
-    """-> ("done", None) | ("failed", message) | ("waiting", None). Cleans up the release when finished."""
+    """-> ("done", None) | ("failed", message) | ("broke", log tail) | ("waiting", None). Cleans up the release when
+    finished. "broke" = the render itself failed: the worker works out why (worker.failure)."""
     rel = gh.release(job["remote"]["tag"])
     if rel is None:
-        return "failed", "The render server lost this job. Please submit it again."
+        return "failed", "The render server lost this job. Try again."
     assets = {a["name"]: a for a in rel.get("assets", [])}
     if "error.txt" in assets:
         p = os.path.join(job_dir, "render.log")
         gh.download(assets["error.txt"], p)
         gh.delete_release(rel)
-        tail = open(p, errors="replace").read()[-600:]
-        if "missing footage" in tail:
-            return "failed", "A clip is missing. Upload all the shots and try again."
-        return "failed", "We couldn't read one of the clips. Try re-exporting it from your phone's camera roll."
+        with open(p, errors="replace") as f:
+            return "broke", f.read()[-600:]
     if "reel.mp4" in assets and "poster.jpg" in assets:
         for name in OUTPUTS:
             if name in assets:
                 gh.download(assets[name], os.path.join(job_dir, name))
+            elif os.path.exists(os.path.join(job_dir, name)):
+                os.remove(os.path.join(job_dir, name))       # left over from the version this one replaces
         gh.delete_release(rel)
         return "done", None
     if time.time() - job["remote"].get("shippedAt", time.time()) > timeout_s:
         gh.delete_release(rel)
-        return "failed", "Rendering took too long. Please submit it again."
+        return "failed", "Rendering took too long. Try again."
     return "waiting", None

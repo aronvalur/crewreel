@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listJobs, getProfile, type Job } from "@/lib/store";
+import { hasReel, listJobs, getProfile } from "@/lib/store";
 import { templateById } from "@/lib/templates";
 import { statusText } from "@/lib/status";
 import { usage } from "@/lib/plan";
@@ -41,8 +41,8 @@ export default async function Home() {
         <div className="grid">
           {jobs.map(j => (
             <Link key={j.id} href={`/jobs/${j.id}`} className="reel">
-              {j.status === "done" ? (
-                <div className="thumb"><img src={`/api/files/${j.id}/poster.jpg`} alt="" /></div>
+              {hasReel(j) ? (
+                <div className="thumb"><img src={`/api/files/${j.id}/poster.jpg?v=${j.version || 1}`} alt="" /></div>
               ) : (
                 <div className="thumb empty">{statusText(j)}</div>
               )}
@@ -51,7 +51,7 @@ export default async function Home() {
                 <p className="muted small">
                   {templateById(j.template)?.title} · {new Date(j.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                 </p>
-                {j.status === "done" && <p className="muted small">{statusText(j)}</p>}
+                {hasReel(j) && <p className="muted small">{statusText(j)}</p>}
               </div>
             </Link>
           ))}

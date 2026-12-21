@@ -108,3 +108,73 @@ def test_unaligned_poster_is_the_made_before_after_not_a_reel_frame(tmp_path):
     worker.make_poster(str(out), "roof", str(tmp_path / "p.jpg"))
     p = cv2.imread(str(tmp_path / "p.jpg"))
     assert p.shape[:2] == (960, 540) and p[200, 270, 1] > 150 and p[700, 270].max() < 30
+
+
+# ---- run 51: jobs come back (retry, a changed line or shot), workers die, clips don't open ----
+def store(tmp_path, monkeypatch, jid="20261221-dddd0001", **kw):
+    monkeypatch.syspath_prepend(f"{ROOT}/worker")
+    import worker
+    monkeypatch.setattr(worker, "DATA", str(tmp_path))
+    d = tmp_path / "jobs" / jid
+    (d / "in").mkdir(parents=True)
+    (d / "job.json").write_text(json.dumps({**dict(id=jid, createdAt="x", status="queued", template="driveway"), **kw}))
+    return worker, d, lambda: json.loads((d / "job.json").read_text())
+
+
+def test_a_job_can_be_queued_again(tmp_path, monkeypatch):
+    """'Try again' set the job back to queued but the first claim's lock file stayed: it waited forever."""
+    worker, d, job = store(tmp_path, monkeypatch)
+    for _ in range(2):
+        j = worker.claim_next()
+        assert j and worker.claim_next() is None         # held: nobody else takes it
+        worker.unlock(j["id"])
+
+
+def test_a_dead_workers_job_is_started_again_once(tmp_path, monkeypatch):
+    worker, d, job = store(tmp_path, monkeypatch, status="rendering", stage="Composing frames")
+    hold = subprocess.Popen([sys.executable, "-c", "import fcntl,sys,time\nf=open(sys.argv[1],'a')\nfcntl.flock(f,2)\nprint('x',flush=True)\ntime.sleep(60)",
+                             str(d / ".lock")], stdout=subprocess.PIPE)
+    hold.stdout.readline()
+    worker.recover()
+    assert job()["status"] == "rendering"                # its worker is alive
+    hold.kill(); hold.wait()
+    worker.recover()
+    assert job()["status"] == "queued" and job()["tries"] == 1
+    (d / "job.json").write_text(json.dumps({**job(), "status": "rendering"}))
+    worker.recover()                                     # it killed the worker twice: stop, say so
+    assert job()["status"] == "failed" and "our side" in job()["error"]
+
+
+def test_recover_leaves_remote_renders_alone(tmp_path, monkeypatch):
+    worker, d, job = store(tmp_path, monkeypatch, status="rendering", remote={"tag": "job-x"})
+    worker.recover()
+    assert job()["status"] == "rendering"
+
+
+def test_failure_names_the_clip_that_does_not_open(tmp_path, monkeypatch):
+    import numpy as np, cv2
+    worker, d, job = store(tmp_path, monkeypatch)
+    cv2.imwrite(str(d / "in" / "before.jpg"), np.full((64, 36, 3), 90, np.uint8))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=108x192:r=30:d=1", "-pix_fmt", "yuv420p",
+                    str(d / "in" / "action1.mp4")], check=True)
+    (d / "in" / "after.mov").write_bytes((d / "in" / "action1.mp4").read_bytes()[:3000])     # cut off while copying
+    assert worker.unreadable(str(d / "in")) == ["after"]
+    assert worker.failure(str(d), "Traceback ...")["bad"] == ["after"]
+    os.remove(d / "in" / "after.mov")
+    f = worker.failure(str(d), "Traceback ...")
+    assert f["bad"] == [] and "our side" in f["error"]   # every clip opens: don't blame the contractor's phone
+
+
+def test_new_version_replaces_every_output_and_a_failed_one_replaces_nothing(tmp_path, monkeypatch):
+    worker, d, job = store(tmp_path, monkeypatch, version=1)
+    for n in ("reel.mp4", "poster.jpg", "photo.jpg", "feed.mp4"):
+        (d / n).write_text("old")
+    res = worker.render(job())                           # no clips: render.py fails
+    assert res["status"] == "failed" and res["version"] == 1
+    assert (d / "reel.mp4").read_text() == "old" and not (d / "new").exists()
+    new = d / "new"; new.mkdir()
+    for n in ("reel.mp4", "poster.jpg", "photo.jpg"):
+        (new / n).write_text("new")
+    worker.publish(str(new), str(d))
+    assert (d / "reel.mp4").read_text() == "new" and (d / "photo.jpg").read_text() == "new"
+    assert not (d / "feed.mp4").exists() and not new.exists()   # the old feed cut doesn't match the new reel

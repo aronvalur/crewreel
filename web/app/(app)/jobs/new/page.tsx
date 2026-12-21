@@ -1,61 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { TEMPLATES, type Slot } from "@/lib/templates";
+import { TEMPLATES } from "@/lib/templates";
 import { keepClip, keptClips, forgetClips } from "@/lib/keep";
-import Camera from "./camera";
-import { sendClip } from "@/lib/send";
-
-const mb = (n: number) => n < 100 * 1024 ? "<0.1 MB" : (n / 1024 / 1024).toFixed(n > 10 * 1024 * 1024 ? 0 : 1) + " MB";
-
-function SlotInput({ slot, file, ghost, onPick }: { slot: Slot; file?: File; ghost?: File; onPick: (f?: File) => void }) {
-  const [filming, setFilming] = useState(false);
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!file) return setUrl(null);
-    const u = URL.createObjectURL(file);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [file]);
-  const isVideo = file?.type.startsWith("video/") || /\.(mov|mp4|m4v|webm|mkv)$/i.test(file?.name || "");
-  // Same rules the renderer's footage check uses (render/ingest.py), said before the upload, not after.
-  const [meta, setMeta] = useState<{ dur: number; w: number; h: number } | null>(null);
-  useEffect(() => setMeta(null), [file]);
-  // Chrome / Android can't show a HEIC (iPhone) photo in an <img>; the renderer reads it fine, so say so, no broken icon
-  const [noPreview, setNoPreview] = useState(false);
-  useEffect(() => setNoPreview(false), [file]);
-  const notes: string[] = [];
-  if (meta && isVideo) {
-    if (slot.min && meta.dur > 0 && meta.dur < slot.min * .8)
-      notes.push(`${meta.dur.toFixed(1)} s: needs ~${slot.min} s, will play slow-mo`);
-    if (meta.w > meta.h * 1.1) notes.push("Sideways: we'll crop it to vertical");
-    if (Math.min(meta.w, meta.h) > 0 && Math.min(meta.w, meta.h) < 700) notes.push("Low resolution: will look soft");
-  }
-  return (
-    <>
-    {filming && <Camera slot={slot} ghost={ghost} onClose={() => setFilming(false)}
-      onDone={f => { setFilming(false); onPick(f); }} />}
-    <label className={`drop${file ? " filled" : ""}`}>
-      <input type="file" accept={slot.kind === "video" ? "video/*" : "video/*,image/*"}
-        onChange={e => onPick(e.target.files?.[0])} />
-      <div className="pv">
-        {url ? (isVideo ? <video src={url + "#t=0.5"} muted playsInline preload="metadata"
-          onLoadedMetadata={e => { const v = e.currentTarget; setMeta({ dur: v.duration, w: v.videoWidth, h: v.videoHeight }); }} /> : noPreview ? "Photo added" : <img src={url} alt="" onError={() => setNoPreview(true)} />) : "9:16"}
-      </div>
-      <div>
-        <b>{slot.label}</b>{slot.optional && <span className="muted small"> · optional</span>}
-        <p className="muted small">{file ? `${file.name} · ${mb(file.size)}` : slot.hint}</p>
-        {notes.map(n => <p key={n} className="small warn">⚠ {n}</p>)}
-      </div>
-      <span className="drop-acts">
-        <button type="button" className="btn sm" onClick={e => { e.preventDefault(); setFilming(true); }}>
-          {file ? "Refilm" : "Film"}</button>
-        <span className="btn ghost sm">{file ? "Change" : "Choose"}</span>
-      </span>
-    </label>
-    </>
-  );
-}
+import { sendAll } from "@/lib/send";
+import SlotInput from "../slot";
+import Words from "../words";
 
 // the job-name example follows the job (was "Driveway, Kópavogur" on every template)
 const JOB_NOUN: Record<string, string> = { driveway: "Driveway", "house-wash": "House wash", roof: "Roof", windows: "Windows", deck: "Deck" };
@@ -76,9 +26,16 @@ export default function NewReel() {
   // clips stay on the phone between visits (film the before on arrival, the after when done)
   useEffect(() => {
     let alive = true;
-    keptClips(tplId, tpl.slots.map(s => s.name)).then(k => { if (alive && Object.keys(k).length) setFiles(k); });
+    keptClips(tplId, tpl.slots.map(s => s.name)).then(k => { if (alive && Object.keys(k).length) setFiles(prev => ({ ...k, ...prev })); });
     return () => { alive = false; };
   }, [tplId]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // another style after picking: the before and after are the same job, so they come along (the steps differ per style)
+  function restyle(id: typeof tplId) {
+    const both = Object.fromEntries(["before", "after"].filter(s => files[s]).map(s => [s, files[s]]));
+    Object.entries(both).forEach(([s, f]) => { keepClip(id, s, f); keepClip(tplId, s); });   // moved, not copied: a copy would turn up in a later job
+    setFiles(both);
+    setTplId(id);
+  }
   const pick = (slot: string, f?: File) => { setFiles(prev => ({ ...prev, [slot]: f })); keepClip(tplId, slot, f); };
 
   // Clips go up one by one in resumable chunks (lib/send.ts): a dropped signal on site retries from
@@ -101,13 +58,7 @@ export default function NewReel() {
         draft.current = (await d.json()).id as string;
       }
       const id = draft.current;
-      const todo = tpl.slots.filter(s => files[s.name]).map(s => ({ slot: s, file: files[s.name]! }));
-      const total = todo.reduce((n, t) => n + t.file.size, 0) || 1;
-      let done = 0;
-      for (const t of todo) {
-        await sendClip(id, t.slot.name, t.file, loaded => setProgress((done + loaded) / total), setNote);
-        done += t.file.size;
-      }
+      await sendAll(id, tpl.slots.filter(s => files[s.name]).map(s => ({ slot: s.name, file: files[s.name]! })), setProgress, setNote);
       const r = await fetch("/api/jobs", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ draft: id, template: tpl.id, title, fields: text, feed, surface: surface?.id }),
@@ -146,7 +97,7 @@ export default function NewReel() {
         <div className="choices">
           {TEMPLATES.map(t => (
             <label key={t.id} className="choice">
-              <input type="radio" name="template" checked={t.id === tplId} onChange={() => { setTplId(t.id); setFiles({}); }} />
+              <input type="radio" name="template" checked={t.id === tplId} onChange={() => restyle(t.id)} />
               <b>{t.title}</b>
               <p className="muted small" style={{ marginTop: 4 }}>{t.length} · {t.blurb}</p>
             </label>
@@ -177,22 +128,7 @@ export default function NewReel() {
               onChange={e => setTitle(e.target.value)} />
             <small>Only you see this.</small>
           </label>
-          {tpl.surfaces && (
-            <label className="field"><span>What did you wash?</span>
-              <select value={surface?.id} onChange={e => setSurfaceId(e.target.value)}>
-                {tpl.surfaces.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-              </select>
-              <small>Sets the suggested opening line and method below.</small>
-            </label>
-          )}
-          {tpl.fields.map(f => (
-            <label key={tpl.id + f.name} className="field"><span>{f.label}</span>
-              <textarea rows={2} maxLength={f.max}
-                placeholder={(surface && (f.name === "hook" || f.name === "method") ? surface[f.name] : f.placeholder)} value={text[f.name] || ""}
-                onChange={e => setText(prev => ({ ...prev, [f.name]: e.target.value }))} />
-              {f.hint && <small>{f.hint}</small>}
-            </label>
-          ))}
+          <Words tpl={tpl} text={text} onText={setText} surfaceId={surface?.id} onSurface={setSurfaceId} />
         </div>
       </section>
 

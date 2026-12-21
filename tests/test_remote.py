@@ -171,7 +171,9 @@ def test_ship_failure_requeues(tmp_path, monkeypatch):
     d = setup_job(tmp_path, monkeypatch)
     worker.remote_step(gh)
     job = json.loads((d / "job.json").read_text())
-    assert job["status"] == "queued" and not (d / ".lock").exists()
+    assert job["status"] == "queued"
+    assert worker.claim_next()["id"] == d.name                       # free to be taken again
+    worker.unlock(d.name)
 
 
 def test_lost_release_fails_the_job(tmp_path, monkeypatch):
@@ -197,3 +199,35 @@ def test_feed_version_travels_with_the_job(tmp_path, monkeypatch):
     worker.remote_step(gh)
     assert json.loads(jf.read_text())["status"] == "done"
     assert (d / "feed.mp4").read_bytes() == b"F" * 500
+
+
+def test_a_changed_reel_ships_its_new_clip(tmp_path, monkeypatch):
+    """The second version of a job uploads what's in the folder now, also when an earlier try left a release behind."""
+    fake = FakeGitHub()
+    gh = remote.GitHub("o/r", "t0k", api=f"http://127.0.0.1:{fake.port}")
+    d = setup_job(tmp_path, monkeypatch)
+    worker.remote_step(gh)                                             # first try, never collected
+    (d / "in" / "after.mp4").write_bytes(b"NEW" * 900)
+    jf = d / "job.json"; j = json.loads(jf.read_text()); j.pop("remote")
+    jf.write_text(json.dumps({**j, "status": "queued", "version": 1, "params": {"hook": "New words."}}))
+    (d / "feed.mp4").write_bytes(b"old feed")
+    worker.remote_step(gh)
+    rel = fake.rel(d.name)
+    blob = {a["name"]: fake.blobs[a["id"]] for a in rel["assets"]}
+    assert blob["after.mp4"] == b"NEW" * 900 and json.loads(blob["params.json"])["hook"] == "New words."
+    for name in ("reel.mp4", "poster.jpg"):
+        fake.add_asset(rel["id"], name, b"V2" * 50)
+    worker.remote_step(gh)
+    job = json.loads(jf.read_text())
+    assert job["status"] == "done" and job["version"] == 2 and not (d / "feed.mp4").exists()
+
+
+def test_remote_failure_names_the_clip(tmp_path, monkeypatch):
+    fake = FakeGitHub()
+    gh = remote.GitHub("o/r", "t0k", api=f"http://127.0.0.1:{fake.port}")
+    d = setup_job(tmp_path, monkeypatch)                               # every "clip" is random bytes
+    worker.remote_step(gh)
+    fake.add_asset(fake.rel(d.name)["id"], "error.txt", b"moov atom not found\n")
+    worker.remote_step(gh)
+    job = json.loads((d / "job.json").read_text())
+    assert job["status"] == "failed" and "after" in job["bad"] and not job["remote"]

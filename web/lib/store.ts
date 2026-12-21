@@ -26,6 +26,12 @@ export type Job = {
   finishedAt?: string;
   hints?: Record<string, Hint[]>;     // slot -> re-shoot hints from ingest
   feed?: boolean;                     // also render a 4:5 feed version (feed.mp4)
+  version?: number;                   // finished versions so far (worker); > 0 = there is a reel to show, whatever the status
+  edits?: number;                     // times the contractor changed it (lib/edit.ts)
+  queuedAt?: string;                  // when it last joined the queue (createdAt stays the job's date)
+  bad?: string[];                     // slots the renderer couldn't open (failed jobs)
+  tries?: number;                     // worker's own restarts after a crash
+  remote?: unknown;                   // worker/remote.py's hand-off record while it renders on GitHub
 };
 
 export type Profile = {
@@ -40,6 +46,9 @@ export type Profile = {
 export const DEFAULT_PROFILE: Profile = {
   business: "", area: "", url: "", accent: "#7FD1FF", cta: "Get a free quote",
 };
+
+// A finished reel exists: also while a changed version renders, or after that one failed (the last one stays up).
+export const hasReel = (j: Job) => j.status === "done" || (j.version || 0) > 0;
 
 const jobsDir = () => path.join(DATA, "jobs");
 export const jobDir = (id: string) => path.join(jobsDir(), safeId(id));

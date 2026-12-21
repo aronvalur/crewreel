@@ -3,9 +3,10 @@
 //   CREWREEL_PLAN=starter|pro          default starter (trials get Starter's allowance)
 //   CREWREEL_ENFORCE_LIMITS=1          refuse new reels past the allowance (switch on with Stripe)
 // Without enforcement the app still shows usage, so nobody is surprised the day it's switched on.
-// A reel counts when it's queued; failed renders and re-renders don't (not the contractor's fault).
+// A reel counts when it's queued; a job that never rendered doesn't (not the contractor's fault), and changing a
+// finished reel (lib/edit.ts) is still the same reel.
 // Months are calendar months in UTC.
-import type { Job } from "./store";
+import { hasReel, type Job } from "./store";
 
 export const PLANS = {
   starter: { name: "Starter", reels: 8, price: 49 },
@@ -23,7 +24,7 @@ export function usage(jobs: Job[], now = new Date()): Usage {
   const y = now.getUTCFullYear(), m = now.getUTCMonth();
   const start = Date.UTC(y, m, 1), next = Date.UTC(y, m + 1, 1);
   const used = jobs.filter(j => {
-    if (!["queued", "rendering", "done"].includes(j.status)) return false;
+    if (!["queued", "rendering"].includes(j.status) && !hasReel(j)) return false;
     const t = Date.parse(j.createdAt);
     return t >= start && t < next;
   }).length;

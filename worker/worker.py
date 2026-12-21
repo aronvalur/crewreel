@@ -7,14 +7,18 @@
 Job store layout (shared with web/lib/store.ts):
   $CREWREEL_DATA/profile.json
   $CREWREEL_DATA/jobs/<id>/job.json, in/<slot>.<ext>  ->  reel.mp4, poster.jpg, render.log
+A job can come back (retry after a failure, or the contractor changed a line or a shot): each new version renders in
+new/ and only replaces the finished reel once it is complete, so there is always a reel to post.
 """
-import argparse, json, os, subprocess, sys, time
+import argparse, fcntl, json, os, shutil, subprocess, sys, time
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.abspath(os.environ.get("CREWREEL_DATA", os.path.join(ROOT, "data")))
 TEMPLATES = {"driveway", "house-wash", "roof", "windows", "deck"}
+PHOTO_EXT = (".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif")
+OUTPUTS = ("poster.jpg", "photo.jpg", "photo-feed.jpg", "feed.mp4", "reel.footage.json", "reel.meta.json", "reel.mp4")
 POSTER_AT = {"driveway": 9.9, "house-wash": 10.6, "roof": 9.5, "windows": 8.5, "deck": 8.6}   # split at 50 % / sweep mid-wall / rinse mid-roof / blade mid-glass
 
 # render.py prints these as it moves through the pipeline -> what the contractor sees
@@ -45,25 +49,112 @@ def write(path, data):
     os.replace(tmp, path)
 
 
-def claim_next():
-    """Oldest queued job, claimed with an O_EXCL lock so two workers never take the same one."""
+LOCKS = {}          # job id -> open file holding the job's flock (this process works on it)
+MAX_TRIES = 2       # a render that dies with its worker (restart, out of memory) is started again once
+
+
+def lock(jid):
+    """True if this process now holds the job. flock, not an O_EXCL file: the kernel drops it when the worker dies,
+    and a finished job can be queued again (the O_EXCL file stayed behind, so 'Try again' waited forever)."""
+    if jid in LOCKS:
+        return False
     try:
-        ids = os.listdir(jobs_dir())
+        f = open(os.path.join(jobs_dir(), jid, ".lock"), "a")
     except OSError:
-        return None
-    queued = []
-    for i in ids:
-        j = read(os.path.join(jobs_dir(), i, "job.json"))
-        if j and j.get("status") == "queued":
-            queued.append(j)
-    for j in sorted(queued, key=lambda j: j["createdAt"]):
-        lock = os.path.join(jobs_dir(), j["id"], ".lock")
-        try:
-            os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
-        except FileExistsError:
+        return False
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return False
+    LOCKS[jid] = f
+    return True
+
+
+def unlock(jid):
+    f = LOCKS.pop(jid, None)
+    if f:
+        f.close()
+
+
+def all_jobs():
+    try:
+        ids = sorted(os.listdir(jobs_dir()))
+    except OSError:
+        return []
+    return [j for j in (read(os.path.join(jobs_dir(), i, "job.json")) for i in ids) if j and j.get("id")]
+
+
+def claim_next():
+    """Oldest queued job, locked so two workers never take the same one (unlock() when done with it)."""
+    for j in sorted((j for j in all_jobs() if j.get("status") == "queued"), key=lambda j: j.get("queuedAt") or j["createdAt"]):
+        if not lock(j["id"]):
             continue
-        return j
+        cur = read(os.path.join(jobs_dir(), j["id"], "job.json"), j)   # another worker may have finished it meanwhile
+        if cur.get("status") == "queued":
+            return cur
+        unlock(j["id"])
     return None
+
+
+def recover():
+    """Jobs left 'rendering' by a worker that died (nobody holds their lock) go back in the queue, once."""
+    for j in all_jobs():
+        if j.get("status") != "rendering" or j.get("remote") or not lock(j["id"]):
+            continue
+        jf = os.path.join(jobs_dir(), j["id"], "job.json")
+        cur = read(jf, j)
+        if cur.get("status") == "rendering" and not cur.get("remote"):
+            tries = cur.get("tries", 0) + 1
+            if tries >= MAX_TRIES:
+                cur.update(status="failed", stage=None, tries=0, error=OUR_SIDE, finishedAt=now())
+            else:
+                cur.update(status="queued", stage=None, tries=tries)
+            write(jf, cur)
+            print(f"worker: {j['id']} was left half-rendered -> {cur['status']}", flush=True)
+        unlock(j["id"])
+
+
+OUR_SIDE = "Something went wrong on our side. Your clips are safe: try again."
+UNREADABLE = "We couldn't open one of the clips."
+
+
+def unreadable(ind):
+    """Slots whose file can't be opened at all, so a failed job names the clip to swap instead of 'one of the clips'."""
+    bad = []
+    for f in sorted(os.listdir(ind)) if os.path.isdir(ind) else []:
+        slot, ext = os.path.splitext(f)
+        path = os.path.join(ind, f)
+        try:
+            if ext.lower() in PHOTO_EXT:
+                from PIL import Image
+                try:
+                    import pillow_heif
+                    pillow_heif.register_heif_opener()
+                except ImportError:
+                    if ext.lower() in (".heic", ".heif"):
+                        continue                          # can't judge it here
+                try:
+                    with Image.open(path) as im:
+                        im.load()
+                except Exception:
+                    bad.append(slot)
+            elif ext.lower() != ".part":
+                r = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-frames:v", "1", "-vf", "scale=16:16", "-f", "rawvideo",
+                                    "-pix_fmt", "gray", "-"], capture_output=True, timeout=60)
+                if len(r.stdout) < 256:
+                    bad.append(slot)
+        except (ImportError, FileNotFoundError, subprocess.TimeoutExpired):
+            continue                                      # no PIL / ffmpeg on this box: no verdict
+    return bad
+
+
+def failure(d, log_tail):
+    """What the contractor reads when a render failed: {error, bad: [slots to swap]}."""
+    if "missing footage" in log_tail:
+        return {"error": "A clip is missing. Add it and try again.", "bad": []}
+    bad = unreadable(os.path.join(d, "in"))
+    return {"error": UNREADABLE if bad else OUR_SIDE, "bad": bad}
 
 
 def build_params(job):
@@ -94,12 +185,15 @@ def render(job):
         write(jf, cur)
         return cur
 
-    update(status="rendering", stage="Preparing footage", startedAt=now())
+    update(status="rendering", stage="Preparing footage", startedAt=now(), error=None, bad=[])
     if job.get("template") not in TEMPLATES:
         return update(status="failed", error="Unknown reel style.", finishedAt=now())
     pfile = os.path.join(d, "params.json")
     write(pfile, build_params(job))
-    out = os.path.join(d, "reel.mp4")
+    new = os.path.join(d, "new")            # the reel being made; the last finished one stays up until it's complete
+    shutil.rmtree(new, ignore_errors=True)
+    os.makedirs(new)
+    out = os.path.join(new, "reel.mp4")
     cmd = [sys.executable, os.path.join(ROOT, "render/render.py"), os.path.join(ROOT, "templates", job["template"]),
            os.path.join(d, "in"), out, "--params", pfile]
     if os.environ.get("CREWREEL_MAX_SECONDS"):
@@ -120,27 +214,38 @@ def render(job):
     rc = proc.wait()
     log.close()
     if rc != 0 or not os.path.exists(out):
-        tail = open(os.path.join(d, "render.log")).read()[-600:]
-        msg = "We couldn't read one of the clips. Try re-exporting it from your phone's camera roll."
-        if "missing footage" in tail:
-            msg = "A clip is missing. Upload all the shots and try again."
-        return update(status="failed", error=msg, finishedAt=now())
+        tail = open(os.path.join(d, "render.log"), errors="replace").read()[-600:]
+        shutil.rmtree(new, ignore_errors=True)
+        return update(status="failed", stage=None, tries=0, finishedAt=now(), **failure(d, tail))
 
-    make_poster(out, job["template"], os.path.join(d, "poster.jpg"))
+    make_poster(out, job["template"], os.path.join(new, "poster.jpg"))
     # before|after photo (4:3, render.py): the Google Business post's image
     # and its 4:5 side-by-side version for a Facebook / Instagram photo post
     for src, dst in (("reel.still.jpg", "photo.jpg"), ("reel.still45.jpg", "photo-feed.jpg")):
-        if os.path.exists(os.path.join(d, src)):
-            os.replace(os.path.join(d, src), os.path.join(d, dst))
+        if os.path.exists(os.path.join(new, src)):
+            os.replace(os.path.join(new, src), os.path.join(new, dst))
     if job.get("feed"):
         # 4:5 feed post: same job, text re-flowed for the feed crop. Optional extra; the reel stands on its own.
         update(stage="Making the 4:5 feed version")
-        feed = os.path.join(d, "feed.mp4")
+        feed = os.path.join(new, "feed.mp4")
         with open(os.path.join(d, "render-feed.log"), "w") as flog:
             r = subprocess.run([*cmd[:4], feed, *cmd[5:], "--frame", "feed"], stdout=flog, stderr=flog)
         if r.returncode != 0 and os.path.exists(feed):
             os.remove(feed)
-    return update(status="done", stage=None, hints=hints_for(out), finishedAt=now())
+    hints = hints_for(out)
+    publish(new, d)
+    return update(status="done", stage=None, tries=0, hints=hints, finishedAt=now(), version=(read(jf, job).get("version") or 0) + 1)
+
+
+def publish(new, d):
+    """The finished version replaces the last one: every output, and none left over from it (a feed cut that wasn't
+    asked for this time). The reel goes last."""
+    for name in OUTPUTS:
+        if os.path.exists(os.path.join(new, name)):
+            os.replace(os.path.join(new, name), os.path.join(d, name))
+        elif os.path.exists(os.path.join(d, name)):
+            os.remove(os.path.join(d, name))
+    shutil.rmtree(new, ignore_errors=True)
 
 
 def make_poster(out, template, dest):
@@ -172,11 +277,8 @@ def remote_step(gh):
     """Ship every newly queued job, collect every finished one. Returns True if anything happened."""
     import remote
     busy = False
-    try:
-        ids = sorted(os.listdir(jobs_dir()))
-    except OSError:
-        return False
-    for i in ids:
+    recover()
+    for i in [j["id"] for j in all_jobs()]:
         d = os.path.join(jobs_dir(), i)
         jf = os.path.join(d, "job.json")
         j = read(jf)
@@ -188,9 +290,11 @@ def remote_step(gh):
         busy = True
         cur = read(jf, j)
         if state == "done":
-            cur.update(status="done", stage=None, hints=hints_for(os.path.join(d, "reel.mp4")), finishedAt=now())
+            cur.update(status="done", stage=None, remote=None, hints=hints_for(os.path.join(d, "reel.mp4")), finishedAt=now(),
+                       version=(cur.get("version") or 0) + 1)
         else:
-            cur.update(status="failed", error=err, finishedAt=now())
+            cur.update(status="failed", stage=None, remote=None, finishedAt=now(),
+                       **(failure(d, err) if state == "broke" else {"error": err, "bad": []}))
         write(jf, cur)
         print(f"worker: {i} -> {cur['status']} (remote)", flush=True)
     job = claim_next()
@@ -201,11 +305,12 @@ def remote_step(gh):
         if job.get("template") not in TEMPLATES:
             cur = read(jf, job); cur.update(status="failed", error="Unknown reel style.", finishedAt=now())
             write(jf, cur)
+            unlock(job["id"])
             return busy
         pfile = os.path.join(d, "params.json")
         write(pfile, build_params(job))
         cur = read(jf, job)
-        cur.update(status="rendering", stage="Uploading to the render machine", startedAt=now())
+        cur.update(status="rendering", stage="Uploading to the render machine", startedAt=now(), error=None, bad=[], remote=None)
         write(jf, cur)
         try:
             rec = remote.ship(gh, d, job, pfile)
@@ -213,10 +318,11 @@ def remote_step(gh):
             print(f"worker: ship {job['id']} failed: {e}", flush=True)
             cur.update(status="queued", stage=None)
             write(jf, cur)
-            os.remove(os.path.join(d, ".lock"))
+            unlock(job["id"])
             return busy
         cur.update(stage="Rendering (about 5 minutes)", remote=rec)
         write(jf, cur)
+        unlock(job["id"])
         print(f"worker: {job['id']} shipped to {rec['host']} ({rec['tag']})", flush=True)
     return busy
 
@@ -239,10 +345,14 @@ def main():
                 return
             time.sleep(2 if busy else 15)
     while True:
+        recover()
         job = claim_next()
         if job:
             print(f"worker: rendering {job['id']} ({job['template']})", flush=True)
-            res = render(job)
+            try:
+                res = render(job)
+            finally:
+                unlock(job["id"])
             print(f"worker: {job['id']} -> {res['status']}", flush=True)
         if args.once:
             return

@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { existsSync } from "fs";
 import path from "path";
-import { getJob, getProfile, saveJob, jobDir } from "@/lib/store";
+import { getJob, getProfile, hasReel, saveJob, jobDir } from "@/lib/store";
+import { canEdit, editsLeft } from "@/lib/edit";
 import { templateById } from "@/lib/templates";
 import { caption, gbpPost, reviewText } from "@/lib/caption";
 import { statusText } from "@/lib/status";
@@ -16,7 +18,7 @@ async function retry(form: FormData) {
   "use server";
   const job = await getJob(String(form.get("id")));
   if (job && job.status === "failed") {
-    await saveJob({ ...job, status: "queued", error: undefined, stage: undefined });
+    await saveJob({ ...job, status: "queued", queuedAt: new Date().toISOString(), error: undefined, stage: undefined, remote: undefined, tries: 0 });
     revalidatePath(`/jobs/${job.id}`);
   }
 }
@@ -30,33 +32,38 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const profile = await getProfile();
   const hints = groupHints(job.hints, tpl?.slots || []);
 
-  if (job.status !== "done") {
-    return (
-      <div style={{ maxWidth: 560 }} className="stack">
-        <h1>{job.title}</h1>
-        {job.status === "failed" ? (
-          <>
-            <p className="error">This reel didn&apos;t render.</p>
-            <p className="muted small">{job.error || "Something went wrong on our side."}</p>
-            <form action={retry}><input type="hidden" name="id" value={job.id} />
-              <button className="btn" type="submit">Try again</button></form>
-          </>
-        ) : (
-          <>
-            <p className="muted">{statusText(job)}. Usually two to three minutes. You can leave this page; the reel will be on your Reels page.</p>
-            <div className="bar"><i style={{ width: job.status === "queued" ? "4%" : stagePct(job.stage) }} /></div>
-            <Poll id={job.id} status={job.status} stage={job.stage || ""} />
-          </>
-        )}
+  const reel = hasReel(job);
+  const again = reel && job.status !== "done";          // a changed version: the last one stays up until it's ready
+  const labels = (job.bad || []).map(b => tpl?.slots.find(x => x.name === b)?.label || b);
+  const state = job.status === "failed" ? (
+    <>
+      <p className="error">{again ? "The new version didn't render." : "This reel didn't render."}</p>
+      <p className="muted small">{labels.length ? `We couldn't open ${labels.join(" and ")}. Pick ${labels.length > 1 ? "them" : "it"} again from your phone, or use another shot.`
+        : job.error || "Something went wrong on our side."}{again && " Your last version is still here."}</p>
+      <div className="row">
+        {labels.length > 0 && <Link className="btn" href={`/jobs/${job.id}/edit`}>Swap {labels.length > 1 ? "the clips" : "the clip"}</Link>}
+        <form action={retry}><input type="hidden" name="id" value={job.id} />
+          <button className={labels.length ? "btn ghost" : "btn"} type="submit">Try again</button></form>
+        {!labels.length && <Link className="btn ghost" href={`/jobs/${job.id}/edit`}>Change words or shots</Link>}
       </div>
-    );
-  }
+    </>
+  ) : job.status !== "done" ? (
+    <>
+      <p className={again ? "" : "muted"}>{again ? <><b>Making the new version.</b> {statusText(job)}. This one stays up until it&apos;s ready.</>
+        : `${statusText(job)}. Usually two to three minutes. You can leave this page; the reel will be on your Reels page.`}</p>
+      <div className="bar"><i style={{ width: job.status === "queued" ? "4%" : stagePct(job.stage) }} /></div>
+      <Poll id={job.id} status={job.status} stage={job.stage || ""} />
+    </>
+  ) : null;
 
+  if (!reel) return <div style={{ maxWidth: 560 }} className="stack"><h1>{job.title}</h1>{state}</div>;
+
+  const v = `?v=${job.version || 1}`;                     // a new version is a new address, or the browser plays the old reel
   const text = caption(job, profile);
   // 4:3 before|after photo (render/still.py): Google shows post photos 4:3, so the 9:16 poster lost most of itself
-  const photo = existsSync(path.join(jobDir(job.id), "photo.jpg")) ? `/api/files/${job.id}/photo.jpg` : null;
+  const photo = existsSync(path.join(jobDir(job.id), "photo.jpg")) ? `/api/files/${job.id}/photo.jpg${v}` : null;
   // 4:5 side-by-side before|after: the tallest photo a Facebook / Instagram feed shows, for a photo post of the same job
-  const feedPhoto = existsSync(path.join(jobDir(job.id), "photo-feed.jpg")) ? `/api/files/${job.id}/photo-feed.jpg` : null;
+  const feedPhoto = existsSync(path.join(jobDir(job.id), "photo-feed.jpg")) ? `/api/files/${job.id}/photo-feed.jpg${v}` : null;
   const texts: { title: string; note: string; body: string; image?: string; tall?: boolean }[] = [
     { title: "Caption", body: text, image: feedPhoto || undefined, tall: true,
       note: feedPhoto ? "Instagram, Facebook, TikTok. Post it with the reel, or as a photo post with this before/after."
@@ -68,20 +75,25 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   ];
   return (
     <div className="player">
-      <video src={`/api/files/${job.id}/reel.mp4`} poster={`/api/files/${job.id}/poster.jpg`} controls playsInline />
+      <video key={v} src={`/api/files/${job.id}/reel.mp4${v}`} poster={`/api/files/${job.id}/poster.jpg${v}`} controls playsInline />
       <div className="stack">
         <div>
           <h1>{job.title}</h1>
-          <p className="muted" style={{ marginTop: 6 }}>{tpl?.title} · ready to post</p>
+          <p className="muted" style={{ marginTop: 6 }}>{tpl?.title}{!again && " · ready to post"}</p>
         </div>
+        {state && <div className="card stack" role="status">{state}</div>}
         <div className="row">
-          <a className="btn" href={`/api/files/${job.id}/reel.mp4?download`}>Download reel</a>
+          <a className="btn" href={`/api/files/${job.id}/reel.mp4${v}&download`}>Download reel</a>
           {existsSync(path.join(jobDir(job.id), "feed.mp4")) && (
-            <a className="btn ghost" href={`/api/files/${job.id}/feed.mp4?download`}>4:5 feed version</a>
+            <a className="btn ghost" href={`/api/files/${job.id}/feed.mp4${v}&download`}>4:5 feed version</a>
           )}
-          {photo ? <a className="btn ghost" href={`${photo}?download`}>Before/after photo</a>
-                 : <a className="btn ghost" href={`/api/files/${job.id}/poster.jpg?download`}>Poster image</a>}
+          {photo ? <a className="btn ghost" href={`${photo}&download`}>Before/after photo</a>
+                 : <a className="btn ghost" href={`/api/files/${job.id}/poster.jpg${v}&download`}>Poster image</a>}
         </div>
+        {job.status === "done" && canEdit(job) && (
+          <p className="small"><Link href={`/jobs/${job.id}/edit`}>Change the words or a shot</Link>
+            <span className="muted">{editsLeft(job) <= 2 ? ` · ${editsLeft(job)} change${editsLeft(job) > 1 ? "s" : ""} left on this reel` : " · doesn't use up a reel"}</span></p>
+        )}
         {texts.map(t => (
           <div key={t.title} className="card stack">
             <div className="row" style={{ justifyContent: "space-between" }}>
@@ -89,7 +101,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               <CopyButton text={t.body} />
             </div>
             {t.image && (
-              <a href={`${t.image}?download`} className={t.tall ? "photo tall" : "photo"} title="Download the photo">
+              <a href={`${t.image}&download`} className={t.tall ? "photo tall" : "photo"} title="Download the photo">
                 <img src={t.image} alt="Before and after" width={1080} height={t.tall ? 1350 : 810} loading="lazy" />
               </a>
             )}

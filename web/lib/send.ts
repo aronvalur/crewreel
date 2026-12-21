@@ -39,6 +39,17 @@ const online = () => typeof navigator === "undefined" || navigator.onLine !== fa
   ? Promise.resolve()
   : new Promise<void>(r => window.addEventListener("online", () => r(), { once: true }));
 
+// Sends several shots one after the other; onProgress(0..1) over all of them.
+export async function sendAll(id: string, shots: { slot: string; file: File }[], onProgress: (p: number) => void,
+                              onNote?: (s: string) => void) {
+  const total = shots.reduce((n, t) => n + t.file.size, 0) || 1;
+  let done = 0;
+  for (const t of shots) {
+    await sendClip(id, t.slot, t.file, n => onProgress((done + n) / total), onNote);
+    done += t.file.size;
+  }
+}
+
 // Sends `file` as shot `slot` of draft `id`. onProgress(bytesOnServer + bytesInFlight).
 // onNote(text | "") tells the crew what's happening when the signal drops.
 export async function sendClip(id: string, slot: string, file: File, onProgress: (n: number) => void,
