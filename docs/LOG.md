@@ -1188,6 +1188,8 @@
     didn't open and leads to swapping it (was "one of the clips" for any crash).
   - **Honest driveway copy** + surfaces (driveway / patio / walkway / pool deck), new VO take: "Years of grime, gone in one
     visit. ... Same day." Caption, Google post and review text follow the surface (a fence reel's caption said "Green siding?").
+  - **See your words on your own photo before rendering**: opening, method and result line over the picked shots, set by the
+    reel's own template, updated while typing (new and edit form).
   - **"Your reel is ready" alert** on the phone (same switch as quote alerts), offered on the waiting page.
   - **Privacy**: the public quote page carried each job's name (often the customer's address; the form says "Only you see
     this") in its HTML. Gone. Source clips are only served signed in.
@@ -1198,7 +1200,8 @@
   ~25 min: first new VO take couldn't be trimmed for other surfaces (no pause after "grime"), so the line was rewritten to be
   true of all of them; (c) ~35 min: the edited reel's contact sheet looked fine until the after was measured against its
   source photo: five runs of looking at sheets had missed it. Measure the pay-off, don't just look.
-- Tests: 584 passed, 1 skipped before the last feed fix (web built, 14 min, 2 workers); after it test_templates + test_golden (197) pass.
+- Tests: full suite 589 passed, 1 skipped, 1 failed (web built, 14 min, 2 workers); the failure was a 100 ms race in the guided-camera
+  test itself, fixed and passed 3 of 3 after. Cloud CI + sample renders green on f9c3ca6 (before the words preview).
   ElevenLabs: 115 credits, ~245 characters (two takes; the first is unused).
 - Grade: A. The reveal is the product and it was dimmed on every driveway; and the flow now survives a typo and a bad clip. Not
   higher: still no real customer footage, nothing online.

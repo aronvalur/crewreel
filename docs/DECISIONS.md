@@ -742,5 +742,8 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Renders go to jobs/<id>/new/ and replace the reel only when complete** (worker.publish removes outputs the new one lacks).
 - **Reel-ready alerts come from the web server** (instrumentation.ts -> lib/ready.ts, every 5 s, .told per finished version), so
   local and GitHub renders both ring. It also deletes upload drafts older than 3 days, as the phone does with its own copies.
+- **The words preview is the template itself** (web/app/api/preview serves templates/ to signed-in users; params travel in the #hash and
+  only whitelisted text fields are read), never a lookalike in React: one source for type, line breaks and zones. The web box
+  therefore needs the repo's templates/ next to web/ (or CREWREEL_TEMPLATES).
 - **Job names never leave the app** (public quote page uses the service's name).
 - ElevenLabs: 115 credits.

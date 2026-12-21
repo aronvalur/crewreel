@@ -173,6 +173,9 @@ def test_guided_camera_films_keeps_and_sends_clips(server, tmp_path):
       const film = async (n) => {
         await p.locator('.drop').nth(n).locator('.drop-acts .btn:not(.ghost)').click();
         await p.waitForFunction(() => document.querySelector('.cam-view')?.videoWidth > 0);
+        // the ghost is read out of the before clip, a moment after the camera is up
+        const t0 = Date.now(); if (n === 2) await p.waitForSelector('.cam-ghost', { timeout: 6000 }).catch(() => {});
+        out['wait' + n] = Date.now() - t0;
         out['ghost' + n] = await p.locator('.cam-ghost').count();
         await p.click('.cam-rec');
         out['good' + n] = await p.waitForSelector('.cam-time.ok', { timeout: 15000 }).then(() => 1, () => 0);
