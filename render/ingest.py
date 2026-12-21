@@ -4,7 +4,8 @@ Real phone footage breaks naive pipelines in predictable ways. This module fixes
 once, up front, so templates and the compositor only ever see well-behaved clips:
 
   * HDR (iPhone HLG / Dolby Vision, Android PQ)  -> tone-mapped to SDR BT.709
-    (without this, HDR clips come out flat and grey)
+    (white stays white: render/color.py; ffmpeg's own tonemap turned it mid grey)
+  * wide-gamut photos and clips (Display P3)     -> converted to sRGB / BT.709
   * rotation metadata                            -> applied (ffmpeg autorotate)
   * photos with EXIF orientation                 -> transposed upright
   * letterbox / pillarbox bars (screen recordings, re-exports) -> cropped off
@@ -17,15 +18,11 @@ usage: python render/ingest.py <in> <out.mp4|out.png>   (prints the info JSON)
 """
 import json, os, subprocess, sys
 import numpy as np
-try:                       # iPhone photos are HEIC by default; the upload form takes them, so the renderer must read them
-    import pillow_heif
-    pillow_heif.register_heif_opener()
-except ImportError:        # pragma: no cover  (requirements.txt has it; without it a .heic upload fails with a clear error)
-    pillow_heif = None
 import cv2
+import color
 
 W, H, FPS = 1080, 1920, 30
-HDR_TRC = {"smpte2084", "arib-std-b67"}
+HDR_TRC = color.HDR_TRC
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".heic")
 
 
@@ -46,7 +43,7 @@ def probe(path):
     dur = float(s.get("duration") or info.get("format", {}).get("duration") or 0)
     return dict(width=w, height=h, rotation=rot, duration=dur,
                 trc=s.get("color_transfer", ""), hdr=s.get("color_transfer", "") in HDR_TRC,
-                matrix=s.get("color_space", ""),
+                matrix=s.get("color_space", ""), primaries=s.get("color_primaries", ""),
                 pix_fmt=s.get("pix_fmt", ""))
 
 
@@ -59,18 +56,11 @@ TO_709 = "scale=out_color_matrix=bt709:out_range=tv"
 
 def input_vf(info):
     """Filters that make ffmpeg read this upload's colour correctly (before any scaling)."""
-    if info.get("hdr"):
-        return tonemap_vf(True)
+    if color.needs_cube(info.get("trc", ""), info.get("primaries", "")):
+        return color.video_vf(info["trc"], info.get("primaries", ""), info.get("matrix", ""))
     if info.get("matrix", "") in ("", "unknown") and max(info["width"], info["height"]) >= 1280:
         return ["setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709"]
     return []
-
-
-def tonemap_vf(hdr):
-    if not hdr:
-        return []
-    return ["zscale=t=linear:npl=100", "format=gbrpf32le", "zscale=p=bt709",
-            "tonemap=hable:desat=0", "zscale=t=bt709:m=bt709:r=tv", "format=yuv420p"]
 
 
 def decode(path, vf, w, h, fps=FPS, limit=None):
@@ -78,7 +68,7 @@ def decode(path, vf, w, h, fps=FPS, limit=None):
     cmd = ["ffmpeg", "-loglevel", "error", "-i", path]
     if limit:
         cmd += ["-t", str(limit)]
-    cmd += ["-vf", ",".join(vf + [f"fps={fps}", f"scale={w}:{h}:flags=bicubic", "format=rgb24"]),
+    cmd += ["-vf", ",".join(color.last(vf + [f"fps={fps}", f"scale={w}:{h}:flags=bicubic"]) + ["format=rgb24"]),
             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
     n = w * h * 3
@@ -468,9 +458,8 @@ class Window:
 
 
 def ingest_image(src, out, fixed_x=None, fit=False):
-    from PIL import Image, ImageOps
-    im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
-    a = np.asarray(im)
+    from PIL import Image
+    im = a = color.load_photo(src)
     x0, y0, x1, y1 = detect_bars([a])
     a = a[y0:y1, x0:x1]
     framed = fit and fixed_x is None and should_frame(a.shape[1], a.shape[0])
@@ -530,7 +519,7 @@ def ingest_image(src, out, fixed_x=None, fit=False):
     k = min(2.0, 1 / s) if s < 1 else 1.0
     if k >= 1.25:
         kw, kh = int(round(W * k / 2)) * 2, int(round(H * k / 2)) * 2
-        orig = np.asarray(im)[y0:y1, x0:x1]
+        orig = im[y0:y1, x0:x1]
         big = cv2.resize(orig, (max(kw, round(w * s * k)), max(kh, round(h * s * k))), interpolation=cv2.INTER_AREA)
         bx, by = int(round(ox * kw / W)), int(round(oy * kh / H))
         bx, by = min(bx, big.shape[1] - kw), min(by, big.shape[0] - kh)
@@ -678,8 +667,7 @@ def _still(src, max_seconds=None, pw=360, n=7):
     spread over the clip, so passing things (spray, a swinging boom, a walking crew member) mostly drop out.
     None for portrait footage."""
     if src.lower().endswith(IMAGE_EXT):                         # a photo: its own still, nothing moves
-        from PIL import Image, ImageOps
-        a = np.asarray(ImageOps.exif_transpose(Image.open(src)).convert("RGB"))
+        a = color.load_photo(src)
         x0, y0, x1, y1 = detect_bars([a])
         a = a[y0:y1, x0:x1]
         if a.shape[1] / max(1, a.shape[0]) <= W / H * 1.03:

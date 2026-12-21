@@ -15,7 +15,7 @@ Pipeline
 import argparse, json, os, shutil, subprocess, sys, tempfile, time
 import numpy as np
 import cv2
-from PIL import Image, ImageOps
+from PIL import Image
 
 sys.path.insert(0, os.path.dirname(__file__))
 import align
@@ -26,11 +26,14 @@ import panes
 import people   # run 47: hooks / result lines keep off the crew (busy profiles get half their weight on people)
 import ingest
 import labels
+import color
 import match
+import moment
 import stabilize
 import still as photo
 
 W, H = 1080, 1920
+VIDEO_EXT = (".mp4", ".mov", ".m4v", ".webm", ".mkv")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -70,8 +73,8 @@ class Clip:
     def _open(self):
         if self.proc:
             self.proc.kill()
-        vf = ",".join(self.pre + [f"scale={self.w}:{self.h}:force_original_aspect_ratio=increase:flags=bicubic",
-                                  f"crop={self.w}:{self.h}", f"fps={self.fps}", "format=rgb24"])
+        vf = ",".join(color.last(self.pre + [f"scale={self.w}:{self.h}:force_original_aspect_ratio=increase:flags=bicubic",
+                                             f"crop={self.w}:{self.h}", f"fps={self.fps}"]) + ["format=rgb24"])
         self.proc = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-i", self.path, "-vf", vf,
                                       "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE,
                                      stderr=subprocess.DEVNULL)   # we kill readers early: no 'Broken pipe' spam
@@ -355,7 +358,7 @@ def register_full(report, mezz):
                 return None
             takes.append(Take(r, (cw // 2 * 2, ch // 2 * 2)))
             continue
-        im = np.asarray(ImageOps.exif_transpose(Image.open(r["src"])).convert("RGB"))
+        im = color.load_photo(r["src"])
         x0, y0, x1, y1 = r["crop"]
         t = Take(r, (x1 - x0, y1 - y0))
         t.first = im[y0:y1, x0:x1]
@@ -818,6 +821,16 @@ def main():
     for n, b in burned.items():
         print(f"labels {n}: " + ", ".join(x["text"] for x in b["found"])
               + (f" -> crop {b['crop']}" if b.get("crop") else " -> kept (too big to crop)"))
+    # a crew's clip is 15-60 s and a template reads the first few: hand it the best ones (render/moment.py)
+    for n, p in list(srcs.items()):
+        if os.path.splitext(p)[1].lower() in VIDEO_EXT and not os.environ.get("CREWREEL_NO_MOMENT"):
+            try:
+                cut = os.path.join(work, f"{n}_best" + (".mp4" if p.lower().endswith((".mp4", ".m4v")) else ".mov"))
+                srcs[n], at, why = moment.pick(p, n, cut)
+                if srcs[n] != p:
+                    print(f"moment {n}: {at:.1f} s in ({why})")
+            except Exception as e:                    # never let it sink a render: the clip as it came still works
+                print(f"moment {n}: skipped,", e)
     # landscape before + after: one still window on the same piece of surface in both (not two action crops)
     fixed = {}
     if "before" in srcs and "after" in srcs:
@@ -849,7 +862,7 @@ def main():
     for name, path in srcs.items():
         f = os.path.basename(orig[name])
         ext = os.path.splitext(path)[1]
-        if ext.lower() not in (".mp4", ".mov", ".m4v", ".webm", ".mkv") + ingest.IMAGE_EXT or name in report:
+        if ext.lower() not in VIDEO_EXT + ingest.IMAGE_EXT or name in report:
             continue
         out = os.path.join(mezz, name + (".png" if ext.lower() in ingest.IMAGE_EXT else ".mp4"))
         report[name] = ingest.ingest(path, out, max_seconds=30, fixed_x=fixed.get(name),
