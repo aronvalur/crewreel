@@ -16,8 +16,8 @@ window.Captions = (() => {
     return out;
   };
   // Backdrop strength under a caption from the ground it sits on (P.light: per clip, per band, 85th-pct luma from
-  // render/focus.py). Dark ground: none (the text-shadow is enough). Pale concrete / sunlit siding / sky: a plate
-  // behind the words, up to .6, so white + accent words never read grey-on-grey; never fainter than .35 (a ghost box). Brightest clip counts (the
+  // render/focus.py). Always a plate behind the words (no scrim comes up for a caption, motion.js scrimNeed): .35 on dark
+  // ground (fainter is a ghost box) up to .6 on pale concrete / sunlit siding / sky. Brightest clip counts (the
   // caption can span a cut). Layout read only while the caption is visible.
   const LIGHT_LO = .45, LIGHT_HI = .75, CAPA = .6, CAPA_MIN = .35;
   const backdrop = (y0, y1) => {
@@ -28,7 +28,7 @@ window.Captions = (() => {
       p.forEach((v, i) => { if ((i + 1) * bh > y0 - 30 && i * bh < y1 + 30) L = Math.max(L, v); });
     });
     const k = M.clamp((L - LIGHT_LO) / (LIGHT_HI - LIGHT_LO));
-    return k < .1 ? 0 : CAPA_MIN + (CAPA - CAPA_MIN) * k;
+    return CAPA_MIN + (CAPA - CAPA_MIN) * k;
   };
   const mount = () => {
     root = document.createElement('div');

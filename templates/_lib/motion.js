@@ -555,13 +555,15 @@ window.M = (() => {
   // Scrim follows the text (run 36). The scrim used to sit at full depth for the whole reel, deepened on pale ground
   // even with no text there: the real windows reveal kept 25 % of its brightness along the bottom 20 % (source 132
   // -> 32) with nothing written there, and a driveway's concrete — the cleaned surface itself — lives in the bottom
-  // half. Now each half (top / bottom) is dark only around the text that sits in it, down to SCRIM_FLOOR elsewhere
-  // (a little stays for the app's own UI). Text on its own plate or chip (background alpha >= .3) needs no scrim;
-  // captions, hooks, result lines and the process rail do. The depth changes on a cut when one falls within 1.2 s
+  // half. Now each half (top / bottom) is dark only around the text that sits in it, and gone elsewhere (run 51: a
+  // floor of .3 "for the app's own UI" took 15 % off every reveal; IG and TikTok draw their own shade). Text on its own
+  // plate or chip (background alpha >= .3) needs no scrim, nor do captions (their plate is a pseudo-element, captions.js:
+  // counted as bare text, "Same morning." pulled the bottom scrim over the just-cleaned drive for the whole reveal —
+  // 61 % of its brightness, darker than the dirty before); hooks, result lines and the process rail do. The depth changes on a cut when one falls within 1.2 s
   // of the text arriving / leaving (the picture changes there anyway, so the light change is invisible), otherwise
-  // it eases in over 0.5 s before the text and out over 0.8 s after it. Gaps under 1.6 s stay dark (no pumping).
+  // it eases in over 0.7 s before the text and out over 0.8 s after it. Gaps under 1.6 s stay dark (no pumping).
   // Templates call M.scrimAt(t) in seek(); the envelope is measured once per layout by seeking the timeline at 10 Hz.
-  const SCRIM_FLOOR = .3, SCRIM_DT = .1;
+  const SCRIM_FLOOR = 0, SCRIM_DT = .1;
   let scrimEnv = null, scrimBusy = false;
   const scrimNeed = () => {
     const need = { top: false, bottom: false }, memo = new Map(), sc = $('scrim');
@@ -576,7 +578,7 @@ window.M = (() => {
     const mid = sc ? (sc.getBoundingClientRect().top + sc.getBoundingClientRect().bottom) / 2 : 960;
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), rg = document.createRange();
     for (let n = w.nextNode(); n; n = w.nextNode()) {
-      if (!n.textContent.trim() || !n.parentElement || (sc && sc.contains(n))) continue;
+      if (!n.textContent.trim() || !n.parentElement || (sc && sc.contains(n)) || n.parentElement.closest('.cap')) continue;
       const v = vis(n.parentElement);
       if (v.o < .05 || v.plate) continue;
       rg.selectNodeContents(n);
@@ -621,7 +623,7 @@ window.M = (() => {
         if (a <= SCRIM_DT) k = 1;
         else {
           const c = cuts.filter(c => c >= a - 1.2 && c <= a + 1e-6).pop();
-          k = c !== undefined ? (t >= c - 1e-6 ? 1 : 0) : inOutSine((t - (a - .5)) / .5);
+          k = c !== undefined ? (t >= c - 1e-6 ? 1 : 0) : inOutSine((t - (a - .7)) / .7);
         }
       } else {
         const c = cuts.find(c => c >= b - SCRIM_DT - 1e-6 && c <= b + 1.2);   // samples are 0.1 s: a cut at the text's end counts

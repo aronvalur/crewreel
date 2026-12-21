@@ -749,18 +749,18 @@ def caption_backdrop(tpl, light):
     return json.loads(out)
 
 
-def test_caption_gets_a_backdrop_only_on_pale_ground():
-    """White captions sit ~2/3 down the frame where the bottom scrim has faded out: on pale concrete they read
-    grey-on-grey (real 'pool' reel). A plate behind the words, strength from the ground under them."""
+def test_caption_sits_on_a_plate_stronger_on_pale_ground():
+    """White captions sit ~2/3 down the frame, no scrim there: on pale concrete they read grey-on-grey (real 'pool'
+    reel). A plate behind the words, strength from the ground under them."""
     pale, dark = [.9] * BINS, [.3] * BINS
     a = caption_backdrop("driveway", {"before": dark, "after": pale})       # brightest clip under the caption counts
     assert a["disp"] == "block" and abs(a["capa"] - .6) < 1e-3
-    assert caption_backdrop("driveway", {"before": dark, "after": dark})["capa"] == 0
-    assert caption_backdrop("driveway", None)["capa"] == 0                  # no measurement: as before
+    assert caption_backdrop("driveway", {"before": dark, "after": dark})["capa"] == .35
+    assert caption_backdrop("driveway", None)["capa"] == .35                # no measurement
     # only the bands the caption sits on count: a bright sky up top doesn't darken a caption over dark ground
     band = lambda y: int(y / 1920 * BINS)
     sky = [.95 if i < band(a["top"]) - 2 else .3 for i in range(BINS)]
-    assert caption_backdrop("driveway", {"before": sky})["capa"] == 0
+    assert caption_backdrop("driveway", {"before": sky})["capa"] == .35
 
 
 def scrim_depth(tpl, light):
@@ -964,13 +964,14 @@ def test_scrim_is_dark_only_around_the_text(tpl, aligned):
                 assert any(t0 - 1e-6 <= c <= t1 + 1e-6 for c in cuts), (t0, v0, v1)
 
 
-@pytest.mark.parametrize("tpl", ["driveway", "house-wash", "roof", "windows", "deck"])
-def test_bottom_scrim_comes_up_for_a_caption(tpl):
-    r = scrim_track(tpl, {}, caption=True)
-    if r["cap"] is None:
-        pytest.skip("no captioned line")
-    at = [s for s in r["seq"] if r["cap"] + .1 <= s[0] <= r["cap"] + .8]
-    assert at and all(s[2] == 1 for s in at)
+@pytest.mark.parametrize("aligned", [False, True])
+def test_a_caption_never_darkens_the_reveal(aligned):
+    """Run 51: "Same morning." has its own plate but counted as bare text, so the bottom scrim came up over the clean
+    driveway for the whole reveal: it played at 61 % brightness, darker than the dirty before it replaced."""
+    r = scrim_track("driveway", {"aligned": aligned}, caption=True)
+    assert r["cap"] is not None and r["floor"] == 0
+    reveal = [s for s in r["seq"] if r["cap"] - .5 <= s[0] <= r["cap"] + 2]
+    assert reveal and all(s[2] == 0 for s in reveal)
 
 
 def test_result_line_scrim_lands_on_the_unaligned_reveal_cut():
