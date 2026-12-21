@@ -6,10 +6,12 @@
    render them with the job's template into footage_cc/real/ (gitignored, never published). Judge: does a real same-spot
    pair register (`registered:` line), does the in-place clean read at phone size, light match, align.arrived /
    people_moved (`ALIGN_DEBUG=1`). First real check of render/people.py on crews other than one window washer.
-2. **Real phone input, round 2** (run 49 found iPhone HEIC photos failed every render): keep probing what a crew's phone
-   actually sends. Still untested: an iPhone HEIC with a depth / gain-map, a Live Photo's .mov pair, Android Ultra HDR JPEG
-   (gain map: base image is SDR, should be fine — check), a 4K60 HDR clip of 30 s+ on the free runner (time / memory),
-   WhatsApp-recompressed photos (1600 px, no EXIF). One fixture each, rendered end to end.
+2. **Real phone input, round 3** (run 50 fixed HDR grey, P3 photos, 4K60 speed, first-seconds-only, partial uploads). Left:
+   (a) a real iPhone HDR clip through color.py: is white right by eye (KNEE)? (b) more than one moment from one long clip: a
+   house wash with a single 60 s clip shows one 4.8 s shot; two or three cuts of it under the same step title would be livelier
+   (moment.best_start for the next-best window, 8+ s apart); (c) before and after moments are picked separately: prefer the pair
+   of windows that lines up; (d) the job form's hints say "3-5 seconds": say "keep filming, we pick the best part";
+   (e) WhatsApp-recompressed photos (1600 px), Ultra HDR JPEG: one fixture each.
 3. Real handheld test of clip registration as soon as any exists (before + after clip of the same wall): parallax, rolling
    shutter, motion blur, someone walking through. `ALIGN_DEBUG=1` prints `holds` and `align final`.
 4. Ads A/B/C with the first real reel: render all three, look at every frame at phone size, listen once; Aron reviews and

@@ -1146,3 +1146,27 @@
 - Grade: A. One visible fix on the one real crew photo, and one real blocker removed from the job -> reel flow (an iPhone
   user's first reel would have failed). Not higher: still no real customer footage, nothing online.
 
+
+## 2026-12-21 — run 50 (00:39 "daily build"; NO PUSH: patch)
+- No uploads in the Project. Claimed NEXT #2 (real phone input, round 2) in the handoff doc.
+- Self-review (what an iPhone really sends, measured, not looked at). Weakest: (1) **every HDR clip came out grey**: diffuse
+  white at 193 of 255 (ffmpeg's hable), and iPhones film HDR by default; (2) **a clip was always used from its first
+  second**: a 30-60 s clip showed the phone coming up, never the spray; (3) a house wash / roof / deck / windows job with
+  only some of its (optional) process shots failed after the whole overlay was drawn: "missing footage: action2".
+- Shipped:
+  - **Real colours from phones** (render/color.py): HDR (HLG, PQ) through one 3D table: mid tones within 2 levels of an SDR
+    camera, clean white 238, highlights roll off. Display P3 photos (every iPhone photo) converted; they were read as sRGB.
+  - **4K60 HDR ingest 5x faster**: 5 s of clip took 103 s, now 20 s (crop, fps and scale run before the colour table).
+  - **Best seconds of a clip** (render/moment.py): clips over 9.5 s are cut, without re-encoding, to the 8 s with the
+    most work held steady (process) or the first calm sharp seconds (before / after). Real 57 s Houston take: 41.7 s in,
+    dirty water running down the wall, instead of the lift standing still.
+  - **Any subset of process shots makes a reel** (M.process): the section is shared by the shots there are, each under its own
+    step name; one shot alone gets 4.8 s and a title without "01".
+- Checked, no change needed: iPhone spatial audio (a second, undecodable `apac` track): ffmpeg takes the AAC one.
+- Limits: HDR was checked on clips made to the BT.2408 standard, not on a real iPhone file (no open one found); the moment
+  picker has seen one real long take plus a synthetic one. A 4K HDR siding job rendered in 504 s here (376 s of it the
+  overlay, 3x slower than usual in this sandbox); before, it was still ingesting after 10 min.
+- Tests: 560 pass, 5 skipped (web built), 13 min with 2 workers; new: test_phone_color (8), test_moment (6), test_partial_process (1, every subset x 4 templates).
+  0 ElevenLabs credits.
+- Grade: A. Two of the three hit nearly every iPhone job; all invisible on the bank, whose photos and clips are plain sRGB and
+  short. Not higher: still no real customer footage, nothing online, no push.

@@ -712,3 +712,16 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - Job-name example follows the job ("Fence, 14 Oak Street"); the surface select is styled like the other fields.
 - 0 ElevenLabs credits.
 
+
+## 2026-12-21 — run 50 (00:39 run)
+- **HDR -> SDR is our own 3D table, not ffmpeg's tonemap** (color.to_srgb). 203 nits = diffuse white (BT.2408). Identity up to
+  linear .6 (code 203), exponential shoulder above: white 238, 400 nits ~ 253. Half per channel (highlights go to white), half
+  by the brightest channel (keeps hue). Written to a per-user temp folder once per machine.
+- **The table runs last** (color.last): crop, fps, scale, then colour. Every decode of an original goes through it (ingest.decode,
+  render.Clip). Add a new decoder of originals only with color.last.
+- **Photos are opened only by color.load_photo** (EXIF, ICC or nclx -> sRGB; a broken profile falls back to the bare pixels).
+- **A clip is trimmed before anything reads it**, by stream copy at a keyframe: quality, HDR tags, rotation and sound stay the
+  phone's, and picture and sound can't drift apart. A later start must beat the clip's own start by 12 % (process) or
+  25 % (before / after); ties go to the earliest. `CREWREEL_NO_MOMENT=1` turns it off.
+- **A repeated clip is never shown under another step's name.** With one of three process shots the reel shows one step,
+  not the same clip labelled "Soft wash", "Rinse" and "Detail".

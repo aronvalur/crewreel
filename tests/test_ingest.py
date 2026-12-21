@@ -412,7 +412,7 @@ def test_iphone_heic_photos_are_read_like_jpegs(tmp_path):
     """iPhones save HEIC by default and the upload form takes .heic; without a decoder every iPhone photo job failed
     at the first Image.open (run 49). Same picture as HEIC and JPEG, rotated by EXIF: same upright pixels."""
     from PIL import Image
-    assert ".heic" in ingest.IMAGE_EXT and ingest.pillow_heif is not None
+    assert ".heic" in ingest.IMAGE_EXT and ingest.color.pillow_heif is not None
     im = Image.new("RGB", (400, 300), (200, 30, 30))
     im.paste((30, 30, 200), (0, 0, 400, 60))                       # blue band along the top
     ex = Image.Exif()
