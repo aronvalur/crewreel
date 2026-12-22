@@ -421,8 +421,11 @@ window.M = (() => {
   const SOLO = 4.8;
   const process = (P, T, slots, ends, steps) => {
     const has = P.noProcess || !P.process ? [] : slots.filter(n => P.process.includes(n));
+    // P.moments (render.py more_moments): a slot holding another moment of a long take in a neighbouring slot is that
+    // slot's step, so it carries its name (Steps merges equal neighbours into one step: one title, two cuts)
+    const nm = n => steps[slots.indexOf((P.moments || {})[n] || n)];
     if (!has.length || has.length === slots.length) {
-      return { src: slots, b: ends.map((e, i) => [i ? ends[i - 1] : T.hook, e]), names: steps };
+      return { src: slots, b: ends.map((e, i) => [i ? ends[i - 1] : T.hook, e]), names: slots.map(nm) };
     }
     const cut = has.length === 1 ? Math.max(0, +(T.action - T.hook - SOLO).toFixed(2)) : 0, b = T.action;
     if (cut) {
@@ -430,7 +433,7 @@ window.M = (() => {
       P.vo = P.vo.map(l => l.at >= b ? Object.assign({}, l, { at: +(l.at - cut).toFixed(2) }) : l);
     }
     const d = (T.action - T.hook) / has.length, at = i => i === has.length ? T.action : +(T.hook + d * i).toFixed(3);
-    return { src: has, b: has.map((_, i) => [at(i), at(i + 1)]), names: has.map(n => steps[slots.indexOf(n)]) };
+    return { src: has, b: has.map((_, i) => [at(i), at(i + 1)]), names: has.map(nm) };
   };
   // the process shot on screen at t: { i, src, s: its start }
   const shotAt = (PR, t) => { let i = 0; while (i < PR.b.length - 1 && t >= PR.b[i][1]) i++; return { i, src: PR.src[i], s: PR.b[i][0] }; };

@@ -84,8 +84,10 @@ const RW = M.regWipe(P, { kind: "surface", at: T.action, w0: T.action + .35, w1:
 const TC = RW ? RW.impact : TIGHT !== null ? T.action + TIGHT : P.noProcess && !P.aligned ? T.action + .6 : T.action + 1.2;                    // unaligned footage: the before -> after cut
 // (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
 M.syncVo(P, T.action, T.reveal, TC);          // unaligned: the result line lands with the after
-window.META = { fps: 30, duration: T.total, sources: M.sourcesFor(P, ["before", "after", "action1"]),
-  cuts: [T.hook, T.action, T.reveal].concat(HELD ? [] : [T.close]), impacts: [P.aligned ? T.action + .05 : TC], vo: P.vo,
+// one long take (render.py more_moments): its second moment takes the action section's second half, a cut on the work
+const A2 = (P.moments || {}).action2 === "action1" && (P.process || []).includes("action2") && !P.noProcess, AM = +((T.hook + T.action) / 2).toFixed(2);
+window.META = { fps: 30, duration: T.total, end: T.close, sources: M.sourcesFor(P, ["before", "after", "action1"].concat(A2 ? ["action2"] : [])),
+  cuts: [T.hook].concat(A2 ? [AM] : [], [T.action, T.reveal]).concat(HELD ? [] : [T.close]), impacts: [P.aligned ? T.action + .05 : TC], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
   poster: P.aligned ? T.action + .86 * (T.reveal - T.action) : RW ? RW.poster : T.reveal - .6,
   sfx: P.aligned ? [{ at: TZ.at - .05, dur: TZ.dur + .15, kind: "surface" },
@@ -127,7 +129,7 @@ window.relayout = () => {                // re-run after web fonts load (overlay
   const el = $("plate"), d = el.style.display;
   el.style.display = "block"; el.style.top = ""; el.style.bottom = "";
   const ph = el.offsetHeight;
-  const z = M.quietZone(M.activity(P, ["action1"]), [[S.t, S.t + ph], [1920 - S.b - ph, 1920 - S.b]]);
+  const z = M.quietZone(M.activity(P, A2 ? ["action1", "action2"] : ["action1"]), [[S.t, S.t + ph], [1920 - S.b - ph, 1920 - S.b]]);
   if (z === 0) { el.style.bottom = "auto"; el.style.top = S.t + "px"; }
   el.style.display = d;
   window.PLATE_ZONE = z;
@@ -161,7 +163,8 @@ window.seek = function (t) {
     if (st) layers.push({ src: "after", ...wide, passes: { r: TZ.r, feather: TZ.feather, strokes: st } });
     layers.push(...PK);
   } else if (t < T.action) {
-    layers.push({ src: "action1", t: t - T.hook + 0.2, zoom: 1.04 });
+    if (A2 && t >= AM) layers.push({ src: "action2", t: t - AM + 0.2, zoom: 1.04 + .02 * prog(t, AM, T.action) });
+    else layers.push({ src: "action1", t: t - T.hook + 0.2, zoom: 1.04 });
   } else if (t < T.reveal) {
     const r = prog(t, T.action, T.reveal);
     if (P.aligned) {

@@ -18,13 +18,13 @@ class Flat:
     def frame(self, t): return np.full((H, W, 3), self.v, np.uint8)
 
 
-def run(tmp_path, frames, overlay=None):
+def run(tmp_path, frames, overlay=None, end=None):
     d = tmp_path / "ov"; d.mkdir(exist_ok=True)
     o = np.zeros((H, W, 4), np.uint8)
     if overlay is not None:
         o[overlay[0]:overlay[1]] = (0, 0, 0, overlay[2])            # a black band at that alpha
     Image.fromarray(o, "RGBA").save(d / "0000.png")
-    plan = {"frames": [{"layers": L, "ov": 0} for L in frames]}
+    plan = {"frames": [{"layers": L, "ov": 0} for L in frames], "meta": {"end": end}}
     return render.composite(str(d), plan, {"before": Flat(90), "after": Flat(170)}, str(tmp_path / "r.mp4"), 30)
 
 
@@ -43,8 +43,24 @@ def test_a_scrim_over_the_after_is_measured(tmp_path):
 def test_dim_counts_and_cards_and_blurred_backdrops_do_not(tmp_path):
     p = run(tmp_path, [[{"src": "after", "t": 0, "dim": .4}]] * 3)
     assert abs(p["after"]["keep"] - .6) < .02                       # a dimmed after is a dimmed pay-off
-    p = run(tmp_path, [[{"src": "after", "t": 0, "blur": 40}, {"src": "before", "t": 0, "box": [100, 100, 980, 900]}]] * 3)
-    assert p == {}                                                  # the end card: its backdrop and tiles aren't the reveal
+    end_card = [[{"src": "after", "t": 0, "blur": 40}, {"src": "before", "t": 0, "box": [100, 100, 880, 800]}]] * 3
+    assert run(tmp_path, end_card, end=0) == {}                     # the end card (META.end on): backdrop and tiles aren't the reveal
+    p = run(tmp_path, end_card)
+    assert "after" not in p                                         # a blurred backdrop never counts
+    assert abs(p["before"]["share"] - 880 * 800 / (1080 * 1920)) < .02 and p["before"]["keep"] > .99
+
+
+def test_stacked_cards_are_measured_with_their_share_of_the_screen(tmp_path):
+    """Run 53: stacked reveals (two cards on a dark ground) weren't measured at all. Each card is its half, with the share of
+    the screen it gets; a plate over part of the after card is counted against it."""
+    cards = [{"color": "#101010"}, {"src": "before", "t": 0, "box": [40, 200, 1000, 700]},
+             {"src": "after", "t": 0, "box": [40, 1000, 1000, 700]}]
+    p = run(tmp_path, [cards] * 6, overlay=(1000, 1175, 160))       # a dark band over the after card's top quarter
+    share = 1000 * 700 / (1080 * 1920)
+    assert abs(p["before"]["share"] - share) < .02 and abs(p["after"]["share"] - share) < .02
+    assert p["before"]["keep"] > .99 and .7 < p["after"]["keep"] < .85 and .2 < p["after"]["covered"] < .3
+    full = run(tmp_path, [[{"src": "after", "t": 0}]] * 3)
+    assert full["after"]["share"] == 1
 
 
 def test_a_wipe_measures_only_the_after_that_shows(tmp_path):

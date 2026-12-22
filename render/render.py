@@ -687,7 +687,7 @@ def composite(frames_dir, plan, clips, out_path, fps, frame="reel"):
         for L in fp["layers"]:
             if "src" in L:
                 last[clip_key(L, clips)] = i
-    pay = Payoff(fps)
+    pay = Payoff(fps, (plan.get("meta") or {}).get("end"))
     for i, fp in enumerate(plan["frames"]):
         acc = np.zeros((H, W, 3), np.float32)
         look = pay.wants(i)
@@ -732,41 +732,46 @@ def composite(frames_dir, plan, clips, out_path, fps, frame="reel"):
 
 
 class Payoff:
-    """How much of its own light each half of the pair keeps on screen: the reveal is the product, and twice it was dimmed
-    by accident (run 51: the driveway's after played at 61 % under a caption's scrim, darker than the dirty before; five runs
-    of contact sheets missed it). Per sampled frame, over the pixels where a full-frame before / after layer is the top
-    footage (cards, wipes in progress, end-card tiles and the end card's blurred backdrop left out): final frame (graphics, plates, dim) vs that layer's own
-    picture. keep = light kept (1 = untouched); covered = share of those pixels darkened by more than 15 % (a text plate's
-    footprint); luma = how bright it is on screen (0-255), so a reveal shown darker than its before stands out. Summarised over each half's on-screen time; render.py prints it and writes it to <reel>.meta.json."""
+    """How much of its own light each half of the pair keeps on screen, and how much of the screen it gets: the reveal is
+    the product, and twice it was dimmed by accident (run 51: the driveway's after played at 61 % under a caption's scrim,
+    darker than the dirty before; five runs of contact sheets missed it). Per sampled frame, over the pixels where a before /
+    after layer is the top footage — full frame, or a card (stacked reveals, in-place cards; run 53) — final frame (graphics,
+    plates, dim) vs that layer's own picture. The end card (from META.end) and blurred backdrops are left out.
+    keep = light kept (1 = untouched); covered = share of those pixels darkened by more than 15 % (a text plate's footprint);
+    luma = how bright it is on screen (0-255), so a reveal shown darker than its before stands out; share = how much of the
+    screen it fills (1 = full frame; a stacked card ~.25). Summarised over each half's on-screen time; render.py prints it
+    and writes it to <reel>.meta.json."""
     STEP, SUB = 3, 4                        # every 3rd frame, every 4th pixel
 
-    def __init__(self, fps):
-        self.fps, self.rows = fps, {"before": [], "after": []}
+    def __init__(self, fps, end=None):
+        self.fps, self.end, self.rows = fps, end, {"before": [], "after": []}
 
     def wants(self, i):
-        self.cur = None
-        return i % self.STEP == 0
+        self.cur = []
+        return i % self.STEP == 0 and (self.end is None or i / self.fps < self.end - 1e-6)
 
     def layer(self, L, img, a):
         name = str(L.get("src", "")).split("@")[0]
         k = self.SUB
         cov = np.broadcast_to(a, (H, W, 1))[::k, ::k, 0]
-        if name in ("before", "after") and "box" not in L and not L.get("blur") and float(np.mean(cov >= .98)) >= .5:
+        # anything on top (a card, a wipe's other half, a shadow) is not the pictures under it
+        self.cur = [(n0, ref, m & (cov < .02), m0) for n0, ref, m, m0 in self.cur]
+        own = cov >= .98
+        if name in ("before", "after") and not L.get("blur") and float(np.mean(own)) >= (.03 if "box" in L else .5):
             ref = img[::k, ::k] / max(1e-3, 1 - float(L.get("dim", 0)))
-            self.cur = (name, ref, cov >= .98)
-        elif self.cur is not None:          # anything on top (a card, a wipe's other half, a shadow) is not this picture
-            name0, ref, m = self.cur
-            self.cur = (name0, ref, m & (cov < .02))
+            self.cur.append((name, ref, own, float(np.mean(own))))
 
     def frame(self, i, acc):
-        if self.cur is None:
-            return
-        name, ref, m = self.cur
-        if m.mean() < .4:
-            return
         y = lambda x: x[..., 0] * .2126 + x[..., 1] * .7152 + x[..., 2] * .0722
-        r, f = y(ref)[m], y(acc[::self.SUB, ::self.SUB])[m]
-        self.rows[name].append((i / self.fps, float(f.mean() / max(r.mean(), 1.0)), float(np.mean(f < .85 * r)), float(f.mean())))
+        best = {}
+        for name, ref, m, m0 in self.cur:
+            if m.mean() < .4 * m0 or (name in best and best[name][0] >= m.mean()):
+                continue
+            best[name] = (m.mean(), ref, m)
+        for name, (share, ref, m) in best.items():
+            r, f = y(ref)[m], y(acc[::self.SUB, ::self.SUB])[m]
+            self.rows[name].append((i / self.fps, float(f.mean() / max(r.mean(), 1.0)), float(np.mean(f < .85 * r)),
+                                    float(f.mean()), float(share)))
 
     def summary(self):
         out = {}
@@ -778,7 +783,8 @@ class Payoff:
             out[name] = dict(secs=round(len(rows) * self.STEP / self.fps, 1), keep=round(float(np.median(keep)), 3),
                              low=round(float(np.percentile(keep, 10)), 3), covered=round(float(np.median(cov)), 3),
                              worst_at=round(rows[worst][0], 2), worst=round(float(keep[worst]), 3),
-                             luma=round(float(np.median([r[3] for r in rows])), 1))
+                             luma=round(float(np.median([r[3] for r in rows])), 1),
+                             share=round(float(np.median([r[4] for r in rows])), 2))
         return out
 
 
@@ -836,6 +842,46 @@ def grab_frame(path, frac):
     return np.frombuffer(b, np.uint8).reshape(H, W, 3) if len(b) == W * H * 3 else None
 
 
+PROCESS_SLOTS = {"house-wash": 3, "roof": 2, "deck": 2, "windows": 2,     # templates whose process section is M.process
+                 "driveway": 2}                                          # one slot in the form; a second moment cuts in halfway
+
+
+def more_moments(srcs, orig, moment_at, slots, work):
+    """Empty process slots take further moments of the nearest long process clip (the one before them, else after), so a
+    job filmed as one long take still cuts between two or three moments of the work. srcs / orig gain the new slots
+    (orig: the crew's own clip). The moments of one clip go in clip order. -> {slot: the slot whose clip it is}."""
+    names = [f"action{i}" for i in range(1, slots + 1)]
+    have = [n for n in names if n in srcs]
+    empty = [n for n in names if n not in srcs]
+    long_ = [n for n in have if moment_at.get(n) is not None and srcs[n] != orig[n]]   # cut by moment.pick: a long clip
+    if not empty or not long_:
+        return {}
+    fills = {}
+    for e in empty:
+        i = names.index(e)
+        before = [n for n in names[:i][::-1] if n in have]
+        after = [n for n in names[i + 1:] if n in have]
+        src = (before[:1] if before and before[0] in long_ else []) or (after[:1] if after and after[0] in long_ else [])
+        if src:
+            fills.setdefault(src[0], []).append(e)
+    out = {}
+    for o, slots_o in fills.items():
+        outs = [os.path.join(work, f"{e}_moment" + os.path.splitext(srcs[o])[1]) for e in slots_o]
+        got = moment.more(orig[o], [moment_at[o]], outs)
+        if not got:
+            print(f"moments {o}: no other moment as good, {o} stays one shot")
+            continue
+        group = sorted([o] + slots_o[:len(got)], key=names.index)
+        clips = sorted([(srcs[o], moment_at[o])] + [(p, t) for p, t, _ in got], key=lambda c: c[1])
+        for n, (p, t) in zip(group, clips):
+            srcs[n], orig[n] = p, orig[o]
+            if n != o:
+                out[n] = o
+        print(f"moments {o}: {len(clips)} cuts of one take at " + ", ".join(f"{t:.1f}" for _, t in clips) + " s -> "
+              + ", ".join(group))
+    return out
+
+
 def find_clip(footage, name):
     for ext in (".mp4", ".mov", ".m4v", ".jpg", ".jpeg", ".png"):
         p = os.path.join(footage, name + ext)
@@ -880,6 +926,7 @@ def main():
         print(f"labels {n}: " + ", ".join(x["text"] for x in b["found"])
               + (f" -> crop {b['crop']}" if b.get("crop") else " -> kept (too big to crop)"))
     # a crew's clip is 15-60 s and a template reads the first few: hand it the best ones (render/moment.py)
+    moment_at = {}
     for n, p in list(srcs.items()):
         if os.path.splitext(p)[1].lower() in VIDEO_EXT and not os.environ.get("CREWREEL_NO_MOMENT"):
             try:
@@ -889,6 +936,17 @@ def main():
                     print(f"moment {n}: {at:.1f} s in ({why})")
             except Exception as e:                    # never let it sink a render: the clip as it came still works
                 print(f"moment {n}: skipped,", e)
+                at = None
+            moment_at[n] = at
+    # one long take, empty process slots: two or three moments of it, cut like an editor would (moment.more)
+    moments = {}
+    if not os.environ.get("CREWREEL_NO_MOMENT"):
+        try:
+            moments = more_moments(srcs, orig, moment_at, PROCESS_SLOTS.get(os.path.basename(os.path.normpath(args.template)), 0), work)
+        except Exception as e:                        # never let it sink a render: one shot per clip still works
+            print("moments: skipped,", e)
+    if moments:
+        params["moments"] = moments
     # landscape before + after: one still window on the same piece of surface in both (not two action crops)
     fixed = {}
     if "before" in srcs and "after" in srcs:
@@ -1303,7 +1361,8 @@ def main():
     payoff = composite(work, plan, clips, silent, fps, args.frame)
     for name, p in payoff.items():
         print(f"payoff: {name} on screen {p['secs']} s, keeps {p['keep']:.0%} of its light (10th pct {p['low']:.0%}, "
-              f"darkest {p['worst']:.0%} at {p['worst_at']} s), {p['covered']:.0%} under plates, shown at luma {p['luma']:.0f}")
+              f"darkest {p['worst']:.0%} at {p['worst_at']} s), {p['covered']:.0%} under plates, shown at luma {p['luma']:.0f}, "
+              f"{p['share']:.0%} of the screen")
     print(f"composite done at {time.time() - t0:.0f}s")
 
     # 4. audio

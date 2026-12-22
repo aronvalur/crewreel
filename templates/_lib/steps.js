@@ -6,10 +6,16 @@
 // Steps.layout(plate, zone, S) inside relayout() while the plate is displayed (one zone for every step), or
 // Steps.layoutSteps(plate, zones, S) for a zone per step (M.plateSteps); Steps.seek(t) every frame, and the plate's
 // opacity times Steps.enter(t) (the column re-enters after a cut that moved it).
+// Neighbouring shots with the same name are one step (two moments of one long take, M.process): one row, one segment.
 window.Steps = (() => {
-  let el, segs, rows, B = [], POS = [], Z = [], plateEl = null;
-  const mount = (names, bounds) => {
-    B = bounds;
+  let el, segs, rows, B = [], POS = [], Z = [], FIRST = [], plateEl = null;
+  const mount = (names0, bounds) => {
+    const names = [];
+    B = []; FIRST = [];
+    names0.forEach((n, i) => {
+      if (i && n === names0[i - 1]) { B[B.length - 1] = [B[B.length - 1][0], bounds[i][1]]; return; }
+      names.push(n); B.push(bounds[i].slice()); FIRST.push(i);
+    });
     el = document.createElement('div');
     el.className = 'steps'; el.id = 'steps'; el.style.setProperty('--n', names.length);
     el.innerHTML = `<div class="st-bar">${names.map(() => '<i><b></b></i>').join('')}</div>
@@ -38,7 +44,7 @@ window.Steps = (() => {
   };
   // one layout per step, measured once; seek() puts the column where the current step wants it
   const layoutSteps = (plate, zones, S) => {
-    plateEl = plate; Z = zones.slice(); POS = [];
+    plateEl = plate; Z = FIRST.map(i => zones[i]); POS = [];
     for (const z of Z) {
       plate.style.top = ''; plate.style.bottom = '';
       layout(plate, z, S);

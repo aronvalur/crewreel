@@ -9,7 +9,7 @@ usage:
                                               # (+ <set>.sheet.jpg contact sheet) and print the pair window /
                                               # alignment / focus lines
 """
-import json, os, subprocess, sys, time
+import json, os, shutil, subprocess, sys, time
 import cv2
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -110,6 +110,9 @@ SETS["sidestep"] = ("house-wash", {})     # derived from siding in fetch() (side
 # the same real siding pair as two handheld landscape clips (handheld()): no real same-spot video pair exists in the bank
 for _n in ("sidingvid", "sidingvid1080", "sidingvid4k"):
     SETS[_n] = ("house-wash", {})
+# a crew that films the job as one long take: the siding pair at phone size + the whole 57 s Houston clip as its only
+# process shot (render.more_moments cuts two or three moments of it into the empty slots)
+SETS["longtake"] = ("house-wash", {})   # derived in fetch() (longtake): not downloaded
 
 
 def get(url, path):
@@ -153,7 +156,17 @@ def fetch():
     handheld("sidingvid", (1280, 720))
     handheld("sidingvid1080", (1920, 1080), walk=.04)
     handheld("sidingvid4k", (3840, 2160))
+    longtake()
     print("bank ->", os.path.join(CC, "bank"))
+
+
+def longtake():
+    o, d = os.path.join(CC, "bank", "longtake"), os.path.join(CC, "bank", "sidinghd")
+    os.makedirs(o, exist_ok=True)
+    for f in os.listdir(d):
+        if f.startswith(("before", "after")):
+            shutil.copy(os.path.join(d, f), os.path.join(o, f))
+    shutil.copy(os.path.join(CC, "raw", "houston.mp4"), os.path.join(o, "action1.mp4"))
 
 
 def phone(long_side=4032):
@@ -248,7 +261,7 @@ def render(names):
                             "--vo-take", os.path.join(ROOT, "assets", "vo", tpl + "_blain.mp3")] + extra,
                            capture_output=True, text=True, env=dict(os.environ, CREWREEL_HOMOG="1"))
         keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
-                                                                    "panes", "window", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered", "payoff"))]
+                                                                    "panes", "window", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered", "payoff", "moment"))]
         print(f"== {name} ({tpl}) rc={r.returncode}", *keep, sep="\n  ")
         if not r.returncode:   # one contact sheet per reel (1 frame/s, two rows): what to look at first
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(out, name + ".mp4"), "-vf",

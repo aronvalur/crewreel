@@ -102,26 +102,78 @@ def best_start(s, starts, seconds, action, fps=FPS):
     return t, v, base
 
 
-def pick(path, name, out, seconds=5.0):
-    """Cut `path` to its best KEEP seconds. -> (path to use, start s, why) — the original path when nothing was cut."""
+_SCANS = {}
+
+
+def _scanned(path):
+    """(probe info, cut points, scan) of a clip, once per clip (pick and more share it). None: too short to cut."""
+    if path in _SCANS:
+        return _SCANS[path]
     info = ingest.probe(path)
-    dur = info["duration"]
-    if not info["width"] or dur <= KEEP + SLACK:
-        return path, 0.0, "short"
-    keys = [t for t in keyframes(path) if t <= max(0, dur - KEEP)] or [0.0]
-    if keys[0] > .05:
-        keys = [0.0] + keys
-    w = 160
-    h = max(16, int(round(w * info["height"] / info["width"] / 2)) * 2)
-    fr = [cv2.cvtColor(np.ascontiguousarray(f), cv2.COLOR_RGB2GRAY).astype(np.float32)
-          for f in ingest.decode(path, ingest.input_vf(info), w, h, fps=FPS, limit=SCAN_MAX)]
-    if len(fr) < 20:
-        return path, 0.0, "too few frames"
-    action = name.startswith("action")
-    t, v, v0 = best_start(scan(fr), keys, seconds, action)
+    dur, res = info["duration"], None
+    if info["width"] and dur > KEEP + SLACK:
+        keys = [t for t in keyframes(path) if t <= max(0, dur - KEEP)] or [0.0]
+        if keys[0] > .05:
+            keys = [0.0] + keys
+        w = 160
+        h = max(16, int(round(w * info["height"] / info["width"] / 2)) * 2)
+        fr = [cv2.cvtColor(np.ascontiguousarray(f), cv2.COLOR_RGB2GRAY).astype(np.float32)
+              for f in ingest.decode(path, ingest.input_vf(info), w, h, fps=FPS, limit=SCAN_MAX)]
+        res = (info, keys, scan(fr)) if len(fr) >= 20 else (info, keys, None)
+    _SCANS[path] = res
+    return res
+
+
+def _cut(path, info, t, out):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t + .01 if t else 0:.3f}", "-i", path, "-t", f"{KEEP:g}", "-map", "0:v:0", "-map", "0:a:0?",
                     "-c", "copy", "-avoid_negative_ts", "make_zero", out], check=True)
     got = ingest.probe(out)
-    if got["duration"] < KEEP - 1.5 or (got["width"], got["height"], got["trc"]) != (info["width"], info["height"], info["trc"]):
+    return got["duration"] >= KEEP - 1.5 and (got["width"], got["height"], got["trc"]) == (info["width"], info["height"], info["trc"])
+
+
+def pick(path, name, out, seconds=5.0):
+    """Cut `path` to its best KEEP seconds. -> (path to use, start s, why) — the original path when nothing was cut."""
+    sc = _scanned(path)
+    if sc is None:
+        return path, 0.0, "short"
+    info, keys, s = sc
+    if s is None:
+        return path, 0.0, "too few frames"
+    action = name.startswith("action")
+    t, v, v0 = best_start(s, keys, seconds, action)
+    if not _cut(path, info, t, out):
         return path, 0.0, "cut failed"                         # an odd container: better the whole clip than a broken one
     return out, t, f"{v:.2f} vs {v0:.2f} at the start"
+
+
+APART = 8.0                # s between two moments of one clip: closer, the second cut reads as a jump cut
+AS_GOOD = .6               # a further moment scores at least this share of the best one
+
+
+def more(path, taken, outs, seconds=3.0):
+    """Further moments of one long process clip, for the process slots the crew left empty (a house wash filmed as one
+    60 s take showed a single 4.8 s shot: real edits cut to the work two or three times). Each starts APART s or more
+    from every moment already used (taken: start times), scores AS_GOOD of the best or better, and is cut like pick's.
+    -> [(path, start s, score)] in clip order, at most len(outs); [] for a clip too short or too uneven."""
+    sc = _scanned(path)
+    if sc is None or sc[2] is None:
+        return []
+    info, keys, s = sc
+    k = int(round(seconds * FPS))
+    cand = [(t, score(s, int(round(t * FPS)), int(round(t * FPS)) + k, True)) for t in keys
+            if int(round(t * FPS)) + k <= len(s["cam"])]
+    if not cand:
+        return []
+    top = max(v for _, v in cand)
+    got, used = [], list(taken)
+    for t, v in sorted(cand, key=lambda c: -c[1]):
+        if len(got) == len(outs) or v < AS_GOOD * top:
+            break
+        if all(abs(t - u) >= APART for u in used):
+            used.append(t)
+            got.append((t, v))
+    res = []
+    for (t, v), out in zip(sorted(got), outs):
+        if _cut(path, info, t, out):
+            res.append((out, t, v))
+    return res

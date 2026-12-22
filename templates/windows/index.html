@@ -102,7 +102,7 @@ const TC = RW ? RW.impact : TIGHT !== null ? T.action + TIGHT : P.noProcess && !
 // (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
 const TAGS_OUT = P.aligned ? W1 - .1 : W1 + .7;   // after a cut the AFTER tag needs a moment to be read
 M.syncVo(P, T.action, T.reveal, TC);          // unaligned: the result line lands with the after
-window.META = { fps: 30, duration: T.total, sources: M.sourcesFor(P, ["before", "after"].concat(PR.src)),
+window.META = { fps: 30, duration: T.total, end: T.close, sources: M.sourcesFor(P, ["before", "after"].concat(PR.src)),
   cuts: PR.b.map(b => b[0]).concat([T.action, T.reveal]).concat(HELD ? [] : [T.close]), impacts: [P.aligned ? W1 - .05 : TC], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
   poster: P.aligned ? (NP > 1 ? W0 + Math.floor(NP / 2) * STAG + BD * .5 : W0 + .55 * SPAN) : RW ? RW.poster : T.reveal - .6,
