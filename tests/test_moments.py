@@ -133,3 +133,13 @@ def test_before_and_after_windows_are_picked_on_the_same_spot(tmp_path):
     a2 = tmp_path / "after_a.mp4"
     pan_clip(a2, [(100, 0, 20)], 20, seed=3)
     assert moment.pair_starts(str(b), str(a2)) == {}
+
+
+def test_real_siding_pan_pairs_on_the_spot_the_after_shows():
+    """The bank's sidingpan (real siding photos re-filmed handheld; the before first holds 10 s on another part of the
+    wall). Paired, the reel cleans it in place (registered); picked alone it compared two different parts of the wall."""
+    d = os.path.join(ROOT, "footage_cc", "bank", "sidingpan")
+    if not os.path.exists(os.path.join(d, "before.mp4")):
+        pytest.skip("real bank not fetched (scripts/realbank.py fetch)")
+    got = moment.pair_starts(os.path.join(d, "before.mp4"), os.path.join(d, "after.mp4"))
+    assert 9.5 <= got.get("before", 0) <= 17, got

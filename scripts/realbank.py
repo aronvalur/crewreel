@@ -113,6 +113,9 @@ for _n in ("sidingvid", "sidingvid1080", "sidingvid4k"):
 # a crew that films the job as one long take: the siding pair at phone size + the whole 57 s Houston clip as its only
 # process shot (render.more_moments cuts two or three moments of it into the empty slots)
 SETS["longtake"] = ("house-wash", {})   # derived in fetch() (longtake): not downloaded
+# the siding clips again, but the before first holds 10 s on another part of the wall (a crew walking along it): picked
+# alone, the before's calm window is that other part; moment.pair_starts picks the one the after shows (run 53)
+SETS["sidingpan"] = ("house-wash", {})  # derived in fetch() (sidingpan): not downloaded
 
 
 def get(url, path):
@@ -157,7 +160,28 @@ def fetch():
     handheld("sidingvid1080", (1920, 1080), walk=.04)
     handheld("sidingvid4k", (3840, 2160))
     longtake()
+    sidingpan()
     print("bank ->", os.path.join(CC, "bank"))
+
+
+def sidingpan():
+    d, o = os.path.join(CC, "bank", "sidingvid"), os.path.join(CC, "bank", "sidingpan")
+    os.makedirs(o, exist_ok=True)
+    enc = ["-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-r", "30", "-pix_fmt", "yuv420p"]
+    other = os.path.join(o, "_other.mp4")                    # another part of the wall: its lower left, closer
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "1", "-i", os.path.join(d, "before.mp4"), "-t", "10", "-vf",
+                    "crop=iw*0.4:ih*0.4:0:ih*0.55,scale=1280:720,setsar=1"] + enc + [other], check=True)
+    for slot, parts in (("before", [other, os.path.join(d, "before.mp4"), os.path.join(d, "before.mp4")]),
+                        ("after", [os.path.join(d, "after.mp4")] * 2)):
+        lst = os.path.join(o, "_" + slot + ".txt")
+        open(lst, "w").write("".join(f"file '{p}'\n" for p in parts))
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst] + enc + [os.path.join(o, slot + ".mp4")],
+                       check=True)
+        os.remove(lst)
+    os.remove(other)
+    for f in os.listdir(d):
+        if f.startswith("action"):
+            shutil.copy(os.path.join(d, f), os.path.join(o, f))
 
 
 def longtake():

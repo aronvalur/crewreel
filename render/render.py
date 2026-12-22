@@ -928,7 +928,7 @@ def main():
     # a crew's clip is 15-60 s and a template reads the first few: hand it the best ones (render/moment.py)
     moment_at, paired = {}, {}
     vid = lambda n: n in srcs and os.path.splitext(srcs[n])[1].lower() in VIDEO_EXT
-    if vid("before") and vid("after") and not os.environ.get("CREWREEL_NO_MOMENT"):
+    if vid("before") and vid("after") and not os.environ.get("CREWREEL_NO_MOMENT") and not os.environ.get("CREWREEL_NO_PAIR"):
         try:                                          # long clips of one wall: windows on the same spot (moment.pair_starts)
             paired = moment.pair_starts(srcs["before"], srcs["after"])
         except Exception as e:
