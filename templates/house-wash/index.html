@@ -33,18 +33,18 @@ const DEF = {
   url: "crewreel.app/q/valur", hook: "Green siding?\n*One* visit.",
   steps: ["Soft wash", "Low-pressure rinse", "Detail"],
   method: "Low-pressure soft wash. Safe on siding, tough on algae.",
-  result: "Same day.\nNo damage.",
+  result: "Clean again.\nSame day.",
   // detail push-ins aim at P.focus (where the clean-up shows most); fx/fy here are only the fallback
   details: [{ label: "Up close", fx: .3, fy: .62 }, { label: "Clean to the edges", fx: .65, fy: .45 }],
   vo: [
-    { field: "hook", at: 0.3, text: "This house hadn't been washed in years." },
+    { field: "hook", at: 0.3, text: "Look what one wash does." },
     { field: "method", at: 2.9, text: "Low-pressure soft wash. Safe on siding, tough on algae." },
-    { field: "result", at: 11.5, text: "Same day. No damage." },     // after the rinse lands (impact 11.2), with the big line
+    { field: "result", at: 11.5, text: "Same day." },     // after the rinse lands (impact 11.2), with the big line
     { at: 17.3, text: "Get a free quote at the link." }
   ]
 };
 // The surface the crew washed (job form): its own opening line and method; the stock take still fits each one —
-// "This house hadn't been washed in years." is true of any house wall; a fence drops "This house" (skip: 2);
+// "Look what one wash does." (run 52 take) is true of any surface, fences included;
 // "Safe on siding" is cut off the method line wherever the wall isn't siding (keep: 3 -> "Low-pressure soft wash.")
 const SURFACES = {
   siding: {},
@@ -53,7 +53,7 @@ const SURFACES = {
   brick:  { hook: "Stained brick?\n*One* visit.", method: "Low-pressure soft wash. Safe on brick, tough on algae.",
             vo: { method: { keep: 3 } } },
   fence:  { hook: "Grimy fence?\n*One* visit.", method: "Low-pressure soft wash. Safe on fences, tough on algae.",
-            vo: { hook: { skip: 2 }, method: { keep: 3 } } },
+            vo: { method: { keep: 3 } } },
 };
 M.surface(DEF, SURFACES, (window.PARAMS || {}).surface);
 const P = Object.assign({}, DEF, window.PARAMS || {});

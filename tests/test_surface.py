@@ -53,7 +53,7 @@ def test_fence_reel_says_fence_and_keeps_its_voice():
     seen = " | ".join(on_screen({"surface": "fence"}))
     assert "Grimy fence?" in seen and "siding" not in seen.lower()
     v = vo({"surface": "fence"})
-    assert not v["hook"].get("mute") and v["hook"]["skip"] == 2          # "hadn't been washed in years."
+    assert not v["hook"].get("mute") and "skip" not in v["hook"]          # "Look what one wash does." (run 52 take)
     assert not v["method"].get("mute") and v["method"]["keep"] == 3      # "Low-pressure soft wash."
     assert not v["result"].get("mute")
 
@@ -63,7 +63,7 @@ def test_house_walls_keep_the_house_line_and_drop_siding_from_the_method(surface
     seen = " | ".join(on_screen({"surface": surface}))
     assert "siding" not in seen.lower() and surface in seen.lower()
     v = vo({"surface": surface})
-    assert not v["hook"].get("mute") and "skip" not in v["hook"]          # a house wall: "This house ..." is true
+    assert not v["hook"].get("mute") and "skip" not in v["hook"]          # "Look what one wash does." fits every surface
     assert not v["method"].get("mute") and v["method"]["keep"] == 3
 
 
@@ -101,13 +101,33 @@ def test_driveway_lines_hold_for_every_surface_and_invent_no_numbers(surface):
 
 
 def test_trimmed_stock_take_says_only_the_true_part():
-    """On the real house-wash take: the fence hook plays from "Hadn't" (caption capitalised), the method line stops
-    after "wash." in its sentence pause."""
+    """On the real house-wash take (run 52: "Look what one wash does." opens every surface, fences included): the fence
+    hook plays whole, the method line stops after "wash." in its sentence pause."""
     lines = [dict(l) for l in template_meta(HW, {"surface": "fence"})["meta"]["vo"]]
     full_t, full_c = audio.take_timing(TAKE, [{k: v for k, v in l.items() if k not in ("keep", "skip")} for l in lines])
     timing, clips = audio.take_timing(TAKE, lines)
-    assert [w["w"] for w in timing[0]["words"]] == ["Hadn't", "been", "washed", "in", "years."]
+    assert [w["w"] for w in timing[0]["words"]] == ["Look", "what", "one", "wash", "does."]
     assert [w["w"] for w in timing[1]["words"]] == ["Low-pressure", "soft", "wash."]
-    assert 0 <= timing[0]["words"][0]["t0"] < .2
-    assert .3 < len(clips[0]) / len(full_c[0]) < .9 and .25 < len(clips[1]) / len(full_c[1]) < .7
-    assert abs(clips[0][0]) < 1e-3 and abs(clips[1][-1]) < 1e-3
+    assert len(clips[0]) == len(full_c[0]) and .25 < len(clips[1]) / len(full_c[1]) < .7
+    assert abs(clips[1][-1]) < 1e-3
+
+
+@pytest.mark.parametrize("tpl,field,said", [
+    ("windows", "method", "Hand scrub, then the squeegee."),        # not "frames and sills included"
+    ("windows", "result", "Crystal clear."),                        # not "inside and out": many jobs are outside only
+    ("deck", "method", "We wash it board by board."),               # not "then brighten the wood"
+    ("house-wash", "result", "Same day."),                          # not "No damage."
+])
+def test_stock_voice_claims_nothing_the_crew_did_not_do(tpl, field, said):
+    """Run 52: the stock lines said things a crew didn't necessarily do. Trimmed in the take's own pause (keep), the
+    caption ends the sentence, the cut is silent, and the on-screen default says no more than the voice."""
+    import numpy as np
+    meta = template_meta(tpl, {})["meta"]
+    lines = [dict(l) for l in meta["vo"]]
+    i = next(j for j, l in enumerate(lines) if l.get("field") == field)
+    timing, clips = audio.take_timing(os.path.join(ROOT, "assets", "vo", f"{tpl}_blain.mp3"), lines)
+    assert " ".join(w["w"] for w in timing[i]["words"]) == said
+    assert not lines[i].get("mute") and np.abs(clips[i][-200:]).max() < .02
+    shown = " ".join(on_screen({}, tpl)).lower()
+    for claim in ("no damage", "inside and out", "brightener", "sills"):
+        assert claim not in shown

@@ -42,13 +42,13 @@
 const DEF = {
   accent: "#F2B880", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
   url: "crewreel.app/q/valur", hook: "Grey deck?\nIt's *not* old.",
-  methodLabel: "The method", method: "Low-pressure wash, board by board, then a wood brightener.",
-  steps: ["Wash", "Brighten"],
+  methodLabel: "The method", method: "Low-pressure wash, board by board.",
+  steps: ["Wash", "Rinse"],
   result: "Back to\nthe real colour.",
   closeLabel: "Up close",
   vo: [
     { field: "hook", at: 0.2, text: "Grey, slippery deck? It's not old, it's dirty." },
-    { field: "method", at: 4.0, text: "We wash it board by board, then brighten the wood." },   // line 1 runs 3.6 s
+    { field: "method", at: 4.0, text: "We wash it board by board, then brighten the wood.", keep: 6 },   // line 1 runs 3.6 s
     { field: "result", at: 9.5, text: "Back to the colour it was built with." },
     { at: 13.7, text: "Get a free quote at the link." }
   ]

@@ -687,10 +687,14 @@ def composite(frames_dir, plan, clips, out_path, fps, frame="reel"):
         for L in fp["layers"]:
             if "src" in L:
                 last[clip_key(L, clips)] = i
+    pay = Payoff(fps)
     for i, fp in enumerate(plan["frames"]):
         acc = np.zeros((H, W, 3), np.float32)
+        look = pay.wants(i)
         for L in fp["layers"]:
             img, a = render_layer(L, clips, acc)
+            if look:
+                pay.layer(L, img, a)
             if a.shape[0] == 1 and a.min() >= 1:        # covers the whole frame: nothing to blend (most frames' base)
                 acc = np.array(img, np.float32) if not img.flags.writeable else img
                 continue
@@ -712,6 +716,8 @@ def composite(frames_dir, plan, clips, out_path, fps, frame="reel"):
         if ov is not None:
             y0, y1, rgb, inv = ov
             acc[y0:y1] = acc[y0:y1] * inv + rgb
+        if look:
+            pay.frame(i, acc)
         enc.stdin.write(np.clip(acc, 0, 255).astype(np.uint8).tobytes())
         for key, j in last.items():
             if j == i and clips[key].proc:
@@ -722,6 +728,58 @@ def composite(frames_dir, plan, clips, out_path, fps, frame="reel"):
     for c in clips.values():
         if c.proc:
             c.proc.kill()
+    return pay.summary()
+
+
+class Payoff:
+    """How much of its own light each half of the pair keeps on screen: the reveal is the product, and twice it was dimmed
+    by accident (run 51: the driveway's after played at 61 % under a caption's scrim, darker than the dirty before; five runs
+    of contact sheets missed it). Per sampled frame, over the pixels where a full-frame before / after layer is the top
+    footage (cards, wipes in progress, end-card tiles and the end card's blurred backdrop left out): final frame (graphics, plates, dim) vs that layer's own
+    picture. keep = light kept (1 = untouched); covered = share of those pixels darkened by more than 15 % (a text plate's
+    footprint); luma = how bright it is on screen (0-255), so a reveal shown darker than its before stands out. Summarised over each half's on-screen time; render.py prints it and writes it to <reel>.meta.json."""
+    STEP, SUB = 3, 4                        # every 3rd frame, every 4th pixel
+
+    def __init__(self, fps):
+        self.fps, self.rows = fps, {"before": [], "after": []}
+
+    def wants(self, i):
+        self.cur = None
+        return i % self.STEP == 0
+
+    def layer(self, L, img, a):
+        name = str(L.get("src", "")).split("@")[0]
+        k = self.SUB
+        cov = np.broadcast_to(a, (H, W, 1))[::k, ::k, 0]
+        if name in ("before", "after") and "box" not in L and not L.get("blur") and float(np.mean(cov >= .98)) >= .5:
+            ref = img[::k, ::k] / max(1e-3, 1 - float(L.get("dim", 0)))
+            self.cur = (name, ref, cov >= .98)
+        elif self.cur is not None:          # anything on top (a card, a wipe's other half, a shadow) is not this picture
+            name0, ref, m = self.cur
+            self.cur = (name0, ref, m & (cov < .02))
+
+    def frame(self, i, acc):
+        if self.cur is None:
+            return
+        name, ref, m = self.cur
+        if m.mean() < .4:
+            return
+        y = lambda x: x[..., 0] * .2126 + x[..., 1] * .7152 + x[..., 2] * .0722
+        r, f = y(ref)[m], y(acc[::self.SUB, ::self.SUB])[m]
+        self.rows[name].append((i / self.fps, float(f.mean() / max(r.mean(), 1.0)), float(np.mean(f < .85 * r)), float(f.mean())))
+
+    def summary(self):
+        out = {}
+        for name, rows in self.rows.items():
+            if not rows:
+                continue
+            keep, cov = np.array([r[1] for r in rows]), np.array([r[2] for r in rows])
+            worst = int(np.argmin(keep))
+            out[name] = dict(secs=round(len(rows) * self.STEP / self.fps, 1), keep=round(float(np.median(keep)), 3),
+                             low=round(float(np.percentile(keep, 10)), 3), covered=round(float(np.median(cov)), 3),
+                             worst_at=round(rows[worst][0], 2), worst=round(float(keep[worst]), 3),
+                             luma=round(float(np.median([r[3] for r in rows])), 1))
+        return out
 
 
 def first_frame(path):
@@ -1242,7 +1300,10 @@ def main():
                                            lut=luts.get(name))
             print(f"{name}: close-ups from the original upload at {k:.2f}x")
     silent = os.path.join(work, "silent.mp4")
-    composite(work, plan, clips, silent, fps, args.frame)
+    payoff = composite(work, plan, clips, silent, fps, args.frame)
+    for name, p in payoff.items():
+        print(f"payoff: {name} on screen {p['secs']} s, keeps {p['keep']:.0%} of its light (10th pct {p['low']:.0%}, "
+              f"darkest {p['worst']:.0%} at {p['worst_at']} s), {p['covered']:.0%} under plates, shown at luma {p['luma']:.0f}")
     print(f"composite done at {time.time() - t0:.0f}s")
 
     # 4. audio
@@ -1258,7 +1319,7 @@ def main():
     json.dump({k: {kk: vv for kk, vv in v.items() if kk not in ("activity", "src", "vf_pre", "detail", "wide", "wide_pre", "mezz")} for k, v in report.items()},
               open(os.path.splitext(args.out)[0] + ".footage.json", "w"), indent=1)
     # the template knows its own timeline: the poster frame (half clean, never mid-crossfade) goes next to the reel
-    json.dump({"posterAt": plan["meta"].get("poster")}, open(os.path.splitext(args.out)[0] + ".meta.json", "w"))
+    json.dump({"posterAt": plan["meta"].get("poster"), "payoff": payoff}, open(os.path.splitext(args.out)[0] + ".meta.json", "w"))
     print(f"reel -> {args.out} in {time.time() - t0:.0f}s")
     if not args.keep:
         shutil.rmtree(work, ignore_errors=True)

@@ -40,15 +40,15 @@
 const DEF = {
   accent: "#8FE3E0", business: "Valur Exterior Cleaning", initials: "V", area: "Reykjavík & Kópavogur",
   url: "crewreel.app/q/valur", hook: "Can't see out?\n*Now* you can.",
-  methodLabel: "The method", method: "Hand scrub, then the squeegee. Frames and sills detailed.",
+  methodLabel: "The method", method: "Hand scrub, then the squeegee.",
   steps: ["Scrub", "Squeegee"],
-  result: "Crystal clear.\nInside and out.",
+  result: "Crystal clear.",
   closeLabel: "Up close",
   vo: [
     { field: "hook", at: 0.3, text: "Can't see out of your windows anymore?" },
     // run 37 take: says the on-screen method (was "Pure water, a scrub, ..." played from word 3 with skip: 2)
-    { field: "method", at: 2.95, text: "Hand scrub, then the squeegee, frames and sills included." },
-    { field: "result", at: 9.4, text: "Crystal clear, inside and out." },
+    { field: "method", at: 2.95, text: "Hand scrub, then the squeegee, frames and sills included.", keep: 5 },
+    { field: "result", at: 9.4, text: "Crystal clear, inside and out.", keep: 2 },
     { at: 13.7, text: "Get a free quote at the link." }
   ]
 };

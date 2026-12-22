@@ -280,7 +280,9 @@ def _keep_words(clip, words, n):
     out = clip[:cut].copy()
     f = min(len(out), int(.03 * SR))
     out[len(out) - f:] *= np.linspace(1, 0, f)
-    return out, words[:n]
+    kept = [dict(w) for w in words[:n]]
+    kept[-1]["w"] = kept[-1]["w"].rstrip(",;:") + ("" if kept[-1]["w"].rstrip(",;:")[-1:] in ".!?" else ".")
+    return out, kept   # the caption ends a sentence ("Crystal clear." not "Crystal clear,")
 
 
 VO_DB = -18.0          # speech RMS before final loudness normalisation

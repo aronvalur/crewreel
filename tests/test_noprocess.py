@@ -78,3 +78,9 @@ def test_render_flags_a_job_with_no_process_shots(tmp_path):
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)],
                                capture_output=True, text=True).stdout)
     assert 8 < dur < 11.05
+    # the pay-off keeps its light: run 51 found the driveway's after at 61 % under a caption's scrim, darker than the
+    # dirty before, after five runs of contact sheets. Measured on every render now (render.Payoff -> <reel>.meta.json).
+    pay = json.loads((tmp_path / "r.meta.json").read_text())["payoff"]
+    assert pay["after"]["secs"] >= 2, pay
+    assert pay["after"]["keep"] >= .9 and pay["after"]["low"] >= .8 and pay["after"]["covered"] <= .2, pay
+    assert pay["after"]["luma"] > pay["before"]["luma"], pay          # the clean after (170) never shows darker than the before (90)

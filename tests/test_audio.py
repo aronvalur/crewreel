@@ -132,7 +132,7 @@ def test_keep_drops_the_end_of_a_stock_line_in_its_pause():
     lines[1]["keep"] = 2
     timing, clips = audio.take_timing(TAKE, lines)
     full_t, full_c = audio.take_timing(TAKE, LINES)
-    assert [w["w"] for w in timing[1]["words"]] == ["Surface", "cleaner,"]
+    assert [w["w"] for w in timing[1]["words"]] == ["Surface", "cleaner."]   # the caption ends a sentence (run 52)
     words = full_t[1]["words"]
     cut = len(clips[1]) / audio.SR
     assert words[1]["t1"] - .05 <= cut <= words[2]["t0"] + .12 and timing[1]["dur"] == round(cut, 3)
