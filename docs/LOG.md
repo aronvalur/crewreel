@@ -1229,3 +1229,33 @@
   ElevenLabs: 72 credits (flow xnHyR1esKNtco8uel55i, session 6tVNqHQhbDBiblZljFzo).
 - Grade: A-. Every house-wash, windows and deck reel stopped saying things a crew didn't do, and the reveal is now guarded by a
   number instead of a look. Not higher: no visible change to the picture, no real footage, no push.
+
+## 2026-12-22 — run 53 (01:13 "nightly build"; push worked; run 52's patch applied)
+- No uploads in the Project. Applied run 52's patch by hand (f0e5236 + docs c9efc9e; VO take fetched from its flow, goldens
+  regenerated: the same four as run 52 reported). Claimed NEXT #10 round 2 in the handoff doc.
+- Self-review (7 phone-size bank sets, measured with the new audit + contact sheets). Weakest: (1) **a crew that films the job
+  as one long take got one held shot** (house wash: 4.8 s of one moment; driveway 4 s), and the form tells them to film
+  "10 seconds or more"; (2) **the audit was blind on 3 of 7 sets** (stuccohd / fencehd / deckhd reveal in stacked cards: no
+  after measured at all); (3) **the hook's before played mud grey on pale walls**: the top scrim band took a third of the
+  light off 60 % of the frame (stucco keep 67 %), on the first frame a viewer judges.
+- Shipped:
+  - **Two or three cuts from one long take** (moment.more, render.more_moments, P.moments, Steps merge): the 57 s Houston take
+    as a house wash's only clip now cuts 45.0 / 62.0 / 70.0 s under one "Soft wash" title; driveway cuts halfway.
+    New bank set `longtake`. Form hint: "From 30 seconds, one clip can give the reel several cuts."
+  - **Before + after clips paired on the same spot** (moment.pair_starts). New bank set `sidingpan` (before holds 10 s on
+    another part of the wall first): alone -> stacked cards of two different spots; paired -> "registered ... cleaned in place".
+  - **Pay-off audit, round 2**: cards measured, screen share reported, META.end in every template; `realbank.py audit` runs
+    the bar over the bank (all pass: after keeps 98-100 %, stacked share 27 %).
+  - **Scrim as an ellipse around the text**: stucco hook 67 -> 76 %, siding 74 -> 83 %, driveway 85 -> 89 %, windows 78 -> 81 %;
+    text ground within ~5 luma of before.
+  - Settings' service-area example is neutral.
+- Self-check notes that changed direction: (a) ~25 min: started on stacked-card size; measured the reels safe area first —
+  two cards + the text gap already fill it, so dropped it for the long-take cuts; (b) ~1 h 10: the pairing test reel showed
+  that, unpaired, the stacked comparison was of two *different* parts of the wall: a dishonest-looking before/after, not just
+  a weaker one — made it a bank set; (c) ~1 h 20: the hook frame compared side by side, not on a sheet: the stucco was mud.
+- Limits: no real long phone take or real same-wall clip pair has been through any of this (Houston take + re-filmed
+  photos only); nobody has listened to the new house-wash take in a reel.
+- Tests: full suite 609 passed, 1 skipped (web built), 10.5 min with 2 workers; new: test_moments (9), test_payoff (+2).
+  0 ElevenLabs credits.
+- Grade: A. Long takes (likely the commonest real upload) now edit like a pro cut, a panning before no longer fakes a
+  comparison, and every hook is brighter. Not higher: still no real customer footage, nothing online.

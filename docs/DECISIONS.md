@@ -756,3 +756,24 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Stock VO is written to be true of any job of that type**: no history ("hadn't been washed in years"), no outcome a crew
   can't promise ("No damage"), no extra step ("brightener", "frames and sills", "inside and out"). Trim with `keep` in the
   take's pauses before paying for a take; house wash needed a new one (Blain, eleven_v4, 72 credits).
+
+## 2026-12-22 — run 53 (01:13 run)
+- **One long take is cut like an editor would**: empty process slots take further moments of the nearest long process clip
+  (render.more_moments + moment.more): >= 8 s apart (closer reads as a jump cut), >= 60 % of the best window's score, in clip
+  order, under the clip's own step name (P.moments; Steps merges equal neighbours into one step: one title, one clock).
+  Never invents a step: a deck's "Rinse" slot filled from a long washing take still says "Wash". Driveway (one slot) cuts to
+  a second moment halfway through its 4 s action. Only for slots the crew left empty; a filled slot is never replaced.
+- **Long before + after clips are paired on the same spot** (moment.pair_starts): calm windows within 75 % of each clip's best
+  compete; the pair is changed only when it looks clearly more alike (phase correlation, 1.25x + .02). Picked alone, a
+  before that pans along the wall compared two different parts of the wall in stacked cards; paired, it cleans in place.
+  `CREWREEL_NO_PAIR=1` turns it off for comparisons.
+- **Pay-off audit covers cards** (stacked reveals, in-place cards, the hook's peek) and reports each half's share of the
+  screen; the end card is left out by META.end (every template now sets it). Bank bar in `realbank.py audit`: after keeps
+  >= 90 % (10th pct >= 80 %), <= 20 % under plates, >= 2 s on screen. Not part of the bar: after darker than before (clean
+  wood is darker than grey weathered wood, real fencehd) and screen share (stacked cards are 27 % by design: two cards and
+  the text between them fill the reels safe area already).
+- **Scrim = a soft ellipse around the text** (x 380, the text is left-aligned), not a full-width band; a light band stays at
+  the top edge for the status bar. Hook befores keep 76-89 % of their light (were 67-85 %), the ground behind the text stays
+  within ~5 luma of before.
+- Roof and driveway stock lines checked (NEXT #7a): true of any job of that type, unchanged.
+- ElevenLabs: 0 credits this run (run 52's take recovered from its flow at no cost).
