@@ -747,3 +747,12 @@ Every run reads this file and follows it. Reverse a decision only with a written
   therefore needs the repo's templates/ next to web/ (or CREWREEL_TEMPLATES).
 - **Job names never leave the app** (public quote page uses the service's name).
 - ElevenLabs: 115 credits.
+
+## 2026-12-22 — run 52 (00:39 run)
+- **The pay-off is measured, not eyeballed**: render.Payoff compares each sampled frame with the full-frame before / after
+  layer's own pixels (cards, wipe halves, blurred end-card backdrops excluded). Thresholds in the test: after keeps >= 90 %
+  (10th percentile >= 80 %), <= 20 % under plates, and is shown brighter than a darker before. The hook's before may lose
+  ~15-30 % under its scrim: that is the hook's job.
+- **Stock VO is written to be true of any job of that type**: no history ("hadn't been washed in years"), no outcome a crew
+  can't promise ("No damage"), no extra step ("brightener", "frames and sills", "inside and out"). Trim with `keep` in the
+  take's pauses before paying for a take; house wash needed a new one (Blain, eleven_v4, 72 credits).

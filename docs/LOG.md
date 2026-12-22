@@ -1205,3 +1205,27 @@
   ElevenLabs: 115 credits, ~245 characters (two takes; the first is unused).
 - Grade: A. The reveal is the product and it was dimmed on every driveway; and the flow now survives a typo and a bad clip. Not
   higher: still no real customer footage, nothing online.
+
+## 2026-12-22 — run 52 (00:39 "daily build"; NO PUSH: patch, applied by run 53)
+- No uploads in the Project. Claimed NEXT #10 (measure the pay-off) and #7(a) (stock lines) in the handoff doc.
+- Self-review (bank drivehd / roofhd / stuccohd contact sheets + measured). Weakest: (1) **nothing measured the reveal**: run
+  51 found the driveway's after at 61 % by accident, after five runs of sheets; (2) **stock words claimed work a crew may not
+  have done**: house wash said "This house hadn't been washed in years." over every job (and "No damage."), windows "frames
+  and sills included ... inside and out" (most jobs are outside only), deck "then brighten the wood"; (3) the stacked
+  after card (stuccohd) is still a small card on a dark ground, and the hook's before on pale stucco keeps only 68 % of its
+  light under the scrim (both seen, not fixed).
+- Shipped:
+  - **Pay-off audit on every render** (render.Payoff): per sampled frame, the final picture vs the full-frame before / after
+    layer's own pixels -> light kept, share under plates, on-screen luma; `payoff:` line + `<reel>.meta.json`. A test now fails
+    if a photo-only driveway's after keeps < 90 % or shows darker than its before. Bank: drivehd after 100 % (2.0 s full frame),
+    roofhd after 100 % (4.5 s); befores keep 83-85 % under the hook scrim (by design).
+  - **Honest stock copy**: house wash opens "Look what one wash does." (new take, true of fences too) and ends "Clean again.
+    Same day."; windows "Hand scrub, then the squeegee." / "Crystal clear."; deck "Low-pressure wash, board by board.", steps
+    Wash / Rinse. Voice trimmed in the take's own pauses (checked: cuts at -53 to -77 dB); a trimmed caption ends with a full stop.
+- Limits: the audit skips cards (stacked reveals, in-place cards): stuccohd's after isn't measured. Nobody has listened to the
+  new house-wash take in a reel (timed: voice 0.3-1.9 s, inside the 2.5 s hook).
+- Tests: test_payoff (4), test_surface (+4), test_templates + test_noprocess + test_golden 200 passed, 1 skipped; golden
+  frames updated (house-wash 12.5, windows 5.5 / 10.5, deck 5.5). Full suite not run (sandbox busy with bank renders).
+  ElevenLabs: 72 credits (flow xnHyR1esKNtco8uel55i, session 6tVNqHQhbDBiblZljFzo).
+- Grade: A-. Every house-wash, windows and deck reel stopped saying things a crew didn't do, and the reveal is now guarded by a
+  number instead of a look. Not higher: no visible change to the picture, no real footage, no push.
