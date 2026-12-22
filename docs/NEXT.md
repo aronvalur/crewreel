@@ -7,8 +7,9 @@
    the job's template into footage_cc/real/ (gitignored, never published). Judge: `registered:` line, in-place clean at phone
    size, light match, `moment` / `moments` lines on long clips, `ALIGN_DEBUG=1` for align.arrived / people_moved.
 2. **Long takes, round 2** (run 53 shipped more_moments + pair_starts, tested on the Houston take and re-filmed photos only):
-   (a) a moment that is the same picture as the one before it (lift parked, nothing moving: longtake's 62 s and 70 s look
-   alike) should not count: require a visible change between moments (frame likeness below a bar); (b) a process slot the
+   (a) moments that look alike (longtake's 62 s and 70 s: lift parked, the wall a little cleaner): tried a "visible change"
+   measure in run 53 (aligned frame difference) — running water swamps it (62.0 vs 62.5 s differs more than 62 vs 70), so
+   it needs a structure-only measure (heavy blur, edges) before it can gate anything; (b) a process slot the
    crew filled with a *photo* while another slot has a long clip: still one shot each (fine) — check the order reads; (c) the
    plate's zone per moment (plateSteps) uses the first moment's zone for the merged step: check on a real take where the
    wand moves across the frame; (d) a real iPhone HDR clip through color.py (KNEE by eye).
