@@ -31,7 +31,7 @@ export default async function Settings() {
         <input type="text" name="business" defaultValue={p.business} placeholder="Valur Exterior Cleaning" required maxLength={40} />
       </label>
       <label className="field"><span>Area you cover</span>
-        <input type="text" name="area" defaultValue={p.area} placeholder="Reykjavík & Kópavogur" maxLength={40} />
+        <input type="text" name="area" defaultValue={p.area} placeholder="Denver & Boulder" maxLength={40} />
       </label>
       <label className="field"><span>Quote link</span>
         <input type="text" name="url" defaultValue={p.url} placeholder="valurcleaning.com/quote" maxLength={60} />
