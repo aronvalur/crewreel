@@ -106,7 +106,7 @@ _SCANS = {}
 
 
 def _scanned(path):
-    """(probe info, cut points, scan) of a clip, once per clip (pick and more share it). None: too short to cut."""
+    """(probe info, cut points, scan, small grey frames at FPS) of a clip, once per clip (pick and more share it). None: too short to cut."""
     if path in _SCANS:
         return _SCANS[path]
     info = ingest.probe(path)
@@ -119,7 +119,7 @@ def _scanned(path):
         h = max(16, int(round(w * info["height"] / info["width"] / 2)) * 2)
         fr = [cv2.cvtColor(np.ascontiguousarray(f), cv2.COLOR_RGB2GRAY).astype(np.float32)
               for f in ingest.decode(path, ingest.input_vf(info), w, h, fps=FPS, limit=SCAN_MAX)]
-        res = (info, keys, scan(fr)) if len(fr) >= 20 else (info, keys, None)
+        res = (info, keys, scan(fr), fr) if len(fr) >= 20 else (info, keys, None, fr)
     _SCANS[path] = res
     return res
 
@@ -131,15 +131,21 @@ def _cut(path, info, t, out):
     return got["duration"] >= KEEP - 1.5 and (got["width"], got["height"], got["trc"]) == (info["width"], info["height"], info["trc"])
 
 
-def pick(path, name, out, seconds=5.0):
-    """Cut `path` to its best KEEP seconds. -> (path to use, start s, why) — the original path when nothing was cut."""
+def pick(path, name, out, seconds=5.0, at=None):
+    """Cut `path` to its best KEEP seconds (or from `at`, a start pair_starts chose). -> (path to use, start s, why) — the
+    original path when nothing was cut."""
     sc = _scanned(path)
     if sc is None:
         return path, 0.0, "short"
-    info, keys, s = sc
+    info, keys, s, _ = sc
     if s is None:
         return path, 0.0, "too few frames"
     action = name.startswith("action")
+    if at is not None:
+        t, v, v0 = at, 0.0, 0.0
+        if not _cut(path, info, t, out):
+            return path, 0.0, "cut failed"
+        return out, t, "paired with the other visit's clip"
     t, v, v0 = best_start(s, keys, seconds, action)
     if not _cut(path, info, t, out):
         return path, 0.0, "cut failed"                         # an odd container: better the whole clip than a broken one
@@ -158,7 +164,7 @@ def more(path, taken, outs, seconds=3.0):
     sc = _scanned(path)
     if sc is None or sc[2] is None:
         return []
-    info, keys, s = sc
+    info, keys, s, _ = sc
     k = int(round(seconds * FPS))
     cand = [(t, score(s, int(round(t * FPS)), int(round(t * FPS)) + k, True)) for t in keys
             if int(round(t * FPS)) + k <= len(s["cam"])]
@@ -177,3 +183,56 @@ def more(path, taken, outs, seconds=3.0):
         if _cut(path, info, t, out):
             res.append((out, t, v))
     return res
+
+
+PAIR_GOOD = .75            # a window counts as a candidate for pairing at this share of its clip's best score or better
+PAIR_GAIN = 1.25           # the matched pair must look this much more alike than the two picked alone
+
+
+def _likeness(a, b):
+    """How alike two small grey frames are once shifted onto each other (phase correlation peak, 0..1)."""
+    if a.shape != b.shape:
+        return 0.0
+    hann = cv2.createHanningWindow(a.shape[::-1], cv2.CV_32F)
+    n = lambda x: (x - x.mean()) / (x.std() + 1e-6)
+    return float(cv2.phaseCorrelate(n(a), n(b), hann)[1])
+
+
+def pair_starts(before, after, seconds=5.0):
+    """Long before + after clips of one wall: their windows are picked together, the pair that shows the same spot (a crew
+    that pans along the wall in the before and films one part of it after: picked alone, the two calm windows can be two
+    different parts, and then the reel can't clean it in place). Each window is still a calm, sharp one (PAIR_GOOD of its
+    clip's best), and the pair is only changed when it looks clearly more alike (PAIR_GAIN). -> {name: start s} or {}."""
+    sc = {n: _scanned(p) for n, p in (("before", before), ("after", after))}
+    if all(v is None or v[2] is None for v in sc.values()) or any(v is not None and v[2] is None for v in sc.values()):
+        return {}
+    cands = {}
+    for n, v in sc.items():
+        if v is None:                                        # a short clip: its start is the only window
+            info = ingest.probe(before if n == "before" else after)
+            w = 160
+            h = max(16, int(round(w * info["height"] / max(info["width"], 1) / 2)) * 2)
+            fr = [cv2.cvtColor(np.ascontiguousarray(f), cv2.COLOR_RGB2GRAY).astype(np.float32)
+                  for f in ingest.decode(before if n == "before" else after, ingest.input_vf(info), w, h, fps=FPS, limit=2)]
+            if not fr:
+                return {}
+            cands[n] = [(0.0, 1.0, fr[min(len(fr) - 1, FPS // 2)], True)]
+            continue
+        info, keys, s, fr = v
+        k = min(int(round(seconds * FPS)), len(s["cam"]))
+        c = [(t, score(s, int(round(t * FPS)), int(round(t * FPS)) + k, False)) for t in keys if int(round(t * FPS)) + k <= len(s["cam"])]
+        if not c:
+            return {}
+        t0, _, _ = best_start(s, keys, seconds, False)
+        top = max(x[1] for x in c)
+        c = [x for x in c if x[1] >= PAIR_GOOD * top]
+        c = sorted(c, key=lambda x: -x[1])[:8]
+        cands[n] = [(t, v_, fr[min(len(fr) - 1, int(round((t + .5) * FPS)))], abs(t - t0) < 1e-6) for t, v_ in c]
+        if not any(x[3] for x in cands[n]):                  # the clip's own pick always competes
+            cands[n].append((t0, 0.0, fr[min(len(fr) - 1, int(round((t0 + .5) * FPS)))], True))
+    alone = [(b, a) for b in cands["before"] for a in cands["after"] if b[3] and a[3]]
+    base = _likeness(alone[0][0][2], alone[0][1][2]) if alone else 0.0
+    best = max(((b, a, _likeness(b[2], a[2])) for b in cands["before"] for a in cands["after"]), key=lambda x: x[2])
+    if best[2] < PAIR_GAIN * base + .02 or (best[0][3] and best[1][3]):
+        return {}
+    return {n: x[0] for n, x in (("before", best[0]), ("after", best[1])) if sc[n] is not None}

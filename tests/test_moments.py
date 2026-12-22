@@ -96,3 +96,40 @@ def test_driveway_cuts_to_a_second_moment_halfway():
     m = template_meta("driveway", {"process": ["action1", "action2"], "moments": {"action2": "action1"}})["meta"]
     assert "action2" in m["sources"] and 4.8 in m["cuts"]
     assert "action2" not in template_meta("driveway", {"process": ["action1"]})["meta"]["sources"]
+
+
+def pan_clip(path, spots, secs, seed=1):
+    """A handheld clip of one long wall: holds at each (x, from_s, to_s) in spots, pans between them."""
+    import cv2, numpy as np
+    from test_moment import wall, W, H, FPS
+    base, r = wall(), np.random.default_rng(seed)
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{W}x{H}", "-r", str(FPS),
+                          "-i", "-", "-c:v", "libx264", "-preset", "ultrafast", "-g", "30", "-crf", "20", "-pix_fmt", "yuv420p", str(path)],
+                         stdin=subprocess.PIPE)
+    for i in range(int(secs * FPS)):
+        t = i / FPS
+        x = spots[-1][0]
+        for j, (sx, a, b) in enumerate(spots):
+            if t < b:
+                x = sx if t >= a else spots[j - 1][0] + (sx - spots[j - 1][0]) * (t - spots[j - 1][2]) / (a - spots[j - 1][2])
+                break
+        x += 2 * np.sin(t * 2)
+        f = cv2.warpAffine(base, np.float32([[1, 0, -x], [0, 1, -150 - 2 * np.sin(t * 1.7)]]), (W, H))
+        p.stdin.write(np.clip(f + r.normal(0, 2, (H, W)), 0, 255).astype(np.uint8).tobytes())
+    p.stdin.close()
+    assert p.wait() == 0
+
+
+def test_before_and_after_windows_are_picked_on_the_same_spot(tmp_path):
+    """Run 53: the before pans along the wall (spot A, then spot B); the after was filmed at B only. Picked alone, the
+    before's first calm window is A: two different parts of the wall, nothing to clean in place. Picked together: B."""
+    b, a = tmp_path / "before.mp4", tmp_path / "after.mp4"
+    pan_clip(b, [(100, 0, 11), (900, 14, 30)], 30)
+    pan_clip(a, [(900, 0, 20)], 20, seed=2)
+    assert moment.pick(str(b), "before", str(tmp_path / "alone.mp4"))[1] < 6             # alone: spot A
+    got = moment.pair_starts(str(b), str(a))
+    assert got.get("before", 0) >= 13.5, got
+    # a pair that already matches is left alone
+    a2 = tmp_path / "after_a.mp4"
+    pan_clip(a2, [(100, 0, 20)], 20, seed=3)
+    assert moment.pair_starts(str(b), str(a2)) == {}
