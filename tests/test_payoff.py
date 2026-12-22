@@ -67,3 +67,15 @@ def test_a_wipe_measures_only_the_after_that_shows(tmp_path):
     """before on top of the after over the left 30 %: those pixels aren't the after's; the rest are untouched"""
     p = run(tmp_path, [[{"src": "after", "t": 0}, {"src": "before", "t": 0, "mask": [0, .3]}]] * 3)
     assert p["after"]["keep"] > .99 and p["after"]["covered"] == 0
+
+
+def test_bank_audit_bar():
+    """realbank.py audit: the bar every bank reel's after must clear (keep, plates, time on screen); a darker after than
+    before is not a fault (clean wood is darker than grey weathered wood: real fencehd 118 vs 150)."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import realbank
+    good = {"after": dict(secs=3.8, keep=.99, low=.99, covered=.02, luma=118, share=.27), "before": dict(luma=150)}
+    assert realbank.payoff_faults(good) == []
+    assert realbank.payoff_faults({"after": dict(good["after"], keep=.61, low=.6, covered=.4)}) != []      # the run-51 driveway
+    assert realbank.payoff_faults({"after": dict(good["after"], secs=1.0)}) != []
+    assert realbank.payoff_faults({"before": {}}) != [] and realbank.payoff_faults(None) != []

@@ -270,5 +270,42 @@ def render(names):
             print(r.stderr[-800:])
 
 
+# The pay-off audit's bar (render.Payoff, DECISIONS run 52/53): the after keeps its light and isn't under plates, and is on
+# screen long enough to be seen. Its luma is NOT compared with the before's: clean wood is darker than grey weathered wood.
+PAYOFF_BAR = dict(keep=.9, low=.8, covered=.2, secs=2.0)
+
+
+def payoff_faults(pay):
+    """What a reel's payoff (<reel>.meta.json) misses of the bar; [] = passes."""
+    a = (pay or {}).get("after")
+    if not a:
+        return ["the after is never measured on screen (no full-frame or card layer before the end card)"]
+    out = []
+    if a["secs"] < PAYOFF_BAR["secs"]:
+        out.append(f"after on screen {a['secs']} s")
+    if a["keep"] < PAYOFF_BAR["keep"] or a["low"] < PAYOFF_BAR["low"]:
+        out.append(f"after keeps {a['keep']:.0%} of its light (10th pct {a['low']:.0%})")
+    if a["covered"] > PAYOFF_BAR["covered"]:
+        out.append(f"{a['covered']:.0%} of the after under plates")
+    return out
+
+
+def audit(names):
+    """Every rendered bank reel against the pay-off bar: one line each, exit 1 if any fails (run after render)."""
+    out, bad = os.path.join(CC, "out"), 0
+    for name in names or SETS:
+        f = os.path.join(out, name + ".meta.json")
+        if not os.path.exists(f):
+            continue
+        pay = json.load(open(f)).get("payoff")
+        faults = payoff_faults(pay)
+        a, b = (pay or {}).get("after") or {}, (pay or {}).get("before") or {}
+        print(f"{'FAIL' if faults else 'ok  '} {name:14s} after {a.get('secs', 0):4.1f} s keep {a.get('keep', 0):.0%} "
+              f"share {a.get('share', 0):.0%} luma {a.get('luma', 0):3.0f} | before keep {b.get('keep', 0):.0%} luma {b.get('luma', 0):3.0f}"
+              + ("  <- " + "; ".join(faults) if faults else ""))
+        bad += bool(faults)
+    sys.exit(1 if bad else 0)
+
+
 if __name__ == "__main__":
-    {"fetch": lambda: fetch(), "render": lambda: render(sys.argv[2:])}[sys.argv[1]]()
+    {"fetch": lambda: fetch(), "render": lambda: render(sys.argv[2:]), "audit": lambda: audit(sys.argv[2:])}[sys.argv[1]]()
