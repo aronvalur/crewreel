@@ -6,6 +6,7 @@ footage_cc/ (gitignored); credits below and in docs/LOG.md. Contractor composite
 usage:
   python scripts/realbank.py fetch            # download + cut into footage_cc/bank/<set>/{before,after,action*}
   python scripts/realbank.py render [set ...] # render each set with its template to footage_cc/out/<set>.mp4
+  python scripts/realbank.py render --feed [set ...]   # the 4:5 feed cut instead: footage_cc/out/<set>.feed.mp4
                                               # (+ <set>.sheet.jpg contact sheet) and print the pair window /
                                               # alignment / focus lines
 """
@@ -273,6 +274,8 @@ SURFACE.update({n + "hd": s for n, s in list(SURFACE.items()) if n + "hd" in SET
 def render(names):
     out = os.path.join(CC, "out")
     os.makedirs(out, exist_ok=True)
+    feed = "--feed" in names                    # the 4:5 feed cut (render.py --frame feed) as <set>.feed.mp4 (run 55)
+    names = [n for n in names if n != "--feed"]
     for name in names or SETS:
         tpl = SETS[name][0]
         extra = []
@@ -281,15 +284,17 @@ def render(names):
             json.dump({"surface": SURFACE[name]}, open(pf, "w"))
             extra = ["--params", pf]
         r = subprocess.run([sys.executable, os.path.join(ROOT, "render", "render.py"), os.path.join(ROOT, "templates", tpl),
-                            os.path.join(CC, "bank", name), os.path.join(out, name + ".mp4"),
-                            "--vo-take", os.path.join(ROOT, "assets", "vo", tpl + "_blain.mp3")] + extra,
+                            os.path.join(CC, "bank", name), os.path.join(out, name + (".feed" if feed else "") + ".mp4"),
+                            "--vo-take", os.path.join(ROOT, "assets", "vo", tpl + "_blain.mp3")] + extra
+                           + (["--frame", "feed"] if feed else []),
                            capture_output=True, text=True, env=dict(os.environ, CREWREEL_HOMOG="1"))
         keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
                                                                     "panes", "window", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered", "payoff", "moment"))]
         print(f"== {name} ({tpl}) rc={r.returncode}", *keep, sep="\n  ")
         if not r.returncode:   # one contact sheet per reel (1 frame/s, two rows): what to look at first
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(out, name + ".mp4"), "-vf",
-                            "fps=1,scale=216:-1,tile=10x2", "-frames:v", "1", os.path.join(out, name + ".sheet.jpg")])
+            base = os.path.join(out, name + (".feed" if feed else ""))
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", base + ".mp4", "-vf",
+                            "fps=1,scale=216:-1,tile=10x2", "-frames:v", "1", base + ".sheet.jpg"])
         if r.returncode:
             print(r.stderr[-800:])
 
