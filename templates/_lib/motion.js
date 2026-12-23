@@ -539,7 +539,7 @@ window.M = (() => {
     chip.style.opacity = k * outExpo(prog(t, start + .25, start + .65));
     // stacked reels: the wide after, framed on it by the renderer (P.peekWide), not the 9:16 slice (run 39)
     const wide = P.stacked && P.peekWide;
-    const f = wide || P.proofAfter || P.proof || { fx: .5, fy: .55, zoom: 1.12 };
+    const f = wide || P.peekFrame || P.proofAfter || P.proof || { fx: .5, fy: .55, zoom: 1.12 };   // peekFrame: framed on the peek's own shape when people are in the after (run 55)
     // shadow a touch wider than the card + deeper: concrete-on-concrete (after card over the before) needs it to read
     return [{ color: '#000000', alpha: .55 * k, box: [x - 8, y + 12, w + 16, h + 14], radius: r + 8, boxFeather: 40 },
             { src: wide ? 'after@wide' : 'after', t, box, radius: r, zoom: (f.zoom || 1.12) + .04 * prog(t, start, end), fx: f.fx, fy: f.fy,

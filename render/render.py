@@ -1129,6 +1129,12 @@ def main():
             # the tile's view, so the slide into the tile only adds picture around what is already there
             params["proof"] = focus.card_framing(fr, z, shade=True, ground=ground,
                                                  near_fy=tile["fy"], inside=(tile["fx"], tile["fy"], 1 / za, focus.TILE_H / za))
+            if "crew" in tile:
+                # someone is in the after: the hook's peek (a narrower card than the tile, M.peek) is framed on its own
+                # shape rather than reusing the tile's (windowshd: his head touched the peek's top edge). Cover-fit of the
+                # 9:16 frame into the 340 x 480 peek: the whole width, 480 / 340 * 9/16 of the height, at the tile's zoom
+                pk = focus.card_framing(fr, za, view_w=1, view_h=9 / 16 / PEEK_ASPECT, shade=True, ground=ground)
+                params["peekFrame"] = dict(fx=pk["fx"], fy=pk["fy"], zoom=round(za, 3))
             print("card:", f"after ({tile['fx']:.2f},{tile['fy']:.2f}) x{za:.2f}", f"before ({pb['fx']:.2f},"
                   f"{pb['fy']:.2f}) x{zb:.2f}", f"matched s={off[0]:.2f}" if off else "own framing",
                   *(f"{n} crew cut {t['crew']:.2f}" for n, t in (("after", tile), ("before", pb)) if "crew" in t))

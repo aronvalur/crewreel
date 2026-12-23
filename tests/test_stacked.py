@@ -256,7 +256,7 @@ const { chromium } = require('playwright');
   console.log(JSON.stringify(await p.evaluate(() => {
     seek(Math.min(1.8, T.hook - .4));
     return window.__plan.layers.filter(l => l.box && l.radius === 32 * (l.box[2] / 340) || (l.box && Math.abs(l.box[2] / l.box[3] - 340 / 480) < .02))
-      .filter(l => l.src).map(l => ({ src: l.src, fx: l.fx, zoom: l.zoom }));
+      .filter(l => l.src).map(l => ({ src: l.src, fx: l.fx, fy: l.fy, zoom: l.zoom }));
   })));
   await b.close();
 })();"""
@@ -277,6 +277,9 @@ def test_stacked_peek_reads_the_wide_after(tpl):
     flat = {k: v for k, v in base.items() if k not in ("stacked", "stackHook", "peekWide")}
     pk = run(flat)
     assert pk and all(l["src"] == "after" and l["fx"] == .3 for l in pk), (tpl, pk)
+    # run 55: someone in the after -> the renderer frames the peek on its own shape (P.peekFrame), used over proofAfter
+    pk = run(dict(flat, peekFrame={"fx": .62, "fy": .3, "zoom": 1.12}))
+    assert pk and all(l["src"] == "after" and l["fx"] == .62 and l["fy"] == .3 for l in pk), (tpl, pk)
 
 
 END_FX_JS = """
