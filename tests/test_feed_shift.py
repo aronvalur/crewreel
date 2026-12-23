@@ -31,3 +31,9 @@ def test_lower_and_shift_rows():
     q = render.shift_rows([1] + [0] * 23, 160)                     # 2 bins of 80 px
     assert abs(sum(q) - 1) < 1e-6 and int(np.argmax(q)) == 2
     assert render.shift_rows(p, 0)[-1] == 1
+
+
+def test_light_profile_shifts_without_renormalising():
+    light = [.9] + [.3] * 23
+    out = render.shift_rows(light, 160, norm=False)               # 2 bins down; the top repeats the first row
+    assert out[:3] == [.9, .9, .9] and out[3] == .3 and len(out) == 24

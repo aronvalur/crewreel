@@ -695,13 +695,14 @@ def feed_shifts(frames, same=False):
     return {n: dy for n, dy in out.items() if dy >= 24}
 
 
-def shift_rows(profile, dy):
-    """A top-to-bottom row profile (sum 1) of a picture lowered by dy px: rows move down, the top is empty."""
+def shift_rows(profile, dy, norm=True):
+    """A top-to-bottom row profile of a picture lowered by dy px: rows move down. norm (busy / activity, sum 1): the top is
+    empty; else (light): the top repeats the first row, as lower() does."""
     p = np.asarray(profile, np.float64)
     k = dy / H * len(p)
     xs = np.arange(len(p)) - k
-    out = np.interp(xs, np.arange(len(p)), p, left=0.0)
-    return [round(float(v), 4) for v in out / max(out.sum(), 1e-9)]
+    out = np.interp(xs, np.arange(len(p)), p, left=0.0 if norm else float(p[0]))
+    return [round(float(v), 4) for v in (out / max(out.sum(), 1e-9) if norm else out)]
 
 
 def lower(img, dy):
@@ -1324,6 +1325,24 @@ def main():
                 params["light"][name] = [max(v) for v in zip(*ps)]
         except Exception as e:                    # a measurement never sinks the reel
             print(f"light {name}: skipped,", e)
+    if args.frame == "feed":
+        # process shots too: first frame of each (a pan or a moving crew can differ later; the head is what's lost first)
+        acts = {}
+        for n in report:
+            p = find_clip(footage, n) if n.startswith("action") else None
+            if p:
+                acts[n] = first_frame(p)
+        more = feed_shifts(acts)
+        if more:
+            params.setdefault("feedShift", {}).update(more)
+            print("feed: process shots lowered:", ", ".join(f"{n} {dy} px" for n, dy in more.items()))
+        for n, dy in (params.get("feedShift") or {}).items():       # what the text reads moves with the picture
+            act = params["activity"].get(n)
+            if isinstance(act, dict) and act.get("profile"):
+                params["activity"][n] = dict(act, profile=shift_rows(act["profile"], dy),
+                                             cy=round(min(1., act.get("cy", .5) + dy / H), 3))
+            if n in params["light"]:
+                params["light"][n] = shift_rows(params["light"][n], dy, norm=False)
     # a past job's camera roll: a before and an after, no process shot -> templates go hook -> reveal (dropProcess)
     # some of the process shots: the section is built from those (M.process). Every slot is optional in the job form, yet
     # a house wash with one clip used to fail at the very end: "missing footage: action2"

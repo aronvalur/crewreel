@@ -18,10 +18,10 @@
    runs them (NEEDS_ARON #6). B's capture needs `next build` (~3 min).
 5. Going online (NEEDS_ARON #2). Only with Aron's explicit OK on customer data in the private repo: rework the run-34
    proposal so leads / sign-ups / push keys are never in git history, then ship. Don't re-attempt without it.
-6. **People, round 4** (run 55: card framing keeps the crew whole or out; peek framed on its own shape; feed cut lowers the
-   before / after to keep heads): (a) feed cut, process shots: windowshd "02 Squeegee" is still headless on the feed —
-   extend feed_shifts to action clips (first frame of each, same lower() in render_layer); (b) the hook's before on windowshd:
-   its person scores .40 (< .5 gate) so isn't lowered — try the .35 close-up gate for the feed shift; (c) stacked cards are
+6. **People, round 4** (run 55: card framing keeps the crew whole or out; peek framed on its own shape; feed cut lowers
+   the before / after and process shots to keep heads): (a) the hook's before on windowshd: its person scores .40 (< .5
+   gate) so isn't lowered — the .35 gate would also fire on drivehd's before (.36 at the left edge: check what it is first);
+   (b) feed shift reads the first frame only: a crew that walks into a clip later loses their head; (c) stacked cards are
    covered by card_framing but no bank set has a person in a stacked pair: add one (a landscape crop of a windowshd frame);
    (d) windowshd result line on the bucket stays (DECISIONS run 49).
 7. **Text motion, round 2**: (a) checked run 55 at 10 fps on longtake: the method plate arrives with its words (OK); (b) the
