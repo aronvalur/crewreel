@@ -227,8 +227,36 @@ def proof_point(before, after, zoom=PROOF_ZOOM, change=None):
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(s, 2))
 
 
+def people_cut(img, vw, vh, min_score=people.CLOSE_SCORE, boxes=None):
+    """(SH, SW) map, 0..1, for a view vw x vh (analysis px) centred at each pixel: how badly it cuts through a person
+    in img. A head halved by a card edge is the worst (1 once a quarter of it is in or out); a body shown without its
+    head nearly as bad (the real windows end card: his legs and bucket in both tiles); someone whole inside costs a
+    little (the card's proof is the clean surface, not the crew); out of view is free.
+    Run 54's NEXT #7: the end card's tiles and the stacked cards were framed by edges and scenery alone, and the real
+    windows pair's washer stands in the middle of both pictures. boxes: people.people() result already computed."""
+    found = people.people(img, min_score=min_score) if boxes is None else boxes
+    if not found:
+        return None
+    ys, xs = np.mgrid[0:SH, 0:SW]
+    cx, cy, hw, hh = (xs + .5) / SW, (ys + .5) / SH, vw / SW / 2, vh / SH / 2
+
+    def share(a, b, c, half):                       # share of [a, b] inside [c - half, c + half]
+        return np.clip(np.minimum(b, c + half) - np.maximum(a, c - half), 0, None) / max(b - a, 1e-6)
+
+    cost = np.zeros((SH, SW), np.float32)
+    for sc, x0, y0, x1, y1 in found:
+        fx = share(x0, x1, cx, hw)
+        head = fx * share(y0, y0 + people.HEAD_SHARE * (y1 - y0), cy, hh)
+        body = fx * share(y0, y1, cy, hh)
+        c = (np.clip(np.minimum(head, 1 - head) * 4, 0, 1)          # a face halved by the edge
+             + .8 * np.clip(body * (1 - head) * 3, 0, 1)                # legs and a bucket, no head (real windows)
+             + .15 * body)
+        cost = np.maximum(cost, np.clip(c, 0, 1) * min(1., sc / .5))
+    return cost
+
+
 def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H, shade=False, ground=False, near_fy=None,
-                 inside=None):
+                 inside=None, avoid_people=True):
     """Framing (fx, fy, score) for an end card of footage that couldn't be aligned: no clean-up to aim at, so the
     cleanest wide view — no window/door/roofline sliced by its edges, not lawn or sky, near the middle. The view
     is view_w x view_h of the frame (fractions) at `zoom`: the whole card by default, or one tile of the
@@ -264,6 +292,9 @@ def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H, shade=False, 
                              -1, (vw, vh), normalize=True, borderType=cv2.BORDER_REPLICATE)
         centre = 1 - .45 * np.hypot(xs / SW - .5, (ys / SH - .62) * 1.2)
         score = np.where(valid, centre * (1 - .85 * scen) * (1 - .6 * dark), -1)
+    crew = people_cut(img, vw, vh) if avoid_people else None
+    if crew is not None:            # a card edge through someone's face: the least sliced view wins (see people_cut)
+        score = np.where(valid, score * (1 - .85 * crew), -1)
     if near_fy is not None:
         score = np.where(valid, score * (1 - 1.2 * np.clip(np.abs(ys / SH - near_fy), 0, .5)), -1)
     if inside is not None:
@@ -277,7 +308,10 @@ def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H, shade=False, 
             d = np.where(valid, np.hypot(xs / SW - ix, ys / SH - iy), 9)
             score = np.where(d <= d.min() + 1e-6, np.maximum(score, 0), -1)
     y, x = np.unravel_index(int(np.argmax(score)), score.shape)
-    return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(float(score[y, x]), 2))
+    out = dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(float(score[y, x]), 2))
+    if crew is not None:
+        out["crew"] = round(float(crew[y, x]), 2)          # 0 = nobody sliced; reported in render's card: line
+    return out
 
 
 def matched(before, after, min_score=.12):

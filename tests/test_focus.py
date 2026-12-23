@@ -375,3 +375,39 @@ def test_landing_view_stays_inside_the_tile_it_widens_into():
     # a tile hugging the frame edge the landing can't reach: the nearest view, not an arbitrary one
     q = focus.card_framing(a, inside=(.5, .02, .77, .1))
     assert q["fy"] < .2, q
+
+
+def test_card_framing_shows_the_crew_whole_or_not_at_all(monkeypatch):
+    """Real windows pair (run 55): the washer hangs in the middle of both visits and every end-card tile has to hold part
+    of him; framed by edges alone both tiles showed his legs and the bucket, no head. A tile now keeps his head in (or
+    him out): head + torso at work reads as a crew, legs under a card edge read as a mistake."""
+    import people
+    tile_h = focus.TILE_H / focus.TILE_ZOOM
+    a = wall(6)
+    for man in ((.6, .2, .0, .66, .41),               # his upper body (the real after's best box): it fits out of view
+                (.6, .2, .0, .72, .78)):              # all of him (taller than the free space): his head stays in
+        monkeypatch.setattr(people, "people", lambda img, min_score=.5, min_area=.01, m=man: [m])
+        p = focus.card_framing(a, focus.TILE_ZOOM, view_w=1, view_h=focus.TILE_H)
+        top, bottom = p["fy"] - tile_h / 2, p["fy"] + tile_h / 2
+        head_bottom = man[2] + people.HEAD_SHARE * (man[4] - man[2])
+        whole_head = top <= man[2] + .02 and bottom >= head_bottom
+        out = top >= man[4] - .02
+        assert whole_head or out, (man, p, top, bottom)
+        assert not (top > man[2] + .02 and top < man[4] - .02), (man, p)     # never legs under a head cut off
+    monkeypatch.setattr(people, "people", lambda img, min_score=.5, min_area=.01: [(.6, .2, .0, .72, .78)])
+    p = focus.card_framing(a, focus.TILE_ZOOM, view_w=1, view_h=focus.TILE_H)
+    # with nobody there, the same wall frames lower (near the middle), on his legs: what the real card did
+    monkeypatch.setattr(people, "people", lambda img, min_score=.5, min_area=.01: [])
+    q = focus.card_framing(a, focus.TILE_ZOOM, view_w=1, view_h=focus.TILE_H)
+    assert q["fy"] > p["fy"] + .1, (p, q)
+
+
+def test_people_cut_halved_face_costs_most():
+    import people
+    found = [(.9, .4, .3, .6, .7)]                     # a person in the middle, head .30-.46
+    c = focus.people_cut(None, focus.SW * .5, focus.SH * .5, boxes=found)
+    at = lambda fx, fy: float(c[min(int(fy * focus.SH), focus.SH - 1), int(fx * focus.SW)])
+    out, whole, halved, headless = at(.95, .5), at(.5, .5), at(.5, .63), at(.5, .75)
+    assert out == 0 and whole < .3, (out, whole)
+    assert halved > .8 and headless > .6, (halved, headless)
+    assert focus.people_cut(None, 10, 10, boxes=[]) is None

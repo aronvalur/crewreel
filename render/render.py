@@ -1130,7 +1130,8 @@ def main():
             params["proof"] = focus.card_framing(fr, z, shade=True, ground=ground,
                                                  near_fy=tile["fy"], inside=(tile["fx"], tile["fy"], 1 / za, focus.TILE_H / za))
             print("card:", f"after ({tile['fx']:.2f},{tile['fy']:.2f}) x{za:.2f}", f"before ({pb['fx']:.2f},"
-                  f"{pb['fy']:.2f}) x{zb:.2f}", f"matched s={off[0]:.2f}" if off else "own framing")
+                  f"{pb['fy']:.2f}) x{zb:.2f}", f"matched s={off[0]:.2f}" if off else "own framing",
+                  *(f"{n} crew cut {t['crew']:.2f}" for n, t in (("after", tile), ("before", pb)) if "crew" in t))
         params["focus"] = reg["focus"] if reg else focus.detail_points(fr)       # close-ups on real detail, not a fixed (maybe blown-out) spot
         if not reg and not params["focus"]:
             # nothing to punch in on but the crew (detail_points keeps off people): the after itself is not blank, so
