@@ -125,6 +125,7 @@ window.M = (() => {
     if (P.stackHook) fit($('hook'), top - 28 - st - 30 - 58);          // 30 + 58: the byline under it
     if ($('big')) fit($('big'), REG ? top - 60 - st : G.gap - 32);
   };
+  const SCRIM_LIFT = .4;
   const scrimFit = P => {
     cardFit(P);
     const el = $('scrim'), light = Object.values(P.light || {});
@@ -141,8 +142,15 @@ window.M = (() => {
       return L;
     }, 0);
     const k = L => clamp((L - .6) / .25);
-    el.style.setProperty('--sct', k(zone(st - 40, st + 460)).toFixed(3));
-    el.style.setProperty('--scb', k(zone(1920 - sb - 460, 1920 - sb + 40)).toFixed(3));
+    const zt = zone(st - 40, st + 460), zb = zone(1920 - sb - 460, 1920 - sb + 40);
+    el.style.setProperty('--sct', k(zt).toFixed(3));
+    el.style.setProperty('--scb', k(zb).toFixed(3));
+    // ... and lighter where it's dark in every clip (run 54): white words on ground whose bright parts sit below 50 %
+    // luma already read; the base depth there only took light off the before the viewer is judging. Down to 60 % of the
+    // base at 25 % luma and below (accent words still >= ~3:1). No profile (a missing clip): the base depth.
+    const m = L => light.length ? 1 - SCRIM_LIFT * clamp((.5 - L) / .25) : 1;
+    el.style.setProperty('--slt', m(zt).toFixed(3));
+    el.style.setProperty('--slb', m(zb).toFixed(3));
   };
   // Detail push-in focus: P.focus[i] (where the clean-up shows most, from render/focus.py) or a fallback.
   const focusAt = (P, i, fallback) => ((P.focus || [])[i]) || fallback;
@@ -616,9 +624,10 @@ window.M = (() => {
       rg.selectNodeContents(n);
       for (const r of rg.getClientRects()) {
         if (r.width < 1 || r.bottom < 0 || r.top > 1920 || r.right < 0 || r.left > 1080) continue;
-        const z = (r.top + r.bottom) / 2 < mid ? 'top' : 'bottom', y = need[z + 'Y'];
+        const z = (r.top + r.bottom) / 2 < mid ? 'top' : 'bottom', y = need[z + 'Y'], x = need[z + 'X'];
         need[z] = true;
         need[z + 'Y'] = y ? [Math.min(y[0], r.top), Math.max(y[1], r.bottom)] : [r.top, r.bottom];
+        need[z + 'X'] = x ? [Math.min(x[0], r.left), Math.max(x[1], r.right)] : [r.left, r.right];
       }
     }
     return need;
@@ -687,13 +696,28 @@ window.M = (() => {
     // card brings its own backdrop)
     const el = $('scrim'), y0 = el.getBoundingClientRect().top, shown = samples.slice(0, Math.max(1, Math.floor((META.cuts || []).at(-1) / SCRIM_DT) || samples.length));
     // a half that never holds text keeps its little at the very edge, under the app's own UI, off the work in the middle
-    for (const [z, a, b, idle] of [['topY', '--t0', '--t1', [0, 200]], ['bottomY', '--b0', '--b1', [1760, 1920]]]) {
-      const ys = shown.map(s => s[z]).filter(Boolean);
-      if (!ys.length) { el.style.setProperty(a, idle[0] + 'px'); el.style.setProperty(b, idle[1] + 'px'); continue; }
+    // ... and across: the ellipse is centred on the words' own box (run 54). It sat at x 380 for left-aligned text; a hook
+    // whose lines run to x 1000, or a line set right / centred, had its far end on the ellipse's fading edge
+    const x0 = el.getBoundingClientRect().left;
+    for (const [z, a, b, c, rx, idle] of [['top', '--t0', '--t1', '--tx', '--trx', [0, 200]], ['bottom', '--b0', '--b1', '--bx', '--brx', [1760, 1920]]]) {
+      const ys = shown.map(s => s[z + 'Y']).filter(Boolean), xs = shown.map(s => s[z + 'X']).filter(Boolean);
+      if (!ys.length) { el.style.setProperty(a, idle[0] + 'px'); el.style.setProperty(b, idle[1] + 'px');
+                        el.style.removeProperty(c); el.style.removeProperty(rx); continue; }
       el.style.setProperty(a, Math.round(Math.min(...ys.map(y => y[0])) - y0) + 'px');
       el.style.setProperty(b, Math.round(Math.max(...ys.map(y => y[1])) - y0) + 'px');
+      const l = Math.min(...xs.map(x => x[0])) - x0, r = Math.max(...xs.map(x => x[1])) - x0;
+      const g = scrimAcross(l, r);
+      el.style.setProperty(c, g.cx + 'px'); el.style.setProperty(rx, g.rx + 'px');
     }
     return { spans: scrimSpans(samples, cuts), cuts };
+  };
+  // the ellipse's centre and horizontal radius for words spanning l..r px: the line's ends + 40 px stay inside half the
+  // radius (depth >= ~.8 of the core's); never narrower than the run-53 ellipse (1000 px), so the fall-off stays long
+  const SCRIM_RX = 1000, SCRIM_CORE = .5;
+  const scrimAcross = (l, r) => {
+    const cx = Math.round(clamp((l + r) / 2, 300, 780));
+    const rx = Math.round(Math.max(SCRIM_RX, (Math.max(cx - l, r - cx) + 40) / SCRIM_CORE));
+    return { cx, rx };
   };
   const scrimAt = t => {
     const el = $('scrim');
@@ -705,5 +729,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
 })();
