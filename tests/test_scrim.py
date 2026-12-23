@@ -110,3 +110,4 @@ def test_the_result_plate_opens_with_its_words(tpl):
     assert max(f["pw"] for f in up) == pytest.approx(up[-1]["full"], abs=2)   # ends exactly around the line
     pws = [f["pw"] for f in up if f["on"] > .99]
     assert all(b >= a - .5 for a, b in zip(pws, pws[1:]))        # never closes while it's up
+

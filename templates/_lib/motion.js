@@ -464,12 +464,15 @@ window.M = (() => {
   const RL = { stagger: .07, dur: .5, lead: 30 };
   const resultLine = (el, ws, t, start, end) => {
     riseWords(ws, t, start, { out: end, outDur: .3, stagger: RL.stagger, dur: RL.dur });
+    // templates set #big's display after this call: measure it laid out (a first seek straight into the reveal measured 0)
+    const d = el.style.display; if (d === 'none') el.style.display = 'block';
     let wr = 0;
     ws.forEach((w, i) => {
       const k = clamp(outExpo((t - start - i * RL.stagger) / RL.dur));
       if (k > 0) wr = Math.max(wr, w.offsetLeft + Math.min(1, k * 1.6) * w.offsetWidth + RL.lead * Math.min(1, k * 4));
     });
     const full = ws.length ? Math.max(...ws.map(w => w.offsetLeft + w.offsetWidth)) : 0;
+    el.style.display = d;
     el.style.setProperty('--pw', (Math.min(full, wr) + 68).toFixed(1) + 'px');   // 68: the plate's side padding, both sides
     el.style.setProperty('--on', (outCubic(prog(t, start, start + .2)) * (1 - prog(t, end - .3, end))).toFixed(3));
   };
