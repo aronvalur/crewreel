@@ -1280,3 +1280,34 @@
   Full suite 601 passed, 26 skipped (web not built), 15 min. 0 ElevenLabs credits.
 - Grade: B+. One real flaw a viewer would notice is gone (empty box at the pay-off); the rest is small. Not higher: no
   real footage, nothing online, no push, and the dark-ground scrim is untested on real footage.
+
+## 2026-12-23 — run 55 (01:13 "nightly build"; push worked; run 54's patch applied)
+- No uploads in the Project. Claimed NEXT #7 (people, round 3) in the handoff doc; applied run 54's patch (3 code commits +
+  docs; its 12 goldens regenerated here, test_scrim + test_golden green) once it was saved.
+- Self-review (windowshd / drivehd at phone size first, then roofhd / stuccohd / fencehd / deckhd / sidinghd / longtake, end
+  cards at full size, longtake moments frame by frame, feed cuts). Weakest: (1) **the windows end card was two pictures of a
+  man's legs and a bucket** (both tiles, and the hook's AFTER peek), no head — reads as a framing mistake on the frame held
+  longest; (2) **the long take's 2nd and 3rd cuts were the same framing** back to back (a jump cut); (3) **the 4:5 feed cut
+  of a reel with a crew in it lost their heads** (the band drops the top 285 px: the reveal was legs again).
+- Shipped:
+  - **Card framing keeps people whole or out** (focus.people_cut in card_framing): windowshd end tiles and peek now show
+    the washer head to bucket, squeegee at the glass. Peek framed on its own shape when someone is in the after
+    (P.peekFrame). No other bank set has a person in its card pictures: their cards are unchanged.
+  - **Long-take moments prefer another framing** (moment.ALIKE on heavily blurred frames): Houston take 45 / 64 / 72 ->
+    45 / 64 / 77 s (likeness .63 -> all < .1). A tripod take keeps its moments.
+  - **Feed cut keeps heads** (render.feed_shifts / lower, plan.feedShift): the full-bleed before / after is lowered up to
+    285 px when a head is above the 4:5 band; busy profiles follow. windowshd feed reveal: legs -> his face and arms.
+  - `realbank.py render --feed` renders the feed cut of any set; `realbank.py audit`: all 8 sets pass.
+- Self-check notes that changed direction: (a) ~20 min: the first cost (halved body = mild) still chose the legs, because
+  the full-body box can't be left out of a tile: "body without its head" became the main cost; (b) ~1 h 05: started on
+  levelling the end tiles (sidinghd's two halves slope apart) — the log said the pair is *registered*: the chevron is the
+  wall's own perspective, so nothing to fix; dropped it before writing code; (c) ~1 h 20: the feed check (new) found the
+  headless reveal again, in a format nobody had looked at on real footage.
+- Limits: process shots in the feed still crop heads (windowshd "02 Squeegee"): feedShift covers before / after only. The
+  hook's before on windowshd: its person scores .40, under the .5 gate, so not lowered.
+- Tests: full suite 605 passed, 26 skipped (web not built) after the people + moments + run-54 commits (19.5 min, renders
+  alongside); then test_templates + golden + focus + registered + stacked 299 passed; endcard + feed + registered + stacked + still + video_pair + pipeline + payoff 132 passed after the feed change.
+  New: test_focus (+2), test_moments (+2), test_stacked peekFrame, test_feed_shift (2). 0 ElevenLabs credits.
+- Grade: A-. Three things a viewer would notice are fixed on real footage (a headless end card + peek, a jump cut in a long
+  take, a headless feed reveal), and run 54's work is live. Not higher: only one bank set has a crew in its pictures, so the
+  people work is proven on one real pair; still no customer footage, nothing online.

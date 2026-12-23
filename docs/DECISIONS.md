@@ -792,3 +792,26 @@ Every run reads this file and follows it. Reverse a decision only with a written
   plate (it always arrives with a whole chunk of words).
 - resultLine measures #big laid out even when the template hides it until after the call (first seek straight into the
   reveal: a 68 px sliver; the golden roof_12.00 frame caught it, a sequential-seek test didn't).
+
+## 2026-12-23 — run 55 (01:13 run)
+- **Run 54's patch applied on main** (3 code commits + docs + its 12 goldens regenerated here; test_scrim + test_golden green).
+- **End card and stacked framing know about people** (focus.people_cut, used by card_framing for every end tile, the hook's
+  peek via proofAfter, and the stacked wide framings). Cost per view: a head cut by an edge (1 once a quarter of it is in or
+  out), a body shown without its head (.8), someone whole in view (.15), out of view 0; score x (1 - .85 cost). Gate .35 (the
+  close-up gate: a false alarm only moves a card). Decision: when the crew can't be left out (the real windows washer fills
+  the middle of both pictures), show him whole from the head down — a man with a squeegee at the glass reads as a crew at
+  work; his legs and bucket under a card edge read as a mistake. Real windows end card + peek: legs/bucket -> head, squeegee.
+  No other bank set has a person in its card pictures (card: lines unchanged; the line prints `crew cut` when one does).
+- **Further moments of a long take prefer another framing** (moment.ALIKE .45 on 160 px scan frames blurred at sigma 4, so
+  spray and running water don't count; phase-correlation likeness). Unlike moments first, alike ones only for slots left
+  (a tripod take still cuts to the work further on). Houston take 45 / 64 / 72 -> 45 / 64 / 77 s (64 / 72 looked .63 alike;
+  the new three are all < .1). Blur beat edges as the measure: edges called the lift-lowered 52 s "alike" 45 s (.85).
+- **The hook's peek is framed on its own shape when someone is in the after** (P.peekFrame: card_framing at the 340 x 480 peek's
+  view, the tile's zoom; M.peek prefers it over proofAfter). Only when people are found (the card: line shows `crew cut`),
+  so every other reel is byte-identical. windowshd peek: his legs + bucket -> the whole man, head to bucket, at the glass.
+- **Feed (4:5) cut keeps heads** (render.feed_shifts / lower / shift_rows; plan.feedShift; FEED_SHIFT in the compositor):
+  the band keeps rows 285..1635 of the 9:16 canvas, so a full-bleed picture can be lowered by up to 285 px without anything
+  empty entering the band. When a person (text gate .5) has their head above band + 40 px, that picture is lowered just
+  enough (capped at 285); aligned / registered pairs move together (one wipe); the busy profiles follow so the text zones
+  stay honest. Before / after only for now (process shots: NEXT #6a). Reel (9:16) output is untouched.
+- `realbank.py render --feed [sets]` writes <set>.feed.mp4 + sheet: the feed cut is judged on real footage from now on.

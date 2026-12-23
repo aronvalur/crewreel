@@ -532,6 +532,7 @@ def render_layer(L, clips, under=None):
     else:
         img = clips[clip_key(L, clips)].frame(L.get("t", 0)).astype(np.float32)
         img = transform(img, L.get("zoom", 1), L.get("fx", .5), L.get("fy", .5))
+        img = lower(img, FEED_SHIFT.get(L["src"].split("@")[0], 0))
         img = blur(img, L.get("blur", 0))
     if L.get("tone"):
         img = tone(img, **L["tone"])
@@ -672,9 +673,48 @@ def water_sheet(seed=0):
 
 DETAIL_ZOOM = 1.25        # close-ups at or above this zoom read from the full-resolution upload when it has more pixels
 FEED_BAND = (285, 1635)   # 4:5 crop of the 9:16 canvas; templates keep text inside it (motion.js M.safe)
+FEED_HEAD_PAD = 40         # px of the band kept above the highest head
+FEED_SHIFT = {}            # src -> px the full-bleed picture is lowered by on the feed cut (composite sets it)
+
+
+def feed_shifts(frames, same=False):
+    """{name: dy px}: how far to lower each full-bleed before / after on the 4:5 feed cut so a person's head that the band
+    (FEED_BAND, the middle 1350 px) would cut off stays in it. The band leaves 285 px above it, so lowering the picture by
+    up to that loses nothing inside the band but its bottom (real windows feed: the washer's head was off the top of the
+    hook and the reveal, which showed legs and a bucket). Only for people found at the text gate; `same`: the two visits
+    are one picture (aligned / registered: one wipe across both), lowered together."""
+    out = {}
+    for n, img in frames.items():
+        if img is None:
+            continue
+        tops = [y0 * H for sc, x0, y0, x1, y1 in people.people(img) if y0 * H < FEED_BAND[0] + FEED_HEAD_PAD]
+        if tops:
+            out[n] = int(round(min(FEED_BAND[0], FEED_BAND[0] + FEED_HEAD_PAD - min(tops))))
+    if same and out:
+        out = {n: max(out.values()) for n in frames if frames[n] is not None}
+    return {n: dy for n, dy in out.items() if dy >= 24}
+
+
+def shift_rows(profile, dy):
+    """A top-to-bottom row profile (sum 1) of a picture lowered by dy px: rows move down, the top is empty."""
+    p = np.asarray(profile, np.float64)
+    k = dy / H * len(p)
+    xs = np.arange(len(p)) - k
+    out = np.interp(xs, np.arange(len(p)), p, left=0.0)
+    return [round(float(v), 4) for v in out / max(out.sum(), 1e-9)]
+
+
+def lower(img, dy):
+    """The picture moved down by dy px, its top row repeated above (outside the feed band)."""
+    if dy <= 0:
+        return img
+    return np.concatenate([np.repeat(img[:1], dy, axis=0), img[:H - dy]], axis=0)
 
 
 def composite(frames_dir, plan, clips, out_path, fps, frame="reel"):
+    FEED_SHIFT.clear()
+    if frame == "feed":
+        FEED_SHIFT.update((plan.get("feedShift") or {}))
     vf = ([f"crop={W}:{FEED_BAND[1] - FEED_BAND[0]}:0:{FEED_BAND[0]}"] if frame == "feed" else []) + [ingest.TO_709]
     enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                             "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-vf", ",".join(vf), "-c:v", "libx264",
@@ -1056,13 +1096,23 @@ def main():
             "you when it's lined up, and the reel gets the split-screen reveal.")))
     # where the clean-up shows most (detail push-ins) and which bands are calm enough for text
     params["busy"] = {}
+    seen = {}
     for name, path in (("before", b), ("after", a)):
         if path:
             fr = focus.to_render_space(first_frame(path), al.get(name) if al["ok"] else None,
                                        al["zoom"] if al["ok"] else 1.0)
             params["busy"][name] = people.fold(focus.busy_profile(fr), fr)
+            seen[name] = fr
             if name == "before":
                 fb = fr
+    if args.frame == "feed":
+        feed_shift = feed_shifts(seen, same=bool(al["ok"] or reg))
+        if feed_shift:
+            params["feedShift"] = feed_shift
+            for n, dy in feed_shift.items():          # the text zones follow the picture down
+                params["busy"][n] = shift_rows(params["busy"][n], dy)
+            print("feed: picture lowered to keep the crew's heads in the 4:5 band:",
+                  ", ".join(f"{n} {dy} px" for n, dy in feed_shift.items()))
     luts = {}
     if al["ok"]:
         # grade before/after to match on what didn't change (light, white balance), before anything reads them
@@ -1371,6 +1421,7 @@ def main():
                                            lut=luts.get(name))
             print(f"{name}: close-ups from the original upload at {k:.2f}x")
     silent = os.path.join(work, "silent.mp4")
+    plan["feedShift"] = params.get("feedShift") or {}       # feed cut: pictures lowered to keep heads in the band
     payoff = composite(work, plan, clips, silent, fps, args.frame)
     for name, p in payoff.items():
         print(f"payoff: {name} on screen {p['secs']} s, keeps {p['keep']:.0%} of its light (10th pct {p['low']:.0%}, "
