@@ -777,3 +777,18 @@ Every run reads this file and follows it. Reverse a decision only with a written
   within ~5 luma of before.
 - Roof and driveway stock lines checked (NEXT #7a): true of any job of that type, unchanged.
 - ElevenLabs: 0 credits this run (run 52's take recovered from its flow at no cost).
+
+## 2026-12-23 — run 54 (00:39 run)
+- **The scrim's ellipse is centred on the words it serves** (motion.js scrimAcross: centre = middle of every text rect seen in
+  that zone over the reel, clamped 300..780; horizontal radius >= 1000 px and wide enough that both ends + 40 px sit within
+  half of it). Stock hooks measure 327-446 (was a fixed 380); a right-set or full-width line now gets its own ground.
+- **Lighter scrim on ground that is dark in every clip** (--slt / --slb: 1 at 50 % 85th-pct luma, 0.6 at 25 % and below). The
+  zone's brightest clip decides, as for deepening. Honest note: no bank set triggers it (every real set has a clip >= .53 in
+  both zones), so it only matters for dusk / shaded / dark-roof footage. Per-shot depth (the hook's before only) was
+  considered and not done: the bank's befores are pale where the hook sits, so it would change nothing measured either.
+- **The result line's plate opens with its words** (resultLine: clip-path from the left to just past the word coming in,
+  + 30 px lead, never closing while up; fade starts with the first word, not 0.1 s before). Before, the plate arrived whole
+  and empty for 0.1-0.2 s (real siding at 10.9 s: a blank grey box over the just-cleaned wall). Captions keep their own
+  plate (it always arrives with a whole chunk of words).
+- resultLine measures #big laid out even when the template hides it until after the call (first seek straight into the
+  reveal: a 68 px sliver; the golden roof_12.00 frame caught it, a sequential-seek test didn't).

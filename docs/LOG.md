@@ -1259,3 +1259,24 @@
   0 ElevenLabs credits.
 - Grade: A. Long takes (likely the commonest real upload) now edit like a pro cut, a panning before no longer fakes a
   comparison, and every hook is brighter. Not higher: still no real customer footage, nothing online.
+
+## 2026-12-23 — run 54 (00:39 "daily build"; NO PUSH: patch, applied by run 55)
+- No uploads in the Project. Claimed NEXT #6 (scrim round 2) in the handoff doc.
+- Self-review (drivehd / windowshd / sidinghd / roofhd / stuccohd rendered from a clean baseline worktree, payoff lines,
+  contact sheets, frame strips at 10 fps). Weakest: (1) **the result line's plate arrived empty**: on real siding a blank grey
+  box sat over the just-cleaned wall for 0.1-0.2 s before "Clean again." (every plated result line, every template); (2) the
+  hook scrim was centred at a fixed x 380 whatever the words' width; (3) hook befores still keep 81-89 % of their light,
+  and the bank has no dark footage to test a lighter scrim on.
+- Shipped:
+  - **Plate opens with its words**, left to right, edge just ahead of the word arriving; no frame shows a plate without a
+    word (tested on all four plated templates, every frame). Checked in the real sidinghd render at 10 fps.
+  - **Scrim ellipse centred on the measured text box** (stock hooks 327-446 px; right-set text follows).
+  - **Lighter scrim where every clip is dark** under the text (down to 60 %). Triggers on no bank set (all >= .53).
+- Measured: payoff numbers unchanged within 1 % on drivehd / windowshd / sidinghd (before 88 / 81 / 83 %). The scrim work is
+  a small, honest correction, not a visible jump; the plate fix is the visible one.
+- Bug caught by the goldens: a first seek straight into the reveal measured the hidden #big (68 px sliver); fixed.
+- Tests: new tests/test_scrim.py (18); test_templates + golden + stacked + endcard + noprocess + payoff + surface 266 passed,
+  1 skipped before the golden regen; goldens regenerated (12 frames; roof_12.00 / house-wash_12.50 checked by eye).
+  Full suite 601 passed, 26 skipped (web not built), 15 min. 0 ElevenLabs credits.
+- Grade: B+. One real flaw a viewer would notice is gone (empty box at the pay-off); the rest is small. Not higher: no
+  real footage, nothing online, no push, and the dark-ground scrim is untested on real footage.
