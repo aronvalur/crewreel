@@ -43,7 +43,8 @@ body{font-family:"Crewreel Display",sans-serif;color:#fff;-webkit-font-smoothing
   border-radius:12px;background:rgba(12,14,16,.5);backdrop-filter:blur(12px)}
 /* The result line over the after: on a plate like the method's, not a scrim across the surface that was just cleaned */
 #big.plated{left:114px;right:auto;width:fit-content;max-width:852px;margin:26px 0 28px;font-size:84px;isolation:isolate}
-#big.plated::before{content:'';position:absolute;z-index:-1;inset:-26px -34px -28px;border-radius:22px;background:rgba(12,14,16,calc(.55*var(--on,0)))}
+#big.plated::before{content:'';position:absolute;z-index:-1;inset:-26px -34px -28px;border-radius:22px;background:rgba(12,14,16,calc(.55*var(--on,0)));
+  clip-path:inset(0 calc(100% - var(--pw,100%)) 0 0 round 22px)}
 .divider{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 0 30px rgba(0,0,0,.35)}
 .handle{position:absolute;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;background:#fff;
   box-shadow:0 8px 30px rgba(0,0,0,.35);display:grid;place-items:center}

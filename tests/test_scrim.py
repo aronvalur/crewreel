@@ -71,3 +71,42 @@ def test_lighter_only_where_every_clip_is_dark(tpl):
     r = probe(tpl, {"light": {"before": [.2] * BINS, "after": [.55] * BINS}})
     assert float(r["slt"]) == 1 and float(r["slb"]) == 1
     assert probe(tpl)["slt"] in ("", "1.000")                  # no profiles: the base depth
+
+
+PLATE_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, params] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + tpl);
+  await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+  const r = await p.evaluate(() => {
+    const el = document.getElementById('big'), out = [];
+    for (let t = 0; t < META.duration; t += 1 / 30) {
+      seek(t);
+      if (!el.classList.contains('plated')) continue;
+      const ws = [...el.querySelectorAll('.w')], cs = getComputedStyle(el);
+      out.push({ t, on: +cs.getPropertyValue('--on') || 0, pw: parseFloat(cs.getPropertyValue('--pw')) || 0,
+                 words: Math.max(0, ...ws.map(w => +w.style.opacity || 0)), full: el.offsetWidth + 68 });
+    }
+    return out;
+  });
+  console.log(JSON.stringify(r)); await b.close();
+})();"""
+
+
+@pytest.mark.parametrize("tpl", ["house-wash", "roof", "windows", "deck"])
+def test_the_result_plate_opens_with_its_words(tpl):
+    """Run 54: the result line's plate arrived whole and empty before its first word (real siding: a blank grey box
+    over the clean wall for 0.1-0.2 s). Now it is never up without a word, and it opens left to right."""
+    fr = json.loads(subprocess.run(["node", "-e", PLATE_JS, json.dumps([f"{ROOT}/templates/{tpl}/index.html", {}])],
+                                   capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    up = [f for f in fr if f["on"] > .05]
+    assert up, tpl
+    assert all(f["words"] > .05 for f in up), [f for f in up if f["words"] <= .05][:2]
+    first = up[0]
+    assert first["pw"] < .6 * first["full"]                      # opening, not whole
+    assert max(f["pw"] for f in up) == pytest.approx(up[-1]["full"], abs=2)   # ends exactly around the line
+    pws = [f["pw"] for f in up if f["on"] > .99]
+    assert all(b >= a - .5 for a, b in zip(pws, pws[1:]))        # never closes while it's up

@@ -459,9 +459,19 @@ window.M = (() => {
     return STACK_CUT;
   };
   // The result line's words + its plate (base.css .plated), which comes up just ahead of them and leaves with them.
+  // Run 54: the plate opens with the words, left to right, its edge just ahead of the word coming in. It used to arrive
+  // whole and empty 0.1-0.2 s before the first word (real siding: a blank grey box over the just-cleaned wall).
+  const RL = { stagger: .07, dur: .5, lead: 30 };
   const resultLine = (el, ws, t, start, end) => {
-    riseWords(ws, t, start, { out: end, outDur: .3 });
-    el.style.setProperty('--on', (outCubic(prog(t, start - .1, start + .25)) * (1 - prog(t, end - .3, end))).toFixed(3));
+    riseWords(ws, t, start, { out: end, outDur: .3, stagger: RL.stagger, dur: RL.dur });
+    let wr = 0;
+    ws.forEach((w, i) => {
+      const k = clamp(outExpo((t - start - i * RL.stagger) / RL.dur));
+      if (k > 0) wr = Math.max(wr, w.offsetLeft + Math.min(1, k * 1.6) * w.offsetWidth + RL.lead * Math.min(1, k * 4));
+    });
+    const full = ws.length ? Math.max(...ws.map(w => w.offsetLeft + w.offsetWidth)) : 0;
+    el.style.setProperty('--pw', (Math.min(full, wr) + 68).toFixed(1) + 'px');   // 68: the plate's side padding, both sides
+    el.style.setProperty('--on', (outCubic(prog(t, start, start + .2)) * (1 - prog(t, end - .3, end))).toFixed(3));
   };
   // Unaligned reels: the result line is spoken as the after lands. The stock times were set for the aligned reveal's
   // impact; a photo-only reel cuts ~1.7 s sooner (the line, the thump and the music's drop all came late, over an
