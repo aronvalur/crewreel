@@ -143,3 +143,32 @@ def test_real_siding_pan_pairs_on_the_spot_the_after_shows():
         pytest.skip("real bank not fetched (scripts/realbank.py fetch)")
     got = moment.pair_starts(os.path.join(d, "before.mp4"), os.path.join(d, "after.mp4"))
     assert 9.5 <= got.get("before", 0) <= 17, got
+
+
+def test_a_tripod_take_still_gets_its_further_moments(take, tmp_path, monkeypatch):
+    """Run 55: further moments that look like one already used wait until no other framing is left (see the real long
+    take below). A take where every moment looks alike (one tripod view: the work further on) still gets them all."""
+    _, at, _ = moment.pick(take, "action1", str(tmp_path / "a1.mov"))
+    base = [t for _, t, _ in moment.more(take, [at], [str(tmp_path / "m1.mov"), str(tmp_path / "m2.mov")])]
+    monkeypatch.setattr(moment, "ALIKE", -2.0)                 # everything looks alike
+    alike = [t for _, t, _ in moment.more(take, [at], [str(tmp_path / "n1.mov"), str(tmp_path / "n2.mov")])]
+    assert len(base) == 2 and alike == base
+
+
+def test_real_long_take_cuts_to_three_framings():
+    """The bank's Houston take: was 45 / 62 / 70 s, the last two the same framing (lift parked); now no two of the three
+    cuts look alike."""
+    d = os.path.join(ROOT, "footage_cc", "bank", "longtake")
+    if not os.path.exists(os.path.join(d, "action1.mp4")):
+        pytest.skip("real bank not fetched (scripts/realbank.py fetch)")
+    import cv2, tempfile
+    p = os.path.join(d, "action1.mp4")
+    out = tempfile.mkdtemp()
+    _, at, _ = moment.pick(p, "action1", os.path.join(out, "a1.mp4"))
+    got = moment.more(p, [at], [os.path.join(out, "m1.mp4"), os.path.join(out, "m2.mp4")])
+    ts = [at] + [t for _, t, _ in got]
+    assert len(ts) == 3, ts
+    fr = moment._scanned(p)[3]
+    look = lambda t: cv2.GaussianBlur(fr[int(round((t + 1.5) * moment.FPS))], (0, 0), moment.LOOK_BLUR)
+    alike = [(a, b) for i, a in enumerate(ts) for b in ts[i + 1:] if moment._likeness(look(a), look(b)) >= moment.ALIKE]
+    assert not alike, (ts, alike)

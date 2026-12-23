@@ -154,6 +154,11 @@ def pick(path, name, out, seconds=5.0, at=None):
 
 APART = 8.0                # s between two moments of one clip: closer, the second cut reads as a jump cut
 AS_GOOD = .6               # a further moment scores at least this share of the best one
+ALIKE = .45                # likeness (heavily blurred frames, so spray and running water don't count) from which two
+                           # moments read as the same shot. Houston take: 62 / 70 s (lift parked, same framing) .58,
+                           # 70 / 80 s .87, 45 / 52 s (lift lowered) .07, different spots .0-.2. Cut back to back, two
+                           # alike moments read as a jump cut, not as the next step of the job (run 55)
+LOOK_BLUR = 4              # px sigma on the 160 px scan frames
 
 
 def more(path, taken, outs, seconds=3.0):
@@ -171,11 +176,20 @@ def more(path, taken, outs, seconds=3.0):
     if not cand:
         return []
     top = max(v for _, v in cand)
+    frames = sc[3]
+    look = lambda t: cv2.GaussianBlur(frames[min(len(frames) - 1, int(round((t + seconds / 2) * FPS)))], (0, 0), LOOK_BLUR)
     got, used = [], list(taken)
-    for t, v in sorted(cand, key=lambda c: -c[1]):
-        if len(got) == len(outs) or v < AS_GOOD * top:
-            break
-        if all(abs(t - u) >= APART for u in used):
+    good = [(t, v) for t, v in sorted(cand, key=lambda c: -c[1]) if v >= AS_GOOD * top]
+    # first pass: moments that look different from every one already used (another framing of the job); second pass,
+    # only if slots are left: moments that look alike (a tripod take: the same view, the work further on)
+    for unlike in (True, False):
+        for t, v in good:
+            if len(got) == len(outs):
+                break
+            if any(t == g for g, _ in got) or any(abs(t - u) < APART for u in used):
+                continue
+            if unlike and any(_likeness(look(t), look(u)) >= ALIKE for u in used):
+                continue
             used.append(t)
             got.append((t, v))
     res = []
