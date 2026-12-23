@@ -682,12 +682,14 @@ def feed_shifts(frames, same=False):
     (FEED_BAND, the middle 1350 px) would cut off stays in it. The band leaves 285 px above it, so lowering the picture by
     up to that loses nothing inside the band but its bottom (real windows feed: the washer's head was off the top of the
     hook and the reveal, which showed legs and a bucket). Only for people found at the text gate; `same`: the two visits
-    are one picture (aligned / registered: one wipe across both), lowered together."""
+    are one picture (aligned / registered: one wipe across both), lowered together. A value may be a list of frames of
+    one clip (first + middle: a crew that climbs into the shot later): the highest head of any of them counts."""
     out = {}
     for n, img in frames.items():
         if img is None:
             continue
-        tops = [y0 * H for sc, x0, y0, x1, y1 in people.people(img) if y0 * H < FEED_BAND[0] + FEED_HEAD_PAD]
+        tops = [y0 * H for im in (img if isinstance(img, list) else [img]) if im is not None
+                for sc, x0, y0, x1, y1 in people.people(im) if y0 * H < FEED_BAND[0] + FEED_HEAD_PAD]
         if tops:
             out[n] = int(round(min(FEED_BAND[0], FEED_BAND[0] + FEED_HEAD_PAD - min(tops))))
     if same and out:
@@ -1326,12 +1328,12 @@ def main():
         except Exception as e:                    # a measurement never sinks the reel
             print(f"light {name}: skipped,", e)
     if args.frame == "feed":
-        # process shots too: first frame of each (a pan or a moving crew can differ later; the head is what's lost first)
+        # process shots too: first + middle frame of each clip (the crew moves; a head anywhere above the band counts)
         acts = {}
         for n in report:
             p = find_clip(footage, n) if n.startswith("action") else None
             if p:
-                acts[n] = first_frame(p)
+                acts[n] = [first_frame(p)] + ([] if p.endswith((".png", ".jpg", ".jpeg")) else [grab_frame(p, .5)])
         more = feed_shifts(acts)
         if more:
             params.setdefault("feedShift", {}).update(more)

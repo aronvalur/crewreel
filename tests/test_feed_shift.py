@@ -37,3 +37,10 @@ def test_light_profile_shifts_without_renormalising():
     light = [.9] + [.3] * 23
     out = render.shift_rows(light, 160, norm=False)               # 2 bins down; the top repeats the first row
     assert out[:3] == [.9, .9, .9] and out[3] == .3 and len(out) == 24
+
+
+def test_a_clip_counts_its_highest_head_over_its_frames(monkeypatch):
+    a, b = np.zeros((4, 4, 3), np.uint8), np.ones((4, 4, 3), np.uint8)
+    monkeypatch.setattr(people, "people", lambda im, **k: [(.6, .3, .1, .6, .5)] if im is b else [])
+    assert render.feed_shifts({"action1": [a, b]}) == {"action1": 325 - 192}     # .1 * 1920 = 192 px, only mid-clip
+    assert render.feed_shifts({"action1": [a, None]}) == {}

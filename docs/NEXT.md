@@ -20,8 +20,9 @@
    proposal so leads / sign-ups / push keys are never in git history, then ship. Don't re-attempt without it.
 6. **People, round 4** (run 55: card framing keeps the crew whole or out; peek framed on its own shape; feed cut lowers
    the before / after and process shots to keep heads): (a) the hook's before on windowshd: its person scores .40 (< .5
-   gate) so isn't lowered — the .35 gate would also fire on drivehd's before (.36 at the left edge: check what it is first);
-   (b) feed shift reads the first frame only: a crew that walks into a clip later loses their head; (c) stacked cards are
+   gate) so isn't lowered — the .35 gate would also fire on drivehd's before (.36: a box shrub, checked run 55), so it stays .5 unless the detector gets a second opinion;
+   (b) feed shift reads a process clip's first + middle frame, the before / after's first frame only (aligned clips would
+   need the warp for a middle frame); (c) stacked cards are
    covered by card_framing but no bank set has a person in a stacked pair: add one (a landscape crop of a windowshd frame);
    (d) windowshd result line on the bucket stays (DECISIONS run 49).
 7. **Text motion, round 2**: (a) checked run 55 at 10 fps on longtake: the method plate arrives with its words (OK); (b) the

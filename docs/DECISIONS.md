@@ -813,6 +813,6 @@ Every run reads this file and follows it. Reverse a decision only with a written
   the band keeps rows 285..1635 of the 9:16 canvas, so a full-bleed picture can be lowered by up to 285 px without anything
   empty entering the band. When a person (text gate .5) has their head above band + 40 px, that picture is lowered just
   enough (capped at 285); aligned / registered pairs move together (one wipe); the busy profiles follow so the text zones
-  stay honest. Process shots too (first frame of each; their activity profile + cy and light profile move with
+  stay honest. Process shots too (first + middle frame of a clip, the highest head counts; their activity profile + cy and light profile move with
   them). Reel (9:16) output is untouched.
 - `realbank.py render --feed [sets]` writes <set>.feed.mp4 + sheet: the feed cut is judged on real footage from now on.

@@ -1303,12 +1303,13 @@
   levelling the end tiles (sidinghd's two halves slope apart) — the log said the pair is *registered*: the chevron is the
   wall's own perspective, so nothing to fix; dropped it before writing code; (c) ~1 h 20: the feed check (new) found the
   headless reveal again, in a format nobody had looked at on real footage.
-- Feed shift extended to process shots (first frame): windowshd feed "02 Squeegee" now shows his face.
-- Limits: the feed shift reads each clip's first frame only. The
+- Feed shift extended to process shots (first + middle frame of a clip): windowshd feed "02 Squeegee" now shows his face.
+- Limits: the before / after feed shift reads their first frame only. The
   hook's before on windowshd: its person scores .40, under the .5 gate, so not lowered.
 - Tests: full suite 605 passed, 26 skipped (web not built) after the people + moments + run-54 commits (19.5 min, renders
   alongside); then test_templates + golden + focus + registered + stacked 299 passed; endcard + feed + registered + stacked + still + video_pair + pipeline + payoff 132 passed after the feed change.
-  New: test_focus (+2), test_moments (+2), test_stacked peekFrame, test_feed_shift (2). 0 ElevenLabs credits.
+  Final full suite on everything: 609 passed, 26 skipped (web not built), 15.5 min.
+  New: test_focus (+2), test_moments (+2), test_stacked peekFrame, test_feed_shift (4). 0 ElevenLabs credits.
 - Grade: A-. Three things a viewer would notice are fixed on real footage (a headless end card + peek, a jump cut in a long
   take, a headless feed reveal), and run 54's work is live. Not higher: only one bank set has a crew in its pictures, so the
   people work is proven on one real pair; still no customer footage, nothing online.
