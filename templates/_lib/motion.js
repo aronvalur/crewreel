@@ -31,15 +31,18 @@ window.M = (() => {
     return [...el.querySelectorAll('.w')];
   };
   // Word-by-word rise-in with stagger; returns nothing, mutates styles.
-  const riseWords = (ws, t, start, { stagger = .07, dur = .5, dist = 46, out = Infinity, outDur = .3 } = {}) => {
-    const o = 1 - prog(t, out - outDur, out);
+  // outRise: px the words travel up while they leave (0 = a fade in place). The hook leaves with its cut (HOOK_OUT):
+  // a .3 s fade in place left ~9 washed-out ghost frames of half-transparent words over the before (run 57).
+  const riseWords = (ws, t, start, { stagger = .07, dur = .5, dist = 46, out = Infinity, outDur = .3, outRise = 0 } = {}) => {
+    const q = prog(t, out - outDur, out), o = outRise ? 1 - q * q : 1 - q;   // a leaving move: crisp until it goes
     ws.forEach((w, i) => {
       const k = outExpo((t - start - i * stagger) / dur);
       w.style.opacity = k * o;
-      w.style.transform = `translateY(${(1 - k) * dist}px)`;
+      w.style.transform = `translateY(${(1 - k) * dist - q * outRise}px)`;
       w.style.filter = k < 1 ? `blur(${(1 - k) * 6}px)` : 'none';
     });
   };
+  const HOOK_OUT = { outDur: .16, outRise: 22 };            // 5 frames at 30 fps, ending on the cut
   const show = (el, k, dy = 30) => { el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * dy}px)`; };
   // Pick the text zone with the least on-screen action. profiles: per-clip activity
   // profiles from ingest (BINS floats, top->bottom); zones: [[y0, y1], ...] in px.
@@ -742,5 +745,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, show };
+  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, HOOK_OUT, show };
 })();

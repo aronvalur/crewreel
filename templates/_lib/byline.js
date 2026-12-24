@@ -24,8 +24,10 @@ window.Byline = (() => {
     el.style.display = on ? 'flex' : 'none';
     if (!on) return;
     place();
-    const k = M.outExpo((t - start) / .5) * (1 - M.prog(t, end - .3, end));
-    M.show(el, k, 18);
+    const q = M.prog(t, end - M.HOOK_OUT.outDur, end);       // leaves with the hook (run 57)
+    const k = M.outExpo((t - start) / .5);
+    el.style.opacity = k * (1 - q * q);
+    el.style.transform = `translateY(${(1 - k) * 18 - q * M.HOOK_OUT.outRise}px)`;
   };
   return { mount, seek };
 })();
