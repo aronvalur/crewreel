@@ -265,7 +265,7 @@ window.seek = function (t) {
   const inAct = t >= T.hook && t < T.action;
   $("plate").style.display = inAct ? "block" : "none";
   const plateOut = window.PLATE_OUT;
-  show($("plate"), outExpo((t - PLATE_IN) / .55) * (1 - inOutSine(prog(t, plateOut - .4, plateOut))) * Steps.enter(t), 28);
+  show($("plate"), outExpo((t - PLATE_IN) / .55) * M.leave(t, plateOut) * Steps.enter(t), 28);
   Steps.seek(t);
 
   // a soft wet sheen leads each board's wipe
@@ -302,8 +302,8 @@ window.seek = function (t) {
   const aw = $("tagA").offsetWidth, bw = $("tagB").offsetWidth, ty = S.t + $("tagA").offsetHeight / 2;
   const cA = wipeX === null ? -1e3 : cleanBy(t, 64 + aw + 20, ty);
   const cB = wipeX === null ? -1e3 : cleanBy(t, 1080 - 64 - bw - 20, ty);
-  $("tagA").style.opacity = tagK * (P.aligned ? clamp(cA / 60) : fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
-  $("tagB").style.opacity = tagK * (P.aligned ? clamp(-cB / 60) : 1 - fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
+  $("tagA").style.opacity = tagK * (P.aligned ? clamp(cA / 60) : fade) * M.leave(t, TAGS_OUT + .3);
+  $("tagB").style.opacity = tagK * (P.aligned ? clamp(-cB / 60) : 1 - fade) * M.leave(t, TAGS_OUT + .3);
   if (STK && inRev && window.__stack)                  // stacked: each card keeps its chip through the reveal
     M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * (1 - prog(t, T.reveal - .3, T.reveal)));
 
@@ -313,7 +313,7 @@ window.seek = function (t) {
 
   const inClose = t >= T.reveal && t < T.close;
   $("label").style.display = inClose ? "block" : "none";
-  if (inClose) show($("label"), outExpo((t - T.reveal - .15) / .45) * (1 - prog(t, T.close - .2, T.close)), 16);
+  if (inClose) show($("label"), outExpo((t - T.reveal - .15) / .45) * M.leave(t, T.close), 16);
 
   $("scrim").style.opacity = 1 - EndCard.entrance(t, T.close);   // on across the join, leaves as the card lands
   Captions.seek(t, P.voTiming, P.vo);

@@ -43,6 +43,8 @@ window.M = (() => {
     });
   };
   const TEXT_OUT = { outDur: .16, outRise: 22, outEase: true };            // how hook + result line leave: 5 frames at 30 fps, ending on the cut
+  // 1 until TEXT_OUT.outDur before `end`, then eased out to 0 on it: how plates, tags and labels leave (run 57)
+  const leave = (t, end) => { const q = prog(t, end - TEXT_OUT.outDur, end); return 1 - q * q; };
   const show = (el, k, dy = 30) => { el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * dy}px)`; };
   // Pick the text zone with the least on-screen action. profiles: per-clip activity
   // profiles from ingest (BINS floats, top->bottom); zones: [[y0, y1], ...] in px.
@@ -747,5 +749,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, TEXT_OUT, show };
+  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, TEXT_OUT, leave, show };
 })();

@@ -70,3 +70,41 @@ def test_the_result_line_leaves_the_same_way(tpl):
     r = frames(tpl)
     assert any(o > .99 for _, o in r["big"]), tpl
     assert ghosts(r["big"]) <= 3, [f for f in r["big"] if .05 < f[1] < .7]
+
+
+GHOST_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, ids] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.goto('file://' + tpl);
+  await p.evaluate(async () => { await document.fonts.ready; window.relayout && window.relayout(); });
+  const r = await p.evaluate(ids => {
+    const out = Object.fromEntries(ids.map(i => [i, []]));
+    for (let i = 0; i < Math.round(META.duration * 30); i++) {
+      seek(i / 30);
+      for (const id of ids) {
+        let o = 1, x = document.getElementById(id);
+        if (!x) continue;
+        while (x && x !== document.body) { const cs = getComputedStyle(x); if (cs.display === 'none') { o = 0; break; } o *= +cs.opacity; x = x.parentElement; }
+        out[id].push([i / 30, o]);
+      }
+    }
+    return out;
+  }, ids);
+  console.log(JSON.stringify(r)); await b.close();
+})();"""
+
+
+@pytest.mark.parametrize("tpl", TPLS)
+def test_plates_and_labels_leave_crisply_too(tpl):
+    """The method plate (.4 s inOutSine), close-up labels (.2 s) and the AFTER tag (.3 s) left with 4-6 washed-out
+    frames each; they leave the same way as the hook now (M.leave). Aligned wipes still fade tags with the divider: an
+    aligned tag isn't checked here (the default placeholders are aligned only on driveway, which has no tagA exit)."""
+    ids = ["plate", "label"] + (["tagA"] if tpl != "driveway" else [])
+    r = json.loads(subprocess.run(["node", "-e", GHOST_JS, json.dumps([f"{ROOT}/templates/{tpl}/index.html", ids])],
+                                  capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    for i in ids:
+        # each separate appearance (a label per close-up) may spend 3 frames leaving
+        shows = sum(1 for (_, a), (_, b) in zip(r[i], r[i][1:]) if a > .99 >= b)
+        assert ghosts(r[i]) <= 3 * max(1, shows) + 2, (tpl, i, [f for f in r[i] if .05 < f[1] < .7])

@@ -188,7 +188,7 @@ window.seek = function (t) {
   Steps.seek(t);
   $("plate").style.display = inAct ? "block" : "none";
   const plateOut = window.PLATE_OUT;
-  show($("plate"), outExpo((t - PLATE_IN) / .55) * (1 - inOutSine(prog(t, plateOut - .4, plateOut))) * Steps.enter(t), 28);
+  show($("plate"), outExpo((t - PLATE_IN) / .55) * M.leave(t, plateOut) * Steps.enter(t), 28);
 
   // tags: BEFORE (low) until the rinse reaches it, AFTER (top) once the rinse has passed it
   const inRev = t >= T.action && t < T.reveal;
@@ -196,8 +196,8 @@ window.seek = function (t) {
   const bTop = 1920 - S.b - 60, aBottom = S.t + 60;
   const y = wipeY === null ? (P.aligned ? 2 : -1) : wipeY * 1920;
   const fade = P.aligned ? 1 : t >= TC ? 1 : 0;           // unaligned: tags switch on the cut
-  $("tagB").style.opacity = tagK * (P.aligned ? clamp((bTop - y) / 60) : 1 - fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
-  $("tagA").style.opacity = tagK * (P.aligned ? clamp((y - aBottom) / 60) : fade) * (1 - prog(t, TAGS_OUT, TAGS_OUT + .3));
+  $("tagB").style.opacity = tagK * (P.aligned ? clamp((bTop - y) / 60) : 1 - fade) * M.leave(t, TAGS_OUT + .3);
+  $("tagA").style.opacity = tagK * (P.aligned ? clamp((y - aBottom) / 60) : fade) * M.leave(t, TAGS_OUT + .3);
   if (STK && inRev && window.__stack)                  // stacked: each card keeps its chip through the reveal
     M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * (1 - prog(t, T.reveal - .3, T.reveal)));
   $("tagA").style.display = $("tagB").style.display = inRev ? "block" : "none";
@@ -208,7 +208,7 @@ window.seek = function (t) {
 
   const inClose = t >= T.reveal && t < T.close;
   $("label").style.display = inClose ? "block" : "none";
-  if (inClose) show($("label"), outExpo((t - T.reveal - .15) / .45) * (1 - prog(t, T.close - .2, T.close)), 16);
+  if (inClose) show($("label"), outExpo((t - T.reveal - .15) / .45) * M.leave(t, T.close), 16);
 
   $("scrim").style.opacity = 1 - EndCard.entrance(t, T.close);   // on across the join, leaves as the card lands
   Captions.seek(t, P.voTiming, P.vo);
