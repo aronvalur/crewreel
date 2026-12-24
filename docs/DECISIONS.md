@@ -816,3 +816,18 @@ Every run reads this file and follows it. Reverse a decision only with a written
   stay honest. Process shots too (first + middle frame of a clip, the highest head counts; their activity profile + cy and light profile move with
   them). Reel (9:16) output is untouched.
 - `realbank.py render --feed [sets]` writes <set>.feed.mp4 + sheet: the feed cut is judged on real footage from now on.
+
+## 2026-12-24 — run 56 (00:39 run; no push: patch, applied by run 57)
+- **A logo / title / text card is never a moment** (moment.graphic on the 160 px scan frames, before anything else touches
+  them). A card = 45 %+ of the frame flat (5x5 local sd < 1.5) with its top AND bottom thirds flat and 40 %+ of it within 4
+  grey levels of one tone; or a lower-third banner: 60 % flat, 55 % one tone, two thirds 80 % flat, on a tone below 248 (a
+  blown-out sky is 255). Real bank photos + footage: flat .01-.21; Houston cards .60-.88. Card steps are padded .6 s each
+  side (cross-fades) and a window is refused when its card-free span doesn't run TAIL = 2 s past the scored seconds (the
+  template reads on). Why it mattered: a calm, still, sharp card is the *perfect* before / after window by the old score (a
+  before opening on a logo picked the logo at 1.00; an after ending on the outro picked the outro). When every window touches
+  a card, the one showing the fewest card steps is used. Houston: cards 0-21.3 s + 80.4-89.9 s found, none in 30-70 s; its
+  3rd moment 77 -> 75 s (77 + 3 s ran into the logo fade).
+- **Found, not changed: cv2.phaseCorrelate multiplies its inputs by the Hann window in place.** In scan() every frame after
+  the first is centre-weighted twice before work / sharp / luma are read, and more() / pair_starts' likeness reads those
+  frames too. All thresholds (GAIN, ALIKE, lit 12..37, PAIR_*) were tuned on that. Passing copies moves the Houston pick
+  62 -> 57 s (.89 -> .40) and drops a moment, so it gets its own run with re-tuning (NEXT #3), not a drive-by fix.

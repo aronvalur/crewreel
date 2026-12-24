@@ -1313,3 +1313,27 @@
 - Grade: A-. Three things a viewer would notice are fixed on real footage (a headless end card + peek, a jump cut in a long
   take, a headless feed reveal), and run 54's work is live. Not higher: only one bank set has a crew in its pictures, so the
   people work is proven on one real pair; still no customer footage, nothing online.
+
+## 2026-12-24 — run 56 (00:39 "daily build"; NO PUSH: patch, applied by run 57)
+- No uploads in the Project. Claimed NEXT #2(a) (long takes: never a card) in the handoff doc.
+- Self-review (Houston take sheet every 4 s, picks on cut-down copies of it as a before / an after, longtake reel at 2 fps).
+  Weakest: (1) **a before clip that opens on a logo / title card picked the card** (score 1.00: still + sharp + calm is the
+  old score's ideal), and an after ending on an outro picked the closing logo; any clip a contractor exports from an editor
+  or downloads from their own channel does this; (2) the long take's 3rd moment (77 s) ran into the logo fade within the
+  seconds a template reads; (3) moment.scan reads frames that phaseCorrelate has windowed in place (found today, see below).
+- Shipped:
+  - **Cards are never a moment** (moment.graphic + padding + a 2 s tail past the scored window; fewest-card fallback). Before
+    opening on 20 s of cards: 2.0 s (logo) -> 22.1 s (footage). After ending on the outro: 82 s (logo) -> footage. Houston
+    take: cards 0-21.3 + 80.4-89.9 s detected, none in the job; moments 45 / 62 / 77 -> 45 / 62 / 75 s.
+  - Checked: no bank photo reads as a graphic (max flat .21 vs card .60+); a half or two-thirds blown-out sky doesn't either.
+- Found, not changed: cv2.phaseCorrelate multiplies its inputs by the window in place, so scan's work / sharp / luma and
+  more() / pair_starts' likeness all read vignetted frames; every threshold was tuned on that. Fixing it moved the Houston
+  pick 62 -> 57 s (.89 -> .40): needs its own run with re-tuning (NEXT #3). Commented in the code.
+- Self-check that changed direction: ~35 min, the Houston test failed on 8.4-11.9 s, debugging showed "dark" frames: that was
+  the in-place window (my debug read frames after scan), and separately a lower-third banner (bottom third .19 flat) that
+  the top-and-bottom rule missed; a "frozen frame" cue failed (the banner's text animates), a structural rule replaced it.
+- Tests: new tests/test_cards.py (7, two on the real bank). Full suite 616 passed, 26 skipped (web not built), 13.5 min.
+  0 ElevenLabs credits.
+- Grade: B+. A failure a real customer would hit on their first exported clip (a logo as the "before") is gone, proven on a
+  real edited upload; plus a latent measurement bug is documented. Not higher: invisible on the current bank reels (no set
+  opens on a card), no real customer footage, nothing online, no push.

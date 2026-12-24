@@ -22,6 +22,35 @@ SLACK = 1.5                # not worth cutting less than this
 SCAN_MAX = 90.0            # s of clip looked at
 FPS = 10
 GAIN = {"action": 1.12, "still": 1.25}     # how much better a later moment must be than the clip's start
+FLAT_SD = 1.5              # grey levels: a pixel whose 5x5 neighbourhood varies less than this is flat (160 px frames)
+FLAT_ALL = .45             # a graphic: this share of the frame flat or more ...
+FLAT_EDGE = .5             # ... and its top AND bottom thirds too (a blown-out sky is flat on top only). Real footage and
+                           # photos in the bank: .01-.21; the Houston take's logo / title / text cards .60-.88 (run 56)
+FLAT_MODE = .4             # ... with this share of it within 4 grey levels of one tone (a plain card background)
+LOWER_THIRD = (.6, .55, .8)  # a title on a lower-third banner (Houston 8-12 s, bottom third .19 flat, text animating):
+                           # this share of the whole flat, of one tone, and two of its thirds at least this flat ...
+CLIPPED = 248              # ... on a background tone below this: a blown-out sky (255) is flat and of one tone too
+TAIL = 2.0                 # s past a scored window that must be card-free too: templates read a clip on to ~7 s
+GRAPHIC_PAD = .6           # s each side of a graphic that also don't count (cross-fades into and out of a card)
+
+
+def graphic(g):
+    """True when a small grey frame is a title card / logo / text slide, not footage: big plain areas, one background
+    tone. A phone's picture is never that flat at 160 px (sensor grain, texture, light falloff)."""
+    m = cv2.blur(g, (5, 5))
+    flat = np.sqrt(np.maximum(cv2.blur(g * g, (5, 5)) - m * m, 0)) < FLAT_SD
+    whole = flat.mean()
+    if whole < FLAT_ALL:
+        return False
+    h = len(g) // 3
+    thirds = [flat[:h].mean(), flat[h:-h].mean(), flat[-h:].mean()]
+    hist = np.bincount(np.clip(g, 0, 255).astype(np.int64).ravel(), minlength=256)
+    mo = int(hist.argmax())
+    tone = hist[max(0, mo - 4):mo + 5].sum() / g.size
+    if thirds[0] >= FLAT_EDGE and thirds[2] >= FLAT_EDGE and tone >= FLAT_MODE:
+        return True
+    return bool(whole >= LOWER_THIRD[0] and tone >= LOWER_THIRD[1] and mo < CLIPPED
+                and sum(t >= LOWER_THIRD[2] for t in thirds) >= 2)
 
 
 def keyframes(path, limit=SCAN_MAX):
@@ -46,7 +75,15 @@ def scan(frames, fps=FPS):
     is taken out, grey levels), sharpness, brightness."""
     hann = cv2.createHanningWindow(frames[0].shape[::-1], cv2.CV_32F)
     cam, work, sharp, luma, cut = [], [], [], [], []
+    flat = np.array([graphic(f) for f in frames[1:]], bool)
+    pad = int(round(GRAPHIC_PAD * fps))
+    card = flat.copy()
+    for i in np.flatnonzero(flat):
+        card[max(0, i - pad):i + pad + 1] = True
     for a, b in zip(frames, frames[1:]):
+        # NB phaseCorrelate multiplies a and b by the window IN PLACE: every frame after the first is centre-weighted (twice)
+        # for work / sharp / luma here and for more() / pair_starts' likeness. All thresholds were tuned that way; untangling
+        # it moves picks (Houston 62 -> 57 s) and needs its own run (NEXT). graphic() above reads the frames before this.
         (dx, dy), resp = cv2.phaseCorrelate(a, b, hann)
         h, w = a.shape
         ok = resp > .08 and abs(dx) < w * .25 and abs(dy) < h * .25
@@ -61,12 +98,15 @@ def scan(frames, fps=FPS):
         cam.append(float(np.hypot(dx, dy) / w * fps))
         sharp.append(float(cv2.Laplacian(b, cv2.CV_32F).var()))
         luma.append(float(b.mean()))
-    return dict(cam=np.array(cam), work=np.array(work), sharp=np.array(sharp), luma=np.array(luma), cut=np.array(cut))
+    return dict(cam=np.array(cam), work=np.array(work), sharp=np.array(sharp), luma=np.array(luma), cut=np.array(cut),
+                card=card)
 
 
 def score(s, i0, i1, action):
     """How good steps i0..i1 are, 0..~1."""
     sl = slice(i0, i1)
+    if s.get("card") is not None and s["card"][i0:i1 + int(TAIL * FPS)].any():   # the tail a template may read on
+        return 0.0                                             # a logo / title card is never a moment of the job
     cam = s["cam"][sl]
     # the window's opening second is what a cut lands on: a camera still swinging there counts as much as a shaky window
     move = max(np.percentile(cam, 80), np.percentile(cam[:FPS], 80))
@@ -96,6 +136,11 @@ def best_start(s, starts, seconds, action, fps=FPS):
         return 0.0, 0.0, 0.0
     base = cand[0][1]
     top = max(c[1] for c in cand)
+    if top <= 0 and s.get("card") is not None and s["card"].any():
+        # every window touches a card (a short clip between an intro and an outro): the one showing the least of them
+        least = lambda t: int(s["card"][int(round(t * fps)):int(round(t * fps)) + k].sum())
+        t = min((c[0] for c in cand), key=lambda t: (least(t), t))
+        return t, 0.0, base
     if top < base * GAIN["action" if action else "still"]:
         return 0.0, base, base
     t, v = next(c for c in cand if c[1] >= .97 * top)          # the earliest of the equally good ones
