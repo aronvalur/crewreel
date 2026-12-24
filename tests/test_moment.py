@@ -97,3 +97,19 @@ def test_an_edit_inside_the_window_is_avoided():
     s = dict(cam=np.full(n, .02), work=np.full(n, .5), sharp=np.full(n, 100.), luma=np.full(n, 120.), cut=np.zeros(n, bool))
     s["cut"][20] = True
     assert moment.best_start(s, list(range(0, 20)), 5, True)[0] == 3       # first start past the cut at 2 s
+
+
+def test_scan_reads_the_frames_it_was_given():
+    """Run 57: cv2.phaseCorrelate windows its inputs in place at sizes that need no padding (160 x 90 does). scan() read
+    every frame vignetted (b once, a twice), so `work` measured the two windows' mismatch on texture as much as the spray,
+    and `luma` read ~40 % of the true level (the `lit` gate then marked ordinary shade as a pocket). Same frames, same
+    numbers, before and after the scan."""
+    r = np.random.default_rng(7)
+    base = cv2.resize(wall()[:720, :1280], (160, 90), interpolation=cv2.INTER_AREA).astype(np.float32)
+    fr = [base + r.normal(0, 1, base.shape).astype(np.float32) for _ in range(12)]
+    keep = [f.copy() for f in fr]
+    s = moment.scan(fr)
+    assert all(np.array_equal(a, b) for a, b in zip(fr, keep))
+    assert np.allclose(s["luma"], [f.mean() for f in keep[1:]], atol=.01)
+    # a still textured wall with sensor noise is no work at all (vignetted, the texture itself scored)
+    assert s["work"].max() < .05, s["work"]

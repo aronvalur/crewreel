@@ -21,6 +21,8 @@ KEEP = 8.0                 # s handed on; no template reads a clip past ~7 s
 SLACK = 1.5                # not worth cutting less than this
 SCAN_MAX = 90.0            # s of clip looked at
 FPS = 10
+WORK_FLOOR = 1.5           # grey levels a step's residue must clear (over twice its median) to count as work. Was 3 on
+                           # vignetted frames (run 57): on true frames 3 left the Houston take's spray at ~0 (median .05)
 GAIN = {"action": 1.12, "still": 1.25}     # how much better a later moment must be than the clip's start
 FLAT_SD = 1.5              # grey levels: a pixel whose 5x5 neighbourhood varies less than this is flat (160 px frames)
 FLAT_ALL = .45             # a graphic: this share of the frame flat or more ...
@@ -81,10 +83,10 @@ def scan(frames, fps=FPS):
     for i in np.flatnonzero(flat):
         card[max(0, i - pad):i + pad + 1] = True
     for a, b in zip(frames, frames[1:]):
-        # NB phaseCorrelate multiplies a and b by the window IN PLACE: every frame after the first is centre-weighted (twice)
-        # for work / sharp / luma here and for more() / pair_starts' likeness. All thresholds were tuned that way; untangling
-        # it moves picks (Houston 62 -> 57 s) and needs its own run (NEXT). graphic() above reads the frames before this.
-        (dx, dy), resp = cv2.phaseCorrelate(a, b, hann)
+        # phaseCorrelate multiplies its inputs by the window IN PLACE (when the size needs no padding, as 160 px does):
+        # until run 57 every frame was vignetted here, b once and a twice, so `work` measured the two windows' mismatch
+        # as much as the spray. It gets copies.
+        (dx, dy), resp = cv2.phaseCorrelate(a.copy(), b.copy(), hann)
         h, w = a.shape
         ok = resp > .08 and abs(dx) < w * .25 and abs(dy) < h * .25
         if not ok:
@@ -93,7 +95,7 @@ def scan(frames, fps=FPS):
         m = max(4, int(max(abs(dx), abs(dy))) + 2)
         d = cv2.GaussianBlur(np.abs(cv2.GaussianBlur(b, (0, 0), 1) - cv2.GaussianBlur(warped, (0, 0), 1)), (0, 0), 1.5)[m:-m, m:-m]
         # edges of a handheld shot never cancel exactly: only what is well above this frame's own residue counts
-        work.append(float(np.clip(d - 2 * np.median(d) - 3, 0, 40).mean()))
+        work.append(float(np.clip(d - 2 * np.median(d) - WORK_FLOOR, 0, 40).mean()))
         cut.append(float(np.median(d)) > 22 and not ok)        # an edit, or a whip pan: another picture altogether
         cam.append(float(np.hypot(dx, dy) / w * fps))
         sharp.append(float(cv2.Laplacian(b, cv2.CV_32F).var()))
@@ -198,7 +200,8 @@ def pick(path, name, out, seconds=5.0, at=None):
 
 
 APART = 8.0                # s between two moments of one clip: closer, the second cut reads as a jump cut
-AS_GOOD = .6               # a further moment scores at least this share of the best one
+AS_GOOD = .55              # a further moment scores at least this share of the best one (.6 until run 57: true work is
+                           # peakier, the Houston take's third framing scored .58 of its best)
 ALIKE = .45                # likeness (heavily blurred frames, so spray and running water don't count) from which two
                            # moments read as the same shot. Houston take: 62 / 70 s (lift parked, same framing) .58,
                            # 70 / 80 s .87, 45 / 52 s (lift lowered) .07, different spots .0-.2. Cut back to back, two

@@ -141,8 +141,12 @@ def test_real_siding_pan_pairs_on_the_spot_the_after_shows():
     d = os.path.join(ROOT, "footage_cc", "bank", "sidingpan")
     if not os.path.exists(os.path.join(d, "before.mp4")):
         pytest.skip("real bank not fetched (scripts/realbank.py fetch)")
+    import tempfile
     got = moment.pair_starts(os.path.join(d, "before.mp4"), os.path.join(d, "after.mp4"))
-    assert 9.5 <= got.get("before", 0) <= 17, got
+    # since run 57 (scan reads unvignetted frames) the before picked alone already lands on that spot; pairing then has
+    # nothing to change ({}). Either way the reel's before starts on the after's part of the wall.
+    alone = moment.pick(os.path.join(d, "before.mp4"), "before", os.path.join(tempfile.mkdtemp(), "b.mp4"))[1]
+    assert 9.5 <= got.get("before", alone) <= 17, (got, alone)
 
 
 def test_a_tripod_take_still_gets_its_further_moments(take, tmp_path, monkeypatch):
@@ -152,7 +156,8 @@ def test_a_tripod_take_still_gets_its_further_moments(take, tmp_path, monkeypatc
     base = [t for _, t, _ in moment.more(take, [at], [str(tmp_path / "m1.mov"), str(tmp_path / "m2.mov")])]
     monkeypatch.setattr(moment, "ALIKE", -2.0)                 # everything looks alike
     alike = [t for _, t, _ in moment.more(take, [at], [str(tmp_path / "n1.mov"), str(tmp_path / "n2.mov")])]
-    assert len(base) == 2 and alike == base
+    assert len(base) == 2 and len(alike) == 2
+    assert all(abs(a - b) <= 1.01 for a, b in zip(alike, base)), (alike, base)   # the same moments, give or take a keyframe
 
 
 def test_real_long_take_cuts_to_three_framings():
