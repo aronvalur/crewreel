@@ -146,14 +146,14 @@ window.seek = function (t) {
   Object.assign($("bezel").style, { left: box[0] + "px", top: box[1] + "px", width: box[2] + "px", height: box[3] + "px",
     borderRadius: r + "px", opacity: clamp(prog(t, .25, .6)) * (on ? 1 : 0) });
   // hook, then one line per beat above the phone
-  M.riseWords(hookWords, t, .05, { out: T.hook, outDur: .3 });
+  M.riseWords(hookWords, t, .05, { out: T.hook, ...M.TEXT_OUT });   // leaves like a reel's hook (run 57)
   const L = lines().find(([a, b, x]) => x && t >= a && t < b);
   const x = L ? L[2] : null;
   if (x !== curLine) { curLine = x; $("line").innerHTML = ""; if (x) M.words($("line"), x); }
-  const k = L ? outExpo(prog(t, L[0], L[0] + .45)) * (1 - prog(t, L[1] - .25, L[1])) : 0;
+  const k = L ? outExpo(prog(t, L[0], L[0] + .45)) * M.leave(t, L[1]) : 0;
   show($("line"), k, 30);
   // the alert drops onto the top of the phone screen, the way a real push notification does
-  const nk = B || C ? 0 : outExpo(prog(t, T.note, T.note + .55)) * (1 - prog(t, T.end - .5, T.end - .2));
+  const nk = B || C ? 0 : outExpo(prog(t, T.note, T.note + .55)) * M.leave(t, T.end - .2);
   const nw = box[2] - 40;
   Object.assign($("note").style, { left: box[0] + 20 + "px", top: box[1] + 24 + (1 - nk) * -60 + "px", width: nw + "px",
     opacity: nk, transform: `scale(${(.94 + .06 * nk) * box[2] / (PW * 1.08)})`, transformOrigin: "50% 0" });
