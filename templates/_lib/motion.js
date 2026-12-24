@@ -512,7 +512,8 @@ window.M = (() => {
       document.body.append(ring, chip);
     }
     if (REG && REG.tease) on = false;                         // the clean lane in the card is the promise
-    const kin = outExpo(prog(t, start, start + .55)), kout = inOutSine(prog(t, end - .35, end));
+    // leaves with the hook (TEXT_OUT): it faded over .35 s and ghosted over the before for ~10 frames (run 57)
+    const qo = prog(t, end - TEXT_OUT.outDur, end), kin = outExpo(prog(t, start, start + .55)), kout = qo * qo;
     const k = on ? kin * (1 - kout) : 0;
     ring.style.display = chip.style.display = k > 0 ? 'block' : 'none';
     const sc = $('scrim');
@@ -521,7 +522,7 @@ window.M = (() => {
     const st = parseFloat(cs.getPropertyValue('--st')) || 330, sb = parseFloat(cs.getPropertyValue('--sb')) || 600;
     const s = .92 + .08 * kin, w = PEEK.w * s, h = PEEK.h * s;
     const x = 1080 - PEEK.margin - PEEK.w + (PEEK.w - w) / 2;
-    const y = (zone === 1 ? st : 1920 - sb - PEEK.h) + (PEEK.h - h) / 2 + 36 * (1 - kin) + 18 * kout;
+    const y = (zone === 1 ? st : 1920 - sb - PEEK.h) + (PEEK.h - h) / 2 + 36 * (1 - kin) - TEXT_OUT.outRise * qo;
     const box = [x, y, w, h], r = PEEK.r * s;
     // the scrim (DOM, over every footage layer) left the clean after at half its brightness: on the real stucco the peek
     // read 116 grey on a 89 grey wall, the clean wall raw is 210. The promise is how clean it is, so the scrim gets a hole
