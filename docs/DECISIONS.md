@@ -831,3 +831,25 @@ Every run reads this file and follows it. Reverse a decision only with a written
   the first is centre-weighted twice before work / sharp / luma are read, and more() / pair_starts' likeness reads those
   frames too. All thresholds (GAIN, ALIKE, lit 12..37, PAIR_*) were tuned on that. Passing copies moves the Houston pick
   62 -> 57 s (.89 -> .40) and drops a moment, so it gets its own run with re-tuning (NEXT #3), not a drive-by fix.
+
+## 2026-12-24 — run 57 (01:13 run; push works; run 56's patch applied)
+- **moment.scan passes copies to phaseCorrelate** (it windows its inputs in place at 160 px). `work` now measures movement,
+  not the vignette mismatch between a frame windowed once and one windowed twice. Re-tuned on true frames: WORK_FLOOR 3 ->
+  1.5 grey levels (at 3 the Houston take's spray scored ~0, median .05), AS_GOOD .6 -> .55 (true work is peakier; its third
+  framing scores .58 of the best). Judged by eye at full size: Houston moments 45 / 62 / 75 -> 36 / 57 / 66 s — the old 45 s
+  showed no spray in any frame, the new 57 s shows the jet in every frame; sidingpan's before alone now starts on the
+  after's spot (0 -> 10 s), so pairing has nothing to change and the reel still cleans in place. `luma` is the true level,
+  so the `lit` gate (12..37) now means what it says (a pocket / a thumb), not "ordinary shade".
+- **One exit language for every piece of reel text: crisp until the last 0.16 s, then out** (M.TEXT_OUT { outDur .16,
+  outRise 22, outEase }, M.leave(t, end) = 1 - q²). Hook words + byline + the AFTER peek card rise 22 px as they go, ending
+  on the cut; the result line leaves in its plate (no rise: the plate stays put), its plate with it; method plate,
+  close-up labels and the AFTER tag use M.leave. Was: .3 s linear fades (hook, result line), .35 s (peek), .4 s inOutSine
+  (plate): 4-10 frames each of half-transparent, washed-out text over the picture. Rejected: a hard cut of the text with
+  the picture (a 1-frame pop when the cut and the VO don't line up), and keeping fades for the plate (inconsistent).
+  Not changed: tags on aligned reels still fade with the wipe divider (that's position, not an exit); the scrim's
+  crossfade into the end card (a backdrop transition, not text).
+- **Clips from 7.5 s are scanned** (MIN_SCAN; was KEEP + SLACK = 9.5 s). Up to 9.5 s a clip is only cut when a later start
+  is clearly better (GAIN as before) and never below KEEP_MIN 6.5 s; otherwise the crew's own file is used uncut. Why:
+  the form asks for ~10 s, so 8-9 s clips are common, and one that opened on the phone still swinging up showed the swing.
+- NEXT #2(c) checked, not changed: a long take in action1 + a photo in action2 leaves action3 empty on purpose — a fill
+  from a non-adjacent clip would put "Soft wash" after "Rinse" (more_moments only fills from a neighbour).

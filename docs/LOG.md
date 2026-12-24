@@ -1337,3 +1337,33 @@
 - Grade: B+. A failure a real customer would hit on their first exported clip (a logo as the "before") is gone, proven on a
   real edited upload; plus a latent measurement bug is documented. Not higher: invisible on the current bank reels (no set
   opens on a card), no real customer footage, nothing online, no push.
+
+## 2026-12-24 — run 57 (01:13 "nightly build"; push works; run 56's patch applied)
+- No uploads in the Project. Applied run 56's patch (cards are never a moment; 2b161f2) and marked it in the handoff doc.
+  Fresh container lacked pillow-heif and pytest-xdist (installed; NEXT #0 says so).
+- Self-review (drivehd / windowshd / sidinghd / longtake / roofhd rendered, contact sheets, Houston moments frame by frame,
+  exits at 15 fps). Weakest: (1) **the moment picker scored texture, not spray** (phaseCorrelate's in-place window: the
+  long take's first moment, 45 s, had no visible spray in any frame); (2) **every text exit ghosted**: hook .3 s, peek .35 s,
+  result line .3 s, method plate .4 s — 4-10 frames of half-transparent, washed-out words over the picture on every reel;
+  (3) 8-9.5 s clips were never scanned, so one opening on the phone swinging up showed the swing.
+- Shipped:
+  - **Scan reads true frames** (copies to phaseCorrelate) + re-tune (WORK_FLOOR 1.5, AS_GOOD .55). Houston take 45 / 62 / 75
+    -> 36 / 57 / 66 s, judged by eye: the jet is visible in every frame of the new 57 s window. sidingpan's before now picks
+    the after's spot on its own (still registered, cleaned in place). New test pins the bug (frames untouched, true luma).
+  - **One exit language** (M.TEXT_OUT / M.leave): hook + byline + AFTER peek rise 22 px and go in the last 0.16 s, ending on
+    the cut; result line + plate, method plate, close-up labels, AFTER tag, the ad template's lines and notification card
+    leave crisply the same way. Ghost frames per exit: 4-10 -> 2. tests/test_text_out.py (19).
+  - **Clips from 7.5 s are scanned** (MIN_SCAN), cut only when clearly better and never below 6.5 s.
+- Self-check notes that changed direction: (a) ~25 min: the in-place fix alone gave 2 moments with no visible gain on the
+  numbers (.89 -> .40); looked at the frames before deciding: the old picks were the ones without spray, so kept the fix and
+  re-tuned instead of reverting; (b) ~1 h 10: after fixing the hook, a 15 fps strip showed the peek card still ghosting
+  next to crisp words — one exit language for everything rather than patching the hook alone; (c) considered filling an
+  empty slot from a non-adjacent long take (NEXT 2c): would put "Soft wash" after "Rinse", dropped.
+- Limits: the re-tune rests on one real take (Houston); MIN_SCAN is proven on synthetic clips only.
+- Tests: full suite 638 passed, 26 skipped (web not built), 13 min; plus templates / golden / text_out after the ad change.
+  New: test_text_out (19), test_moment (+3), test_moments (2 rewritten for the new picks). Goldens unchanged.
+  0 ElevenLabs credits.
+- Final check: 8 phone sets re-rendered with everything, `realbank.py audit` all 9 pass (after keeps 98-100 %).
+- Grade: A-. Every reel looks more finished (no washed-out text on any exit: the most visible "template" tell in a cut),
+  and long takes now cut to the spraying, proven by eye on the one real take. Not higher: still no customer footage, the
+  re-tune rests on one take, nothing online.
