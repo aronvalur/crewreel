@@ -31,10 +31,10 @@ window.M = (() => {
     return [...el.querySelectorAll('.w')];
   };
   // Word-by-word rise-in with stagger; returns nothing, mutates styles.
-  // outRise: px the words travel up while they leave (0 = a fade in place). The hook leaves with its cut (HOOK_OUT):
+  // outRise: px the words travel up while they leave (0 = a fade in place). The hook leaves with its cut (TEXT_OUT):
   // a .3 s fade in place left ~9 washed-out ghost frames of half-transparent words over the before (run 57).
-  const riseWords = (ws, t, start, { stagger = .07, dur = .5, dist = 46, out = Infinity, outDur = .3, outRise = 0 } = {}) => {
-    const q = prog(t, out - outDur, out), o = outRise ? 1 - q * q : 1 - q;   // a leaving move: crisp until it goes
+  const riseWords = (ws, t, start, { stagger = .07, dur = .5, dist = 46, out = Infinity, outDur = .3, outRise = 0, outEase = false } = {}) => {
+    const q = prog(t, out - outDur, out), o = outEase ? 1 - q * q : 1 - q;   // eased: crisp until it goes
     ws.forEach((w, i) => {
       const k = outExpo((t - start - i * stagger) / dur);
       w.style.opacity = k * o;
@@ -42,7 +42,7 @@ window.M = (() => {
       w.style.filter = k < 1 ? `blur(${(1 - k) * 6}px)` : 'none';
     });
   };
-  const HOOK_OUT = { outDur: .16, outRise: 22 };            // 5 frames at 30 fps, ending on the cut
+  const TEXT_OUT = { outDur: .16, outRise: 22, outEase: true };            // how hook + result line leave: 5 frames at 30 fps, ending on the cut
   const show = (el, k, dy = 30) => { el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * dy}px)`; };
   // Pick the text zone with the least on-screen action. profiles: per-clip activity
   // profiles from ingest (BINS floats, top->bottom); zones: [[y0, y1], ...] in px.
@@ -466,7 +466,7 @@ window.M = (() => {
   // whole and empty 0.1-0.2 s before the first word (real siding: a blank grey box over the just-cleaned wall).
   const RL = { stagger: .07, dur: .5, lead: 30 };
   const resultLine = (el, ws, t, start, end) => {
-    riseWords(ws, t, start, { out: end, outDur: .3, stagger: RL.stagger, dur: RL.dur });
+    riseWords(ws, t, start, { out: end, ...TEXT_OUT, outRise: 0, stagger: RL.stagger, dur: RL.dur });   // leaves like the hook, in its plate (run 57)
     // templates set #big's display after this call: measure it laid out (a first seek straight into the reveal measured 0)
     const d = el.style.display; if (d === 'none') el.style.display = 'block';
     let wr = 0;
@@ -477,7 +477,8 @@ window.M = (() => {
     const full = ws.length ? Math.max(...ws.map(w => w.offsetLeft + w.offsetWidth)) : 0;
     el.style.display = d;
     el.style.setProperty('--pw', (Math.min(full, wr) + 68).toFixed(1) + 'px');   // 68: the plate's side padding, both sides
-    el.style.setProperty('--on', (outCubic(prog(t, start, start + .2)) * (1 - prog(t, end - .3, end))).toFixed(3));
+    const q = prog(t, end - TEXT_OUT.outDur, end);
+    el.style.setProperty('--on', (outCubic(prog(t, start, start + .2)) * (1 - q * q)).toFixed(3));
   };
   // Unaligned reels: the result line is spoken as the after lands. The stock times were set for the aligned reveal's
   // impact; a photo-only reel cuts ~1.7 s sooner (the line, the thump and the music's drop all came late, over an
@@ -745,5 +746,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, HOOK_OUT, show };
+  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, TEXT_OUT, show };
 })();

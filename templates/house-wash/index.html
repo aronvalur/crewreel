@@ -199,7 +199,7 @@ window.seek = function (t) {
   if (P.stackHook && !P.aligned && t < T.hook) L.splice(0, L.length, ...M.stackHook(P, t, T.hook, t, true), ...PK);
   window.__plan = { layers: L };
 
-  M.riseWords(hookWords, t, -.12, { out: T.hook, ...M.HOOK_OUT });
+  M.riseWords(hookWords, t, -.12, { out: T.hook, ...M.TEXT_OUT });
   Byline.seek(t, .5, T.hook);
   $("hook").style.display = t < T.hook ? "block" : "none";
 
