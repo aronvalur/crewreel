@@ -10,7 +10,8 @@ at the clip:
 
 The clip is then cut without re-encoding (stream copy from a keyframe), so quality, HDR, rotation and sound are the
 phone's own, and every later step decodes KEEP seconds instead of 30: that is also most of a 4K job's render time.
-Clips up to KEEP + SLACK s are left alone.
+Clips up to MIN_SCAN s are left alone; from there to KEEP + SLACK s a clip is only cut when a later start is clearly
+better (the phone still coming up in its first second or two), and never shorter than KEEP_MIN s.
 """
 import os, subprocess
 import cv2
@@ -18,7 +19,10 @@ import numpy as np
 import ingest
 
 KEEP = 8.0                 # s handed on; no template reads a clip past ~7 s
-SLACK = 1.5                # not worth cutting less than this
+SLACK = 1.5                # not worth cutting less than this off a long clip's tail
+KEEP_MIN = 6.5             # s a cut may leave at the least (what _cut accepts): a template reads ~4-6 s of a clip
+MIN_SCAN = 7.5             # s from which a clip is scanned at all. Run 57: an 8-9.5 s clip (the form asks for ~10 s) was
+                           # never looked at, so one that opened on the phone still swinging up showed the swing
 SCAN_MAX = 90.0            # s of clip looked at
 FPS = 10
 WORK_FLOOR = 1.5           # grey levels a step's residue must clear (over twice its median) to count as work. Was 3 on
@@ -158,8 +162,9 @@ def _scanned(path):
         return _SCANS[path]
     info = ingest.probe(path)
     dur, res = info["duration"], None
-    if info["width"] and dur > KEEP + SLACK:
-        keys = [t for t in keyframes(path) if t <= max(0, dur - KEEP)] or [0.0]
+    if info["width"] and dur > MIN_SCAN:
+        last = dur - KEEP if dur > KEEP + SLACK else dur - KEEP_MIN     # a short clip: never cut below KEEP_MIN
+        keys = [t for t in keyframes(path) if t <= max(0, last)] or [0.0]
         if keys[0] > .05:
             keys = [0.0] + keys
         w = 160
@@ -175,7 +180,7 @@ def _cut(path, info, t, out):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t + .01 if t else 0:.3f}", "-i", path, "-t", f"{KEEP:g}", "-map", "0:v:0", "-map", "0:a:0?",
                     "-c", "copy", "-avoid_negative_ts", "make_zero", out], check=True)
     got = ingest.probe(out)
-    return got["duration"] >= KEEP - 1.5 and (got["width"], got["height"], got["trc"]) == (info["width"], info["height"], info["trc"])
+    return got["duration"] >= KEEP_MIN - .05 and (got["width"], got["height"], got["trc"]) == (info["width"], info["height"], info["trc"])
 
 
 def pick(path, name, out, seconds=5.0, at=None):
@@ -194,6 +199,8 @@ def pick(path, name, out, seconds=5.0, at=None):
             return path, 0.0, "cut failed"
         return out, t, "paired with the other visit's clip"
     t, v, v0 = best_start(s, keys, seconds, action)
+    if t == 0 and info["duration"] <= KEEP + SLACK:
+        return path, 0.0, f"short, its start stands ({v0:.2f})"   # nothing to drop: the crew's own clip, uncut
     if not _cut(path, info, t, out):
         return path, 0.0, "cut failed"                         # an odd container: better the whole clip than a broken one
     return out, t, f"{v:.2f} vs {v0:.2f} at the start"

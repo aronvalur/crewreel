@@ -88,8 +88,26 @@ def test_steady_clip_keeps_its_start(tmp_path):
 
 def test_short_clip_is_left_alone(tmp_path):
     p = tmp_path / "action1.mp4"
-    phone_clip(p, spray=(5, 8), secs=9, audio=False)
+    phone_clip(p, spray=(1, 7), secs=7, hold=(0, 99), audio=False)            # under MIN_SCAN: never even scanned
     assert moment.pick(str(p), "action1", str(tmp_path / "cut.mp4"))[0] == str(p)
+
+
+def test_a_9s_clip_that_starts_steady_keeps_its_start_uncut(tmp_path):
+    p = tmp_path / "action1.mp4"
+    phone_clip(p, spray=(0, 9), secs=9, hold=(0, 99), audio=False)
+    out, at, why = moment.pick(str(p), "action1", str(tmp_path / "cut.mp4"))
+    assert out == str(p) and at == 0, why
+
+
+def test_a_9s_clip_skips_the_phone_coming_up(tmp_path):
+    """Run 57: clips of 7.5-9.5 s were never scanned (the form asks for about 10 s, so these are common), and one that
+    opened on the phone still swinging up showed the swing as the shot's first second. Now it starts once the phone is
+    up, and is never cut below KEEP_MIN."""
+    p = tmp_path / "action1.mp4"
+    phone_clip(p, spray=(0, 9), secs=9, gop=10, hold=(1.6, 99), audio=False)   # gop 10: a keyframe every second
+    out, at, why = moment.pick(str(p), "action1", str(tmp_path / "cut.mp4"))
+    assert out != str(p) and 1.5 <= at <= 2.5, (at, why)
+    assert ingest.probe(out)["duration"] >= moment.KEEP_MIN - .05
 
 
 def test_an_edit_inside_the_window_is_avoided():
