@@ -866,3 +866,26 @@ Every run reads this file and follows it. Reverse a decision only with a written
   its .35 s tail (Captions.tailEnd). A cut while the voice still speaks is ignored.
 - **Entries left as they are, on purpose**: same curve (outExpo) everywhere; the distance scales with the type (92 px hook
   vs 40 px label), which reads as one family on 15 fps strips.
+
+## Run 59 (2026-12-25, 01:13; push works; run 58's patch applied by hand)
+- **A weak person find counts for text when it is shaped like someone standing** (people.standing: score >= .5, or
+  >= TALL_SCORE .35 and box >= TALL_ASPECT 1.6x taller than wide in pixels). Used by people.rows (hook / result line /
+  plate zones) and render.feed_shifts. The real windows before's washer, cut off by the window frame, scores .40-.42 with
+  a 2.8x-tall box; every other bank find in .31-.44 (a shrub, a drain pipe, a leaf, a nozzle) is squat or small. Run 57's
+  worry (drivehd's shrub at .36) doesn't apply: it is squat, and it doesn't reach .35 in the 9:16 render-space frame.
+  Rejected as second opinions: rescoring a padded crop (.45 for him vs .54 for a leaf) and a mirrored pass (.27 vs .32).
+  A real leg at the edge of deck's process photo now counts too (true).
+- **The hook's AFTER peek takes the corner off the crew** (M.peekX / peekCover / peekBoxes): right by default; left when
+  the crew under the right card (heads double) covers > 8 % of it and the left has under half that. Full bleed reads
+  P.crewAt.before (render space, + feedShift); the stacked hook reads P.crewAt.beforeWide (boxes on the wide before +
+  its aspect) mapped into the before card (cover-fit at wideFx, the card's slow push ignored). Found because fixing the
+  hook moved the text off the washer's face and the card landed on it.
+- **One process photo in a fixed slot gets a closer second shot** (ingest.photo_detail, render PHOTO_DETAIL = driveway):
+  a DETAIL_SHARE .62 crop (same aspect) around photo_subject's centre, cut in at the section's half through the
+  existing long-take path (P.moments.action2 = "action1"). Only when the crop keeps >= 1700 px of height (no visible
+  upscale) and nobody is in the photo. Driveway only: the other templates shorten their process section to the shots
+  they have, so a lone photo isn't held 4 s there. A sharpness guard (Laplacian ratio at render scale) was tried and
+  dropped: it ranked the bank's upscaled roof photo sharper than real web-size originals. The bank's *hd sets are
+  upscaled, so the detail looks soft there; a real phone photo is ~1:1.
+- **windowshd's result line stays on the bucket**: with the safe zones (IG UI at the bottom, his face at the top) no zone
+  is free of him; a mid-left zone isn't worth a third layout for one photo.

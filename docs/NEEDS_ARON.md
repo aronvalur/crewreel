@@ -6,7 +6,8 @@ Only things that physically need you (accounts, money, publishing, messaging). E
    and ~180 voice credits were wasted. Please turn off "Crewreel daily build" (Claude app -> scheduled tasks); I
    can't change your tasks myself. The 01:13 one has push access and the newer instructions. (Still both running
    on 2026-12-20: they now split the work through a handoff note, and the 01:13 one applies the 00:39 one's patch, which
-   has no push; on 2026-12-16 both fixed the same sound bug, so one fix was thrown away.)
+   has no push; on 2026-12-16 both fixed the same sound bug, so one fix was thrown away.) Still both running on 2026-12-25; the split works but costs ~30 min per night
+   on hand-applied patches.
 0. (Intermittent) nightly runs sometimes lose push access (runs 15–35 odd, and the 00:39 run again on 2026-12-17 and
    2026-12-18: its work arrives a night late, as a patch). If it comes back: in a new claude.ai chat, ask Claude to add the
    aronvalur/crewreel repository (with push) and to replace this nightly scheduled task with a new one created in

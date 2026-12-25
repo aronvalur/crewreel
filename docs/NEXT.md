@@ -1,39 +1,40 @@
 # Next (ranked)
 0. **Judge every visual change on the phone-resolution sets** (`realbank.py render drivehd roofhd stuccohd fencehd deckhd
-   windowshd sidinghd longtake sidingpan`), then `realbank.py audit` (exit 1 = an after below the bar). Compare hook frames
-   side by side at full size, not only on contact sheets; look at exits at 15 fps (run 57 found 4-10 ghost frames per text
-   exit that no sheet showed). Before building a "fix", check the log. Fresh container: `pip install
-   --break-system-packages -r requirements.txt pytest-xdist` (pillow-heif + xdist were missing in run 57).
+   windowshd sidinghd longtake sidingpan`, plus `windows`: the low-res stacked pair with a person in it), then
+   `realbank.py audit` (exit 1 = an after below the bar). Compare hook frames side by side at full size, not only on
+   contact sheets; look at exits at 15 fps. Before building a "fix", check the log. Fresh container: `pip install
+   --break-system-packages -r requirements.txt pytest-xdist`, then `realbank.py fetch` (~4 min).
 1. Real footage (NEEDS_ARON #1): **every run, check the Project "Software" uploads** (Projects tool, project_info
    -> file uploads; project_read downloads an image) for `<job>-before/after.*` photos or clips (HEIC fine); render them with
    the job's template into footage_cc/real/ (gitignored, never published). Judge: `registered:` line, in-place clean at phone
-   size, light match, `moment` / `moments` lines on long clips, `card:` line (`crew cut` when a person is in a card).
-2. **Moment picks on more real takes** (run 57 fixed the in-place window and re-tuned WORK_FLOOR 1.5 / AS_GOOD .55 on the
-   Houston take only): any CC-licensed long phone take of a crew washing (a driveway with a surface cleaner, a roof) as a new
-   bank set; check its picks by eye at full size (spray visible in the window?) before trusting the numbers. Also (b) three
-   cuts of one take read as progress where the crew moves along the wall; (d) plateSteps zone per moment when the wand
-   crosses the frame; (e) a real iPhone HDR clip; (f) a burned-in corner watermark under the method plate.
+   size, light match, `moment` / `moments` / `detail` lines, `card:` line (`crew cut` when a person is in a card), where the
+   hook and the AFTER peek sit relative to any person (run 59's people.standing rests on one real photo).
+2. **Moment picks on more real takes** (run 57 re-tuned on the Houston take only): any CC-licensed long phone take of a crew
+   washing as a new bank set; check picks by eye at full size before trusting the numbers. Also (b) three cuts of one take
+   read as progress; (d) plateSteps zone per moment when the wand crosses the frame; (e) a real iPhone HDR clip; (f) a
+   burned-in corner watermark under the method plate.
 3. Real handheld test of clip registration as soon as any exists (before + after clip of the same wall): parallax, rolling
    shutter, motion blur, someone walking through. `ALIGN_DEBUG=1` prints `holds` and `align final`.
-4. Ads A/B/C with the first real reel: render all three, look at every frame at phone size, listen once; Aron reviews and
-   runs them (NEEDS_ARON #6). B's capture needs `next build` (~3 min). (ad-reel-sells uses M.TEXT_OUT / M.leave since run 57.)
-5. Going online (NEEDS_ARON #2). Only with Aron's explicit OK on customer data in the private repo: rework the run-34
+4. **Process photo detail shot, round 2** (run 59, driveway only): (a) judge it on a real 12 MP photo (the bank's are
+   upscaled, so the crop looks soft there); (b) a single process photo in house wash / roof / deck / windows: check how long
+   it is held (the section shortens, but measure it on a 1-photo job); (c) when the detail crop would cut through the tool
+   (a long wand), widen it rather than cut; (d) a sharpness guard that works (the Laplacian ratio didn't).
+5. **People, round 5**: (a) stacked `windows` end tiles show more curtain than washer (before x .65 / after x .57): frame
+   the tiles on him when he fills a pane; (b) feed shift reads a before / after's first frame only; (c) windowshd result line
+   on the bucket stays (no free zone; DECISIONS run 59); (d) a person in a registered (in-place) pair: peek / hook / wipe.
+6. **Text motion, round 4** (run 58): (a) the 4:5 feed cut's text exits and its scrim, not measured; (b) dark footage for
+   run 54's lighter scrim (a shaded drive or dark roof set); (c) run test_text_family's probe on every bank set's real params.
+7. Ads A/B/C with the first real reel: render all three, look at every frame at phone size, listen once; Aron reviews and
+   runs them (NEEDS_ARON #6). B's capture needs `next build` (~3 min).
+8. Going online (NEEDS_ARON #2). Only with Aron's explicit OK on customer data in the private repo: rework the run-34
    proposal so leads / sign-ups / push keys are never in git history, then ship. Don't re-attempt without it.
-6. **People, round 4**: (a) the hook's before on windowshd: its person scores .40 (< .5 gate) so isn't lowered — the .35
-   gate would also fire on drivehd's before (.36: a box shrub), so it stays .5 unless the detector gets a second opinion;
-   (b) feed shift reads a process clip's first + middle frame, the before / after's first frame only; (c) no bank set has a
-   person in a stacked pair: add one (a landscape crop of a windowshd frame); (d) windowshd result line on the bucket stays.
-7. **Text motion, round 3** (run 57: one exit language, M.TEXT_OUT / M.leave): (a) entries still differ (hook words rise
-   46 px with blur, plate rises 28 px, labels 16 px): check they read as one family at 15 fps; (b) exits through `show()`
-   drop by dy as they fade (plate, labels) while the hook rises: make plates rise too if it reads better; (c) scrim on the
-   4:5 feed cut, not measured; (d) dark footage for run 54's lighter scrim (a shaded drive or dark roof set); (e) captions
-   (Captions.seek) weren't in the ghost audit: default params show none — audit them with a VO timing.
-8. **The words**: (a) the preview frames the photo at its centre, the renderer at the work; (b) a rewritten line silences the
-   voice: waits for an API key. Listen once to the house-wash take ("Look what one wash does.") inside a reel.
-9. In-place card, windows pane by pane (panes.grid on the registered picture). No real registered windows pair exists.
-10. Aligned upright clips still use plan_alignment; one registration path for all would drop ~200 lines.
+9. **The words**: (a) the job form's preview sets the words over the photo at its centre with the default text zones; the
+   reel moves the hook off the work and the crew (P.busy) — the preview can say where it will go once a render exists;
+   (b) a rewritten line silences the voice: waits for an API key.
+10. In-place card, windows pane by pane (no real registered windows pair exists). Aligned upright clips still use
+   plan_alignment; one registration path for all would drop ~200 lines.
 11. Real-footage bank: same-spot pairs above all, a dirty -> clean windows pair, a moving driveway clip with sound, more
-   photos with crews in them, an 8-9 s phone clip that opens on the phone coming up (run 57's MIN_SCAN is tested on
-   synthetic clips only). WhatsApp-recompressed photos (1600 px) and Ultra HDR JPEG: one fixture each. Later: style cards,
-   landing showcase + OG image, email alerts once a Resend domain exists, music by ear, Stripe.
-12. Full suite: ~17 min with `-n 2 --dist loadfile` (slower with renders alongside); don't edit code while it runs.
+   photos with crews in them (only windows has one), an 8-9 s phone clip that opens on the phone coming up. WhatsApp
+   (1600 px) and Ultra HDR JPEG: one fixture each. Later: style cards, landing showcase + OG image, email alerts once a
+   Resend domain exists, music by ear, Stripe.
+12. Full suite: ~18 min with `-n 2 --dist loadfile` (slower with renders alongside); don't edit code while it runs.

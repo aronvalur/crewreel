@@ -1376,3 +1376,31 @@
   crisp-then-rise out / end on a cut in their tail (Captions.tailEnd). tests/test_text_family.py (9).
 - Tests (run 58): full suite 647 passed, 26 skipped (web not built). 0 ElevenLabs credits.
 - Grade: B+. A finish pass, not a new capability. No push.
+
+## 2026-12-25 — run 59 (01:13 "nightly build"; push works; run 58's patch applied)
+- No uploads in the Project. Claimed NEXT #6 (people, round 4) in the handoff doc; applied run 58's patch by hand once it
+  appeared (816cc92 + dfbbd9e: every text exit rises, captions crisp; tests/test_text_family.py).
+- Self-review (fresh container: realbank fetch; drivehd / windowshd rendered, contact sheets, hook at full size; full
+  suite 638 passed, 26 skipped at start). Weakest: (1) **the windows hook sat on the washer's face** (his score .40, under
+  the .5 text gate); (2) **the driveway's one process photo was held 4 s** as a near-still (four identical sheet frames);
+  (3) the windows feed cut lost his head at the top of the hook.
+- Shipped:
+  - **people.standing**: a tall weak find counts for text and the feed cut. windowshd hook: text moved low, his face clear;
+    feed cut lowers the before 91 px (head inside the band). Only the windows befores (+ deck's real leg) change on the bank.
+  - **M.peekX**: the AFTER peek takes the corner off the crew — once the hook moved, the card sat on his face; now it is
+    top-left on the sky. Stacked hook too (windows low-res set: the card covered him inside the before card; now the left
+    side of the card, he is whole). tests/test_peek_side.py (2).
+  - **Driveway detail shot**: one process photo -> wide, then a 1.6x crop on the surface cleaner from 4.8 s.
+- Self-check notes that changed direction: (a) ~25 min: second opinions for the detector (padded crop, mirror) didn't
+  separate him from a leaf; looked at the false finds themselves — all squat or tiny — so shape became the rule; (b) ~40
+  min: the hook fix looked done on the numbers, the full-size frame showed the peek now on his face: fixed that before
+  committing; (c) ~1 h 50: the `windows` set (low-res) turned out to be the stacked pair with a person NEXT asked for —
+  rendering it found the same peek problem inside the card.
+- Limits: the standing rule rests on one real photo of a person cut off by a frame; the detail shot is judged on an
+  upscaled bank photo (soft), never on a real 12 MP one.
+- Tests: full suite 653 passed, 26 skipped (web not built), 12 min, with run 58 + run 59 on main. New: test_peek_side (2),
+  test_people (+2), test_feed_shift (+1), test_photo_pan (+1). 0 ElevenLabs credits.
+- Final check: windowshd / sidingpan re-rendered with everything; `realbank.py audit` all 10 sets pass.
+- Grade: A-. The one bank reel with a person no longer opens with words and a card over his face (9:16, 4:5 and the
+  stacked low-res cut), and the driveway's method section is two shots instead of a 4 s near-still; run 58's text work is
+  live. Not higher: proven on one real person photo and an upscaled process photo; still no customer footage, nothing online.
