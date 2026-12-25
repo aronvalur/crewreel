@@ -22,7 +22,7 @@
 5. **People, round 5**: (a) stacked `windows` end tiles show more curtain than washer (before x .65 / after x .57): frame
    the tiles on him when he fills a pane; (b) feed shift reads a before / after's first frame only; (c) windowshd result line
    on the bucket stays (no free zone; DECISIONS run 59); (d) a person in a registered (in-place) pair: peek / hook / wipe.
-6. **Text motion, round 4** (run 58): (a) the 4:5 feed cut's text exits and its scrim, not measured; (b) dark footage for
+6. **Text motion, round 4** (run 58): (a) the 4:5 feed cut's scrim, not measured (its exits are: crisp, run 59 test); (b) dark footage for
    run 54's lighter scrim (a shaded drive or dark roof set); (c) run test_text_family's probe on every bank set's real params.
 7. Ads A/B/C with the first real reel: render all three, look at every frame at phone size, listen once; Aron reviews and
    runs them (NEEDS_ARON #6). B's capture needs `next build` (~3 min).

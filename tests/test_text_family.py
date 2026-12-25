@@ -141,3 +141,11 @@ def test_a_caption_ends_on_a_cut_in_its_tail():
     assert abs(too_soon - 8.95) < 1e-6               # a cut right on the last word: keep the read time
     assert abs(after - 8.95) < 1e-6                  # a cut past the tail changes nothing
     assert abs(mid_line - 8.95) < 1e-6               # a cut while the voice is still speaking isn't the caption's end
+
+
+@pytest.mark.parametrize("tpl", TPLS)
+def test_feed_cut_exits_are_crisp_too(tpl):
+    """Run 59: the 4:5 feed cut (P.frame 'feed': other zones, plates moved into the band) leaves the same way."""
+    r = run(tpl, ["hook", "plate", "label", "big", "tagA", "tagB"], {"frame": "feed", "aligned": False})["out"]
+    bad = [(i, e[0][0], washed(e)) for i in r for e in exits(r[i]) if washed(e) > 2]
+    assert not bad, (tpl, bad)
