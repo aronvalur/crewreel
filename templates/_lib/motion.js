@@ -512,18 +512,32 @@ window.M = (() => {
   // Which side the card takes: the right corner, unless the crew in the hook's picture (P.crewAt.before, render space,
   // heads double like people.rows) is under it and the left corner is clearly freer (run 59: windowshd's washer stands
   // right of centre, the card sat on his face). y0: the card's top in page px.
+  const peekBoxes = P => {
+    const C = P.crewAt || {};
+    if (P.stackHook && C.beforeWide) {
+      // the stacked hook's before card (stackHook's box, cover-fit at fx / fy .5; its slow push ignored)
+      const G = stackGeo(P, true), bw = G.w, bh = G.h, bx = G.x, by = STACK.mid - G.h / 2;
+      const A = C.beforeWide.aspect, B = bw / bh, fx = (P.wideFx || {}).before === undefined ? .5 : P.wideFx.before;
+      const vw = A > B ? B / A : 1, vh = A > B ? 1 : A / B;           // the share of the photo the card shows
+      const ox = clamp(fx - vw / 2, 0, 1 - vw), oy = (1 - vh) / 2;
+      return C.beforeWide.boxes.map(([x0, y0, x1, y1]) => [bx + clamp((x0 - ox) / vw) * bw, by + clamp((y0 - oy) / vh) * bh,
+                                                            bx + clamp((x1 - ox) / vw) * bw, by + clamp((y1 - oy) / vh) * bh]);
+    }
+    if (P.stackHook) return [];                       // the full-bleed before isn't on screen
+    const dy = (P.feedShift || {}).before || 0;
+    return (C.before || []).map(([x0, y0, x1, y1]) => [x0 * 1080, y0 * 1920 + dy, x1 * 1080, y1 * 1920 + dy]);
+  };
+  // share of the card (page px, top-left x0 / y0) over the crew, heads double
   const peekCover = (P, x0, y0) => {
-    const dy = ((P.feedShift || {}).before || 0) / 1920;
-    const cx0 = x0 / 1080, cx1 = (x0 + PEEK.w) / 1080, cy0 = y0 / 1920, cy1 = (y0 + PEEK.h) / 1920;
+    const cx0 = x0, cx1 = x0 + PEEK.w, cy0 = y0, cy1 = y0 + PEEK.h;
     let c = 0;
-    (((P.crewAt || {}).before) || []).forEach(([bx0, by0, bx1, by1]) => {
-      by0 += dy; by1 += dy;
+    peekBoxes(P).forEach(([bx0, by0, bx1, by1]) => {
       const head = by0 + .4 * (by1 - by0);
       const ox = Math.max(0, Math.min(cx1, bx1) - Math.max(cx0, bx0));
       const part = (a, b) => Math.max(0, Math.min(cy1, b) - Math.max(cy0, a));
       c += ox * (2 * part(by0, head) + part(head, by1));
     });
-    return c / ((cx1 - cx0) * (cy1 - cy0));
+    return c / (PEEK.w * PEEK.h);
   };
   const peekX = (P, y0) => {
     const right = 1080 - PEEK.margin - PEEK.w, left = PEEK.margin;

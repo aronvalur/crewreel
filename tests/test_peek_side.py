@@ -34,3 +34,17 @@ def test_peek_side():
         [{"crewAt": {"before": WASHER}, "feedShift": {"before": 700}}, 330],   # feed: picture lowered past the card
     ])
     assert got == [RIGHT, LEFT, RIGHT, RIGHT, RIGHT, RIGHT]
+
+
+def test_peek_side_on_the_stacked_hook():
+    """Stacked hook: the peek overlaps the before card; the crew is mapped from the wide before into the card."""
+    card = lambda boxes, fx=.5: {"stackHook": True, "stacked": True, "wideFx": {"before": fx},
+                                 "crewAt": {"beforeWide": {"boxes": boxes, "aspect": 4 / 3}}}
+    y0 = 1920 - 600 - 480
+    got = sides([
+        [card([[.53, .12, .82, .99]]), y0],          # real windows (low-res): the washer right of centre -> left
+        [card([[.10, .12, .35, .99]]), y0],          # someone on the left -> stays right
+        [card([]), y0],
+        [{"stackHook": True, "crewAt": {"before": WASHER}}, 330],  # full-bleed boxes don't apply to the card
+    ])
+    assert got == [LEFT, RIGHT, RIGHT, RIGHT]

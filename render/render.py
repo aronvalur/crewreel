@@ -1276,6 +1276,18 @@ def main():
         if reg or min(report["before"]["src_px"], report["after"]["src_px"]) < STACK_HOOK_PX:
             params["stackHook"] = True
             print("stacked: the hook opens on the before card too (full bleed would be soft)")
+            if not reg:
+                # the crew on the wide before (0..1 of the photo) + its aspect: the AFTER peek overlaps the before card
+                # and takes the side of it they aren't on (real windows, stacked: it covered the washer, run 59)
+                try:
+                    wb = wide_first_frame(report["before"])
+                    crew = people.standing(people.people(wb, min_score=people.TALL_SCORE), wb.shape)
+                    if crew:
+                        params.setdefault("crewAt", {})["beforeWide"] = dict(
+                            boxes=[list(c[1:]) for c in crew], aspect=round(wb.shape[1] / wb.shape[0], 4))
+                        print("stacked: crew on the before card at", ", ".join(f"x {c[1]:.2f}-{c[3]:.2f}" for c in crew))
+                except Exception as e:
+                    print("stacked: crew on the before card skipped,", e)
         # the crew's hint says what the reel did and how to get the full-screen reveal next time (the generic
         # "will look soft" no longer describes the result)
         for name in ("before", "after"):
