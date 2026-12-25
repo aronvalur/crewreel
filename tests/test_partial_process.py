@@ -27,3 +27,18 @@ def test_any_subset_of_the_process_shots_makes_a_reel():
                     gap = min(b["at"] - a["at"] for a, b in zip(r["vo"], r["vo"][1:]))
                     assert gap >= min(2.5, min(b["at"] - a["at"] for a, b in zip(full["vo"], full["vo"][1:]))), (tpl, have, r["vo"])
                     assert full["dur"] - 1.8 <= r["dur"] <= full["dur"]
+
+
+def test_a_closer_shot_of_one_photo_keeps_a_lone_shots_length():
+    """Run 59: one process photo gets a closer second shot of itself (render.py photo_detail: P.moments + P.detail). It
+    cuts in, under the one step name, and the reel stays as long as with the photo alone (two shots would stretch the
+    section to the template's full length: house wash +1.7 s of one picture). Two-slot templates take their own timing."""
+    for tpl in SLOTS:
+        one = meta(tpl, {"aligned": False, "process": ["action1"]})
+        two = meta(tpl, {"aligned": False, "process": ["action1", "action2"], "moments": {"action2": "action1"},
+                         "detail": "action2"})
+        # two-slot templates (roof / deck / windows) fill both slots: their own timing, at most .4 s more than one shot
+        assert one["dur"] <= two["dur"] <= one["dur"] + .5, (tpl, one["dur"], two["dur"])
+        if SLOTS[tpl] == 3:
+            assert two["dur"] == one["dur"], tpl
+        assert {s for s in two["srcs"] if s.startswith("action")} == {"action1", "action2"}, tpl

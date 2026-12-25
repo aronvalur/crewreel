@@ -1390,7 +1390,11 @@
   - **M.peekX**: the AFTER peek takes the corner off the crew — once the hook moved, the card sat on his face; now it is
     top-left on the sky. Stacked hook too (windows low-res set: the card covered him inside the before card; now the left
     side of the card, he is whole). tests/test_peek_side.py (2).
-  - **Driveway detail shot**: one process photo -> wide, then a 1.6x crop on the surface cleaner from 4.8 s.
+  - **Detail shot from a lone process photo**: wide, then a 1.6x crop on the tool (driveway: the surface cleaner from
+    4.8 s). Then checked house wash with one photo (a new private test set): held 4.8 s, so every template gets it;
+    P.detail keeps the reel's length (18.3 s, was 20 s on the first try).
+    Bank sets driveone / sidingone / roofone / deckone (realbank fetch): detail on drive + siding; roof (1667 px crop)
+    and deck (a leg in the photo) are held, as designed.
 - Self-check notes that changed direction: (a) ~25 min: second opinions for the detector (padded crop, mirror) didn't
   separate him from a leaf; looked at the false finds themselves — all squat or tiny — so shape became the rule; (b) ~40
   min: the hook fix looked done on the numbers, the full-size frame showed the peek now on his face: fixed that before

@@ -446,7 +446,9 @@ window.M = (() => {
     if (!has.length || has.length === slots.length) {
       return { src: slots, b: ends.map((e, i) => [i ? ends[i - 1] : T.hook, e]), names: slots.map(nm) };
     }
-    const cut = has.length === 1 ? Math.max(0, +(T.action - T.hook - SOLO).toFixed(2)) : 0, b = T.action;
+    // a closer second shot of the one process photo (P.detail, render.py photo_detail, run 59) is still one shot's worth
+    const solo = has.length === 1 || (has.length === 2 && P.detail && has.includes(P.detail));
+    const cut = solo ? Math.max(0, +(T.action - T.hook - SOLO).toFixed(2)) : 0, b = T.action;
     if (cut) {
       Object.keys(T).forEach(k => { if (T[k] >= b) T[k] = +(T[k] - cut).toFixed(3); });
       P.vo = P.vo.map(l => l.at >= b ? Object.assign({}, l, { at: +(l.at - cut).toFixed(2) }) : l);

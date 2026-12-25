@@ -15,9 +15,9 @@
    burned-in corner watermark under the method plate.
 3. Real handheld test of clip registration as soon as any exists (before + after clip of the same wall): parallax, rolling
    shutter, motion blur, someone walking through. `ALIGN_DEBUG=1` prints `holds` and `align final`.
-4. **Process photo detail shot, round 2** (run 59, driveway only): (a) judge it on a real 12 MP photo (the bank's are
-   upscaled, so the crop looks soft there); (b) a single process photo in house wash / roof / deck / windows: check how long
-   it is held (the section shortens, but measure it on a 1-photo job); (c) when the detail crop would cut through the tool
+4. **Process photo detail shot, round 2** (run 59, every template): (a) judge it on a real 12 MP photo (the bank's are
+   upscaled, so the crop looks soft there); (b) bank sets driveone / sidingone / roofone / deckone (one process photo
+   each, built by fetch): roofone's crop is 1667 px (< 1700, held) and deckone has a leg in it (held); (c) when the detail crop would cut through the tool
    (a long wand), widen it rather than cut; (d) a sharpness guard that works (the Laplacian ratio didn't).
 5. **People, round 5**: (a) stacked `windows` end tiles show more curtain than washer (before x .65 / after x .57): frame
    the tiles on him when he fills a pane; (b) feed shift reads a before / after's first frame only; (c) windowshd result line

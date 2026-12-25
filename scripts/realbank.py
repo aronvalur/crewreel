@@ -108,6 +108,10 @@ PHONE = ("drive", "roof", "stucco", "fence", "deck", "windows", "siding")
 for _n in PHONE:
     SETS[_n + "hd"] = (SETS[_n][0], {})   # derived in fetch() (phone): not downloaded
 SETS["sidestep"] = ("house-wash", {})     # derived from siding in fetch() (sidestep): not downloaded
+# one process photo and nothing else (run 59: a closer second shot of it cuts in, render.py photo_detail), per template
+ONE = {"driveone": "drivehd", "sidingone": "sidinghd", "roofone": "roofhd", "deckone": "deckhd"}
+for _n, _of in ONE.items():
+    SETS[_n] = (SETS[_of[:-2]][0], {})   # derived in fetch() (one_photo) from the phone set
 # the same real siding pair as two handheld landscape clips (handheld()): no real same-spot video pair exists in the bank
 for _n in ("sidingvid", "sidingvid1080", "sidingvid4k"):
     SETS[_n] = ("house-wash", {})
@@ -157,6 +161,7 @@ def fetch():
             cv2.imwrite(os.path.join(d, slot + ".jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 95])
     sidestep()
     phone()
+    one_photo()
     handheld("sidingvid", (1280, 720))
     handheld("sidingvid1080", (1920, 1080), walk=.04)
     handheld("sidingvid4k", (3840, 2160))
@@ -204,6 +209,14 @@ def phone(long_side=4032):
                 k = long_side / max(a.shape[:2])
                 cv2.imwrite(os.path.join(o, f), cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC),
                             [cv2.IMWRITE_JPEG_QUALITY, 92])
+
+
+def one_photo():
+    for n, of in ONE.items():
+        d, o = os.path.join(CC, "bank", of), os.path.join(CC, "bank", n)
+        os.makedirs(o, exist_ok=True)
+        for f in ("before.jpg", "after.jpg", "action1.jpg"):
+            shutil.copyfile(os.path.join(d, f), os.path.join(o, f))
 
 
 def sidestep(k=.03):

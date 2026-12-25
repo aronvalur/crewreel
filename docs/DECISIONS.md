@@ -880,11 +880,13 @@ Every run reads this file and follows it. Reverse a decision only with a written
   P.crewAt.before (render space, + feedShift); the stacked hook reads P.crewAt.beforeWide (boxes on the wide before +
   its aspect) mapped into the before card (cover-fit at wideFx, the card's slow push ignored). Found because fixing the
   hook moved the text off the washer's face and the card landed on it.
-- **One process photo in a fixed slot gets a closer second shot** (ingest.photo_detail, render PHOTO_DETAIL = driveway):
-  a DETAIL_SHARE .62 crop (same aspect) around photo_subject's centre, cut in at the section's half through the
-  existing long-take path (P.moments.action2 = "action1"). Only when the crop keeps >= 1700 px of height (no visible
-  upscale) and nobody is in the photo. Driveway only: the other templates shorten their process section to the shots
-  they have, so a lone photo isn't held 4 s there. A sharpness guard (Laplacian ratio at render scale) was tried and
+- **A lone process photo gets a closer second shot** (ingest.photo_detail, render PHOTO_DETAIL = every template with a
+  process section): a DETAIL_SHARE .62 crop (same aspect) around photo_subject's centre, in slot action2 through the
+  long-take path (P.moments.action2 = "action1": one step name, two cuts). Only when it is the job's only process shot,
+  the crop keeps >= 1700 px of height (no visible upscale) and nobody is in the photo. Measured first: one photo was held
+  4 s on driveway and 4.8 s (M.process SOLO) on house wash. P.detail keeps a lone shot's length in M.process (house wash:
+  18.3 s either way; without it the section stretched to 6.5 s); two-slot templates (roof / deck / windows) take their own
+  two-shot timing, +.4 s. A sharpness guard (Laplacian ratio at render scale) was tried and
   dropped: it ranked the bank's upscaled roof photo sharper than real web-size originals. The bank's *hd sets are
   upscaled, so the detail looks soft there; a real phone photo is ~1:1.
 - **windowshd's result line stays on the bucket**: with the safe zones (IG UI at the bottom, his face at the top) no zone
