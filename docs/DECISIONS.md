@@ -853,3 +853,16 @@ Every run reads this file and follows it. Reverse a decision only with a written
   the form asks for ~10 s, so 8-9 s clips are common, and one that opened on the phone still swinging up showed the swing.
 - NEXT #2(c) checked, not changed: a long take in action1 + a photo in action2 leaves action3 empty on purpose — a fill
   from a non-adjacent clip would put "Soft wash" after "Rinse" (more_moments only fills from a neighbour).
+
+## Run 58 (2026-12-25, 00:39, no push: patch, applied by run 59)
+- **Leaving text always rises** (M.show(el, k, dy, out): out = M.leave(t, end); opacity k * out, rise sqrt(1 - out) *
+  TEXT_OUT.outRise = q * 22 px, the hook's path). Plates, close-up labels and the ad's beat lines used to sink by their
+  entry distance (28 / 16 / 30 px) as they left while the hook rose: two exit directions in one reel. The result line
+  still leaves in place (it sits in its plate).
+- **Every BEFORE / AFTER chip leaves with M.leave**: the driveway's unaligned chips and the stacked chips on all five
+  templates still used `1 - prog(t, end - .3, end)` — 5 washed-out frames over the after.
+- **Captions join the family**: in on outExpo over .3 s rising 18 px (was a linear .1 s fade), out crisp until the last
+  .16 s and rising (was a linear .15 s fade); the caption ends on a cut that falls after its last word + .16 s and before
+  its .35 s tail (Captions.tailEnd). A cut while the voice still speaks is ignored.
+- **Entries left as they are, on purpose**: same curve (outExpo) everywhere; the distance scales with the type (92 px hook
+  vs 40 px label), which reads as one family on 15 fps strips.

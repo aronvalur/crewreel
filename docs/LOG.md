@@ -1367,3 +1367,12 @@
 - Grade: A-. Every reel looks more finished (no washed-out text on any exit: the most visible "template" tell in a cut),
   and long takes now cut to the spraying, proven by eye on the one real take. Not higher: still no customer footage, the
   re-tune rests on one take, nothing online.
+
+## 2026-12-25 — run 58 (00:39 "daily build"; NO PUSH: patch, applied by run 59 by hand)
+- No uploads in the Project. Claimed NEXT #7 (text motion, round 3).
+- Weakest found: (1) driveway BEFORE / AFTER chips on unaligned reels and the stacked chips everywhere still faded linearly
+  over .3 s; (2) plates and labels sank as they left while the hook rose; (3) captions faded linearly and were never audited.
+- Shipped: M.show(el, k, dy, out) (leaving text rises 22 px), every chip leaves with M.leave, captions outExpo in /
+  crisp-then-rise out / end on a cut in their tail (Captions.tailEnd). tests/test_text_family.py (9).
+- Tests (run 58): full suite 647 passed, 26 skipped (web not built). 0 ElevenLabs credits.
+- Grade: B+. A finish pass, not a new capability. No push.
