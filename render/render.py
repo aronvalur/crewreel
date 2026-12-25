@@ -681,7 +681,8 @@ def feed_shifts(frames, same=False):
     """{name: dy px}: how far to lower each full-bleed before / after on the 4:5 feed cut so a person's head that the band
     (FEED_BAND, the middle 1350 px) would cut off stays in it. The band leaves 285 px above it, so lowering the picture by
     up to that loses nothing inside the band but its bottom (real windows feed: the washer's head was off the top of the
-    hook and the reveal, which showed legs and a bucket). Only for people found at the text gate; `same`: the two visits
+    hook and the reveal, which showed legs and a bucket). Only for people found at the text gate (people.standing: a tall
+    weak find counts, run 59); `same`: the two visits
     are one picture (aligned / registered: one wipe across both), lowered together. A value may be a list of frames of
     one clip (first + middle: a crew that climbs into the shot later): the highest head of any of them counts."""
     out = {}
@@ -689,7 +690,8 @@ def feed_shifts(frames, same=False):
         if img is None:
             continue
         tops = [y0 * H for im in (img if isinstance(img, list) else [img]) if im is not None
-                for sc, x0, y0, x1, y1 in people.people(im) if y0 * H < FEED_BAND[0] + FEED_HEAD_PAD]
+                for sc, x0, y0, x1, y1 in people.standing(people.people(im, min_score=people.TALL_SCORE), im.shape)
+                if y0 * H < FEED_BAND[0] + FEED_HEAD_PAD]
         if tops:
             out[n] = int(round(min(FEED_BAND[0], FEED_BAND[0] + FEED_HEAD_PAD - min(tops))))
     if same and out:
@@ -1106,6 +1108,12 @@ def main():
                                        al["zoom"] if al["ok"] else 1.0)
             params["busy"][name] = people.fold(focus.busy_profile(fr), fr)
             seen[name] = fr
+            if name == "before":
+                # where the crew stands in the hook's picture (render space, 0..1): the AFTER peek card takes the corner
+                # off them (windowshd: once the hook moved off his face, the card landed on it, run 59)
+                crew = people.standing(people.people(fr, min_score=people.TALL_SCORE), fr.shape)
+                if crew:
+                    params["crewAt"] = {"before": [list(c[1:]) for c in crew]}
             if name == "before":
                 fb = fr
     if args.frame == "feed":

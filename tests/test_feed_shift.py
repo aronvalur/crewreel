@@ -44,3 +44,14 @@ def test_a_clip_counts_its_highest_head_over_its_frames(monkeypatch):
     monkeypatch.setattr(people, "people", lambda im, **k: [(.6, .3, .1, .6, .5)] if im is b else [])
     assert render.feed_shifts({"action1": [a, b]}) == {"action1": 325 - 192}     # .1 * 1920 = 192 px, only mid-clip
     assert render.feed_shifts({"action1": [a, None]}) == {}
+
+
+def test_a_tall_weak_find_lowers_the_picture_a_squat_one_doesnt(monkeypatch):
+    """Run 59: the real windows before's washer scores ~.40 (the window frame cuts him off); shaped like someone standing,
+    his head now keeps the 4:5 band too. A squat box at that score (a shrub) still moves nothing."""
+    img = np.zeros((render.H, render.W, 3), np.uint8)
+    found = {"b": [(.4, .5, .05, .7, .4)]}
+    monkeypatch.setattr(people, "people", lambda im, **k: [f for f in found["b"] if f[0] >= k.get("min_score", .5)])
+    assert render.feed_shifts({"before": img}) == {"before": render.FEED_BAND[0] + render.FEED_HEAD_PAD - 96}
+    found["b"] = [(.4, .0, .05, .4, .15)]
+    assert render.feed_shifts({"before": img}) == {}

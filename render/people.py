@@ -98,9 +98,22 @@ def people(rgb, min_score=MIN_SCORE, min_area=MIN_AREA):
 HEAD_SHARE = .4            # the top of a person's box (head, shoulders) counts double: a face under text is the worst case
 
 
+TALL_SCORE = .35           # a weaker find still counts for text when it is shaped like someone standing: the real windows
+TALL_ASPECT = 1.6          # before's washer, cut off by the window frame, scores .40-.42 (box 2.8x taller than wide); what
+                           # scored .31-.44 on the bank and wasn't a person (a shrub .95, a drain pipe, a leaf, a nozzle)
+                           # is squat or small, and none of it reaches .35 in a 9:16 render-space frame anyway
+
+
+def standing(found, shape, min_score=MIN_SCORE, low=TALL_SCORE, aspect=TALL_ASPECT):
+    """found (people() at a gate <= low) -> the ones text must avoid: score >= min_score, or >= low and tall in pixels."""
+    h, w = shape[:2]
+    return [f for f in found if f[0] >= min_score or
+            (f[0] >= low and (f[4] - f[2]) * h >= aspect * (f[3] - f[1]) * w)]
+
+
 def rows(rgb, bins=24, min_score=MIN_SCORE):
     """bins floats (sum 1): where people are top to bottom in the picture, heads double; None if nobody is."""
-    found = people(rgb, min_score=min_score)
+    found = standing(people(rgb, min_score=min(min_score, TALL_SCORE)), rgb.shape, min_score)
     if not found:
         return None
     ys = (np.arange(bins * 8) + .5) / (bins * 8)

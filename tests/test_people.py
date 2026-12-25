@@ -135,3 +135,30 @@ def test_real_windows_after_has_no_close_up_on_the_washer():
     assert every and every[0]["fx"] < .7 and .45 < every[0]["fy"] < .75     # the bucket, before run 49
     for p in focus.detail_points(sl):
         assert not (.15 < p["fx"] < .75 and p["fy"] > .3)
+
+
+def test_standing_counts_a_tall_weak_find_only():
+    shape = (1920, 1080, 3)
+    strong = (.6, .1, .1, .5, .3)                  # squat but sure: counts
+    tall = (.4, .5, .1, .7, .45)                   # .2 x .35 of a 9:16 frame: 5.6x taller than wide in pixels
+    squat = (.4, .0, .6, .3, .7)                   # a shrub-shaped box
+    weak = (.3, .5, .1, .7, .9)                    # tall but under TALL_SCORE
+    assert PE.standing([strong, tall, squat, weak], shape) == [strong, tall]
+
+
+def test_rows_sees_the_real_windows_washer_through_the_frame():
+    """Run 59: the real windows before's washer (cut off by the window frame) scores ~.40, under MIN_SCORE, so the hook
+    sat on his face. Shaped like someone standing, he counts now; the bank's other weak finds (a shrub, a drain pipe, a
+    leaf, a nozzle) are squat and still don't."""
+    from PIL import Image
+
+    def load(s, n):
+        im = Image.open(os.path.join(BANK, s, n + ".jpg")).convert("RGB")
+        im.thumbnail((1200, 1200))
+        return np.asarray(im)
+    a = load("windowshd", "before")
+    assert PE.people(a, min_score=PE.MIN_SCORE) == []
+    r = PE.rows(a)
+    assert r is not None and sum(r[:len(r) // 2]) > sum(r[len(r) // 2:])      # his head and shoulders: the top half
+    for s, n in [("drivehd", "before"), ("drivehd", "action1"), ("fencehd", "action2"), ("drivehd", "after")]:
+        assert PE.rows(load(s, n)) is None, (s, n)

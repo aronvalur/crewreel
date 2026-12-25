@@ -503,6 +503,27 @@ window.M = (() => {
   const PEEK = { w: 340, h: 480, r: 32, margin: 72 };
   // on: whether this reel gets it — unaligned reels, and aligned ones whose template found nothing to tease in place
   // (deck without measured seams, windows without a pane grid)
+  // Which side the card takes: the right corner, unless the crew in the hook's picture (P.crewAt.before, render space,
+  // heads double like people.rows) is under it and the left corner is clearly freer (run 59: windowshd's washer stands
+  // right of centre, the card sat on his face). y0: the card's top in page px.
+  const peekCover = (P, x0, y0) => {
+    const dy = ((P.feedShift || {}).before || 0) / 1920;
+    const cx0 = x0 / 1080, cx1 = (x0 + PEEK.w) / 1080, cy0 = y0 / 1920, cy1 = (y0 + PEEK.h) / 1920;
+    let c = 0;
+    (((P.crewAt || {}).before) || []).forEach(([bx0, by0, bx1, by1]) => {
+      by0 += dy; by1 += dy;
+      const head = by0 + .4 * (by1 - by0);
+      const ox = Math.max(0, Math.min(cx1, bx1) - Math.max(cx0, bx0));
+      const part = (a, b) => Math.max(0, Math.min(cy1, b) - Math.max(cy0, a));
+      c += ox * (2 * part(by0, head) + part(head, by1));
+    });
+    return c / ((cx1 - cx0) * (cy1 - cy0));
+  };
+  const peekX = (P, y0) => {
+    const right = 1080 - PEEK.margin - PEEK.w, left = PEEK.margin;
+    const cr = peekCover(P, right, y0), cl = peekCover(P, left, y0);
+    return cr > .08 && cl < cr * .5 ? left : right;
+  };
   const peek = (P, t, start, end, zone, on = !P.aligned) => {
     let ring = $('peekRing'), chip = $('peekChip');
     if (!ring) {
@@ -523,8 +544,9 @@ window.M = (() => {
     const cs = getComputedStyle(document.documentElement);
     const st = parseFloat(cs.getPropertyValue('--st')) || 330, sb = parseFloat(cs.getPropertyValue('--sb')) || 600;
     const s = .92 + .08 * kin, w = PEEK.w * s, h = PEEK.h * s;
-    const x = 1080 - PEEK.margin - PEEK.w + (PEEK.w - w) / 2;
-    const y = (zone === 1 ? st : 1920 - sb - PEEK.h) + (PEEK.h - h) / 2 + 36 * (1 - kin) - TEXT_OUT.outRise * qo;
+    const y0 = zone === 1 ? st : 1920 - sb - PEEK.h;
+    const x = peekX(P, y0) + (PEEK.w - w) / 2;
+    const y = y0 + (PEEK.h - h) / 2 + 36 * (1 - kin) - TEXT_OUT.outRise * qo;
     const box = [x, y, w, h], r = PEEK.r * s;
     // the scrim (DOM, over every footage layer) left the clean after at half its brightness: on the real stucco the peek
     // read 116 grey on a 89 grey wall, the clean wall raw is 210. The promise is how clean it is, so the scrim gets a hole
@@ -749,5 +771,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, TEXT_OUT, leave, show };
+  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, peekX, peekCover, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, TEXT_OUT, leave, show };
 })();
