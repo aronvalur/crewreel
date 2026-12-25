@@ -1402,7 +1402,8 @@
   rendering it found the same peek problem inside the card.
 - Limits: the standing rule rests on one real photo of a person cut off by a frame; the detail shot is judged on an
   upscaled bank photo (soft), never on a real 12 MP one.
-- Tests: full suite 653 passed, 26 skipped (web not built), 12 min, with run 58 + run 59 on main. New: test_peek_side (2),
+- Tests: final full suite 659 passed, 26 skipped (web not built), 12 min, everything on main (653 before the detail shot
+  went to every template + the feed exit test). New: test_peek_side (2),
   test_people (+2), test_feed_shift (+1), test_photo_pan (+1). 0 ElevenLabs credits.
 - Final check: windowshd / sidingpan re-rendered with everything; `realbank.py audit` all 10 sets pass.
 - Grade: A-. The one bank reel with a person no longer opens with words and a card over his face (9:16, 4:5 and the
