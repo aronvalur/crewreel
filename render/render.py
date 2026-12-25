@@ -889,6 +889,7 @@ def grab_frame(path, frac):
 
 PROCESS_SLOTS = {"house-wash": 3, "roof": 2, "deck": 2, "windows": 2,     # templates whose process section is M.process
                  "driveway": 2}                                          # one slot in the form; a second moment cuts in halfway
+PHOTO_DETAIL = {"driveway"}  # one fixed process slot: a lone photo gets a closer second shot (the others shorten the section)
 
 
 def more_moments(srcs, orig, moment_at, slots, work):
@@ -996,6 +997,21 @@ def main():
             moments = more_moments(srcs, orig, moment_at, PROCESS_SLOTS.get(os.path.basename(os.path.normpath(args.template)), 0), work)
         except Exception as e:                        # never let it sink a render: one shot per clip still works
             print("moments: skipped,", e)
+    # one process photo in a one-slot section (driveway): a second, closer shot of it cuts in halfway (ingest.photo_detail)
+    tname = os.path.basename(os.path.normpath(args.template))
+    if (tname in PHOTO_DETAIL and "action1" in srcs and "action2" not in srcs and not moments
+            and os.path.splitext(srcs["action1"])[1].lower() in ingest.IMAGE_EXT and not os.environ.get("CREWREEL_NO_DETAIL")):
+        try:
+            dp = os.path.join(work, "action2_detail.jpg")
+            got = ingest.photo_detail(srcs["action1"], dp)
+            if got:
+                srcs["action2"], orig["action2"] = dp, orig["action1"]
+                moments["action2"] = "action1"
+                print(f"detail: one process photo, a closer shot of it at x={got[0]:.2f} y={got[1]:.2f} cuts in halfway")
+            else:
+                print("detail: one process photo, held (too small for a closer shot, or someone is in it)")
+        except Exception as e:                        # never let it sink a render: the one shot still works
+            print("detail: skipped,", e)
     if moments:
         params["moments"] = moments
     # landscape before + after: one still window on the same piece of surface in both (not two action crops)

@@ -430,6 +430,38 @@ def people_rows(a):
     return rows(a, BINS)
 
 
+# Run 59: a template whose process section is one fixed slot (driveway: 4 s) held a single process photo for all of it: a
+# slow 6 % push that reads as a still on a phone (drivehd: four identical frames on the 1 fps sheet). An editor with one
+# photo cuts in on it halfway: wide, then close on the tool. The second shot is a crop of the same photo around its
+# subject, sharp enough to fill the screen without upscaling much; never when a person is in it (a crop halves them).
+DETAIL_SHARE = .62         # the detail shot shows this share of the photo's height (1.6x closer)
+DETAIL_MIN_H = 1700        # px of photo in the detail's height: below this it would be blown up past ~1.1x
+
+
+def photo_detail(src, out, share=DETAIL_SHARE, min_h=DETAIL_MIN_H):
+    """A tighter crop (same aspect) of a process photo around its subject, saved to out -> (cx, cy) of its centre in the
+    photo, or None: too small, or someone is in it."""
+    from PIL import Image
+    a = color.load_photo(src)
+    h, w = a.shape[:2]
+    ch, cw = int(h * share), int(w * share)
+    if ch < min_h:
+        return None
+    try:
+        import people
+        if people.standing(people.people(a, min_score=people.TALL_SCORE), a.shape):
+            return None
+    except Exception:
+        pass
+    cx, prof = photo_subject(a)
+    p = np.asarray(prof, np.float64)
+    cy = float(((np.arange(len(p)) + .5) / len(p) * p).sum())
+    x0 = int(np.clip(cx * w - cw / 2, 0, w - cw))
+    y0 = int(np.clip(cy * h - ch / 2, 0, h - ch))
+    Image.fromarray(np.ascontiguousarray(a[y0:y0 + ch, x0:x0 + cw])).save(out, quality=95)
+    return round((x0 + cw / 2) / w, 3), round((y0 + ch / 2) / h, 3)
+
+
 def photo_pan(w, h, cx):
     """(start, end) 9:16 crops (fractions) of a full-screen process photo: the move starts PAN_X[0] of the width to one
     side of the subject and settles PAN_X[1] past it, a touch closer, so the subject stays in frame all the way. It comes

@@ -289,7 +289,7 @@ def render(names):
                            + (["--frame", "feed"] if feed else []),
                            capture_output=True, text=True, env=dict(os.environ, CREWREEL_HOMOG="1"))
         keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
-                                                                    "panes", "window", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered", "payoff", "moment", "feed"))]
+                                                                    "panes", "window", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered", "payoff", "moment", "feed", "detail"))]
         print(f"== {name} ({tpl}) rc={r.returncode}", *keep, sep="\n  ")
         if not r.returncode:   # one contact sheet per reel (1 frame/s, two rows): what to look at first
             base = os.path.join(out, name + (".feed" if feed else ""))

@@ -82,3 +82,25 @@ def test_method_plate_leaves_a_tool_at_the_top_of_a_photo_alone(tmp_path):
 def test_window_of_a_pair_that_cannot_line_up_comes_back_toward_the_middle():
     assert render.recentre(.5) == .5
     assert abs(render.recentre(.85) - .675) < 1e-9 and abs(render.recentre(.21) - .355) < 1e-9
+
+
+def test_one_process_photo_gets_a_closer_second_shot_on_its_tool(tmp_path):
+    """Run 59: driveway held one process photo for 4 s (a 6 % push: a still on a phone). A crop of it around the tool
+    cuts in halfway; never from a photo too small to fill the screen, or with someone in it (a crop halves them)."""
+    import people
+    job_photo(tmp_path / "action1.jpg", w=4032, h=3024, cx=.44, cy=.62)
+    got = ingest.photo_detail(str(tmp_path / "action1.jpg"), str(tmp_path / "d.jpg"))
+    assert got is not None
+    d = cv2.imread(str(tmp_path / "d.jpg"))[..., ::-1]
+    assert d.shape[:2] == (int(3024 * ingest.DETAIL_SHARE), int(4032 * ingest.DETAIL_SHARE))
+    ys, xs = np.nonzero(blue(d))
+    assert len(xs) > .03 * d.shape[0] * d.shape[1]                    # the disc is in it, big
+    assert abs(xs.mean() / d.shape[1] - .5) < .2 and abs(ys.mean() / d.shape[0] - .5) < .25
+    job_photo(tmp_path / "small.jpg", w=2048, h=1536)
+    assert ingest.photo_detail(str(tmp_path / "small.jpg"), str(tmp_path / "d2.jpg")) is None
+    orig = people.people
+    try:
+        people.people = lambda a, **k: [(.7, .3, .1, .5, .9)]
+        assert ingest.photo_detail(str(tmp_path / "action1.jpg"), str(tmp_path / "d3.jpg")) is None
+    finally:
+        people.people = orig
