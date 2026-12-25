@@ -45,7 +45,13 @@ window.M = (() => {
   const TEXT_OUT = { outDur: .16, outRise: 22, outEase: true };            // how hook + result line leave: 5 frames at 30 fps, ending on the cut
   // 1 until TEXT_OUT.outDur before `end`, then eased out to 0 on it: how plates, tags and labels leave (run 57)
   const leave = (t, end) => { const q = prog(t, end - TEXT_OUT.outDur, end); return 1 - q * q; };
-  const show = (el, k, dy = 30) => { el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * dy}px)`; };
+  // k: how far in (0..1, it drops dy px as it arrives); out: M.leave(t, end), how far it is still up. Leaving, it rises
+  // TEXT_OUT.outRise like the hook (run 58: plates and labels used to sink by dy as they faded, the hook rose: two exit
+  // directions on one reel). out = 1 - q*q, so the rise is q * outRise, the same path as riseWords.
+  const show = (el, k, dy = 30, out = 1) => {
+    el.style.opacity = k * out;
+    el.style.transform = `translateY(${(1 - k) * dy - Math.sqrt(clamp(1 - out)) * TEXT_OUT.outRise}px)`;
+  };
   // Pick the text zone with the least on-screen action. profiles: per-clip activity
   // profiles from ingest (BINS floats, top->bottom); zones: [[y0, y1], ...] in px.
   // Zone 0 is the designed default; we only move if another zone is clearly quieter.

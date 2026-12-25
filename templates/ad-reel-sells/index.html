@@ -150,8 +150,7 @@ window.seek = function (t) {
   const L = lines().find(([a, b, x]) => x && t >= a && t < b);
   const x = L ? L[2] : null;
   if (x !== curLine) { curLine = x; $("line").innerHTML = ""; if (x) M.words($("line"), x); }
-  const k = L ? outExpo(prog(t, L[0], L[0] + .45)) * M.leave(t, L[1]) : 0;
-  show($("line"), k, 30);
+  show($("line"), L ? outExpo(prog(t, L[0], L[0] + .45)) : 0, 30, L ? M.leave(t, L[1]) : 1);   // rises as it leaves (run 58)
   // the alert drops onto the top of the phone screen, the way a real push notification does
   const nk = B || C ? 0 : outExpo(prog(t, T.note, T.note + .55)) * M.leave(t, T.end - .2);
   const nw = box[2] - 40;

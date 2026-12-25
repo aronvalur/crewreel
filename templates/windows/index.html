@@ -278,7 +278,7 @@ window.seek = function (t) {
   const inAct = t >= T.hook && t < T.action;
   $("plate").style.display = inAct ? "block" : "none";
   const plateOut = window.PLATE_OUT;
-  show($("plate"), outExpo((t - PLATE_IN) / .55) * M.leave(t, plateOut) * Steps.enter(t), 28);
+  show($("plate"), outExpo((t - PLATE_IN) / .55) * Steps.enter(t), 28, M.leave(t, plateOut));
   Steps.seek(t);
 
   // one blade per pane being pulled (main reveal and the up-close pass), its length the pane's height,
@@ -307,7 +307,7 @@ window.seek = function (t) {
   $("tagA").style.opacity = tagK * (P.aligned ? clamp(cA / 60) : fade) * M.leave(t, TAGS_OUT + .3);
   $("tagB").style.opacity = tagK * (P.aligned ? clamp(-cB / 60) : 1 - fade) * M.leave(t, TAGS_OUT + .3);
   if (STK && inRev && window.__stack)                  // stacked: each card keeps its chip through the reveal
-    M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * (1 - prog(t, T.reveal - .3, T.reveal)));
+    M.stackChips(window.__stack, $("tagB"), $("tagA"), tagK * M.leave(t, T.reveal));
 
   M.resultLine($("big"), bigWords, t, RW ? RW.w1 + .15 : TIGHT !== null || (P.noProcess && !P.aligned) ? TC + .7 : W1 + .25, T.reveal);
   $("big").style.display = inRev ? "block" : "none";
@@ -315,7 +315,7 @@ window.seek = function (t) {
 
   const inClose = t >= T.reveal && t < T.close;
   $("label").style.display = inClose ? "block" : "none";
-  if (inClose) show($("label"), outExpo((t - T.reveal - .15) / .45) * M.leave(t, T.close), 16);
+  if (inClose) show($("label"), outExpo((t - T.reveal - .15) / .45), 16, M.leave(t, T.close));
 
   $("scrim").style.opacity = 1 - EndCard.entrance(t, T.close);   // on across the join, leaves as the card lands
   Captions.seek(t, P.voTiming, P.vo);

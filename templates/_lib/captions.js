@@ -30,6 +30,13 @@ window.Captions = (() => {
     const k = M.clamp((L - LIGHT_LO) / (LIGHT_HI - LIGHT_LO));
     return CAPA_MIN + (CAPA - CAPA_MIN) * k;
   };
+  // when line L's caption is gone (absolute seconds): .35 s after the line, or on the first cut after its last word
+  const TAIL = 0.35;
+  const tailEnd = L => {
+    const last = L.words.length ? L.at + L.words[L.words.length - 1].t1 : L.at;
+    const cut = ((window.META || {}).cuts || []).filter(c => c > last + M.TEXT_OUT.outDur && c < L.at + L.dur + TAIL);
+    return cut.length ? Math.min(...cut) : L.at + L.dur + TAIL;
+  };
   const mount = () => {
     root = document.createElement('div');
     root.className = 'cap'; root.id = 'cap';
@@ -41,13 +48,19 @@ window.Captions = (() => {
     timing.forEach((L, li) => {
       if (!lines[li] || !lines[li].caption || !L.words.length) return;
       const rel = t - L.at;
-      if (rel < -0.05 || rel > L.dur + 0.35) return;
+      if (rel < -0.05 || rel > L.dur + TAIL) return;
       if (!cache.has(li)) cache.set(li, chunks(L.words));
       const cs = cache.get(li);
       let ci = cs.findIndex(c => rel < c[c.length - 1].t1 + 0.05);
       if (ci < 0) ci = cs.length - 1;
       const c = cs[ci];
-      const fadeIn = M.clamp((rel - c[0].t0 + 0.05) / 0.1), fadeOut = 1 - M.clamp((rel - L.dur - 0.2) / 0.15);
+      // In like the reel's other text (outExpo, rising 18 px; was a linear 0.1 s fade); out like it too (run 58): crisp
+      // until the last M.TEXT_OUT.outDur, rising as it goes (was a linear 0.15 s fade: 3-4 washed-out frames). It ends
+      // on a cut that falls in its tail (the voice is done by then), so a caption never rides into the next shot.
+      const fadeIn = M.outExpo(M.clamp((rel - c[0].t0 + 0.05) / 0.3));
+      const end = tailEnd(L);
+      const q = M.prog(t, end - M.TEXT_OUT.outDur, end), fadeOut = 1 - q * q;
+      if (t >= end) return;
       root.innerHTML = '<span class="cap-in">' + c.map(w => `<span class="w${rel >= w.t0 && rel < w.t1 + 0.08 ? ' on' : ''}">${M.esc(w.w.replace(/[.,;:]$/, ''))}</span>`).join(' ') + '</span>';
       root.style.display = 'block';
       // card reels: on the dark backdrop above / between the cards, never over the clean surface
@@ -55,8 +68,8 @@ window.Captions = (() => {
       if (mid !== null) Object.assign(root.style, { bottom: 'auto', top: Math.round(mid - root.offsetHeight / 2) + 'px' });
       root.style.setProperty('--capa', mid !== null ? 0 : backdrop(root.offsetTop, root.offsetTop + root.offsetHeight).toFixed(3));
       root.style.opacity = Math.min(fadeIn, fadeOut);
-      root.style.transform = `translateY(${(1 - M.outExpo(fadeIn)) * 18}px)`;
+      root.style.transform = `translateY(${(1 - fadeIn) * 18 - q * M.TEXT_OUT.outRise}px)`;
     });
   };
-  return { mount, seek, backdrop, LIGHT_LO, LIGHT_HI, CAPA };
+  return { mount, seek, backdrop, tailEnd, TAIL, LIGHT_LO, LIGHT_HI, CAPA };
 })();

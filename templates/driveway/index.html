@@ -208,14 +208,14 @@ window.seek = function (t) {
   $("hook").style.display = t < T.hook ? "block" : "none";
   // plate reads, then gets out of the way so the action clip can breathe
   const plateOut = Math.min(T.action, T.hook + .35 + M.readTime(P.methodLabel + " " + P.method) + .4);
-  const pk = outExpo((t - T.hook - .35) / .55) * M.leave(t, plateOut);
+  const pk = outExpo((t - T.hook - .35) / .55);
   $("plate").style.display = t >= T.hook && t < T.action ? "block" : "none";
-  show($("plate"), pk, 28);
+  show($("plate"), pk, 28, M.leave(t, plateOut));
 
   const inReveal = t >= T.action && t < T.reveal;
   const split = inReveal && P.aligned;
   $("divider").style.display = split ? "block" : "none";
-  const tagK = inReveal ? outExpo((t - T.action - .3) / .5) * (1 - prog(t, T.reveal - .3, T.reveal)) : 0;
+  const tagK = inReveal ? outExpo((t - T.action - .3) / .5) * M.leave(t, T.reveal) : 0;
   if (split) {
     const px = window.__x * 1080;
     $("divider").style.left = px + "px";
@@ -234,7 +234,7 @@ window.seek = function (t) {
   $("label").style.display = inClose ? "block" : "none";
   if (inClose) {
     $("label").textContent = P.closeLabel || "Up close";
-    show($("label"), outExpo((t - T.reveal - .15) / .45) * M.leave(t, T.close), 16);
+    show($("label"), outExpo((t - T.reveal - .15) / .45), 16, M.leave(t, T.close));
   }
   $("scrim").style.opacity = 1 - EndCard.entrance(t, T.close);   // on across the join, leaves as the card lands
   Captions.seek(t, P.voTiming, P.vo);
