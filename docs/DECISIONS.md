@@ -928,3 +928,7 @@ Every run reads this file and follows it. Reverse a decision only with a written
   the hook moves low and reads, the scrim isn't visible as a band. Not worth a measuring harness until a real dark job.
 - **render.py writes `<reel>.page.json` beside every reel** (the exact params the page drew with): the text-exit
   probe (tests/test_text_family::test_real_bank_text_leaves_crisply) runs on every bank reel rendered in the checkout.
+- **Two exits the placeholder tests never reached, now crisp** (found by that probe): the in-place (registered) stacked
+  BEFORE chip faded over .08 of the clean (4 washed frames on sidingpan) -> .025; the process rail (steps.js) sank 20 px
+  over a .25 s sine fade at the section's end on every reel with process shots (3-4 washed frames over the reveal) -> it
+  leaves with M.leave and rises like every other piece of text.

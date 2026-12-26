@@ -1434,3 +1434,35 @@
   `realbank.py audit` all pass. 0 ElevenLabs credits.
 - Grade: B+. The windows proof card now shows the window being washed instead of a curtain, and a false person is gone;
   a narrow fix for one (real) photo type. Still no customer footage, nothing online. No push.
+
+## 2026-12-26 — run 61 (01:13 "nightly build"; push works; run 60's patch applied)
+- No uploads in the Project. Claimed NEXT #4c + #6 in the handoff doc; applied run 60's patch once it appeared (bcad011,
+  0c3dd98 via git am; docs by hand in d022f53).
+- Self-review (fresh container: realbank fetch; driveone / sidingone / drivehd / roofhd rendered, sheets + full-size frames).
+  Weakest: (1) **the driveway's method plate sat on the surface cleaner** — its handle in the wide and its rim in the close
+  (the zone was chosen on both shots summed); (2) **the roof's spray photo frames the spray, not the nozzle**: the pan shows
+  the nozzle only in its last frames, and a lone photo's close (12 MP copy of roofone) is a soft blur of spray; (3) the
+  text-exit tests only ever ran on placeholder params.
+- Shipped:
+  - **The close of a lone process photo carries no text** (every template): the plate takes the wide's zone, reads over
+    the wide and ends on the cut; the close comes in once the plate is read (M.detailAt, 1-1.4 s before the section ends).
+    driveone: plate over the water, off the cleaner, ~2.65 s; the close is clean. Checked on sidingone (house wash) and a
+    12 MP roofone copy too.
+  - **Text exits probed on every real bank reel** (render.py writes `<reel>.page.json`; test_real_bank_text_leaves_crisply).
+    It found two exits no placeholder test reached: the in-place BEFORE chip (4 washed frames, sidingpan) and the process
+    rail (sank and washed out for 3-4 frames on 8 of 13 reels). Both crisp and rising now; new placeholder test for the rail.
+  - Checked, no change: dark footage (a gamma-1.9 copy of drivehd) and the 4:5 feed cut's scrim read fine by eye; the web
+    app built, its 26 tests pass, and the job form / business / reels pages look clean on an iPhone 13 screenshot.
+- Tried and dropped (DECISIONS run 61): a wand-head finder (Hough lines from the border) for (2): it also found a gutter,
+  a deck board and a window frame; a thin-bar test lost the real wand. A spray-fan apex finder: the spray doesn't separate
+  from pale concrete. (2) stays open as NEXT #2.
+- Self-check notes that changed direction: (a) ~30 min: the plate fix on the driveway alone left the other four templates
+  with the same overlap on a lone photo's close: generalised it in M.process / M.plateSteps before moving on; (b) ~1 h: after
+  two detectors failed on the bank, stopped rather than ship a heuristic that frames a reel on a gutter; (c) ~1 h 40: the
+  probe idea paid off immediately (two real exits), so extended it to byline / peek chip / rail before writing docs.
+- Tests: full suite 694 passed, 1 skipped (web built), 12 min; `realbank.py audit` all 10 pass; real-bank probe green on 13 reels. New: test_photo_pan (+1, 3 cases), test_text_family (+5: real-bank probe, rail x4).
+  0 ElevenLabs credits.
+- Grade: B+. Every reel with process shots now leaves its numbered rail cleanly, and a reel made from one process photo
+  no longer puts the method plate on the tool; the probe turns the real bank into a standing check for text exits. Not
+  higher: the roof nozzle framing (the most visible weakness found) is still open after two failed detectors; still no
+  customer footage, nothing online.
