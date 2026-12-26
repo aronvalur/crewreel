@@ -314,6 +314,43 @@ def card_framing(img, zoom=PROOF_ZOOM, view_w=1.0, view_h=PROOF_H, shade=False, 
     return out
 
 
+SUBJECT_H = .35   # a person this tall (share of the picture's height) at the text gate is what the photo is of
+
+
+def subject_person(img, min_h=SUBJECT_H):
+    """(x0, y0, x1, y1) fractions of the person a wide picture is OF, or None: the tallest find at the text gate
+    (people.MIN_SCORE) at least min_h of the picture's height. NEXT run 59 #5a: the real windows pair's washer fills
+    a pane in both photos; the end card's tiles, framed on edges and scenery (sky through the glass reads as
+    scenery), landed on the plain curtain beside him (before x .65, after x .57) and showed him sliced at a tile
+    edge. When someone fills the frame like that, he and the glass he works on are the proof."""
+    found = [f for f in people.people(img) if f[4] - f[2] >= min_h]
+    if not found:
+        return None
+    return tuple(float(v) for v in max(found, key=lambda f: f[4] - f[2])[1:])
+
+
+def subject_tiles(before, after, vw):
+    """End card tile centres {before, after} (fractions of each wide picture's width) for a stacked pair whose after is
+    of a person (subject_person), or None. The after tile centres on him; the before tile shows the same spot through
+    the camera offset between the visits (matched), so the two tiles are the same pane dirty | clean. Without a
+    match the before keeps its own framing (None for it). vw: the tile's width at zoom 1, a fraction of the width."""
+    box = subject_person(after)
+    if box is None or vw >= 1:
+        return None
+    lo, hi = vw / 2, 1 - vw / 2
+    xa = float(np.clip((box[0] + box[2]) / 2, lo, hi))
+    out = dict(after=round(xa, 3))
+    if before.shape[1] / before.shape[0] > 1 and abs(before.shape[1] / before.shape[0] - after.shape[1] / after.shape[0]) < .05:
+        g = lambda im: cv2.cvtColor(cv2.resize(im, (640, int(round(640 * im.shape[0] / im.shape[1]))),
+                                               interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY).astype(np.float32)
+        gb, ga = g(before), g(after)
+        off = ingest._offset(gb, ga)
+        if off is not None and ingest._offset.score >= .12:
+            s, dx, _ = off
+            out["before"] = round(float(np.clip((s * xa * ga.shape[1] - dx) / gb.shape[1], lo, hi)), 3)
+    return out
+
+
 def matched(before, after, min_score=.12):
     """Camera offset between the two visits (ingest._offset on 360x640 greys): (s, dx, dy) with after content at
     (x, y) sitting at (s*x - dx, s*y - dy) in the before (s < 1: the after was shot closer), or None when the views

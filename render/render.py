@@ -1284,6 +1284,16 @@ def main():
                     elif vw < 1:
                         pk = focus.card_framing(wi, END_TILE_ZOOM, view_w=vw, view_h=1.0, shade=True, ground=gnd)
                         params.setdefault("endFx", {})[n] = round(float(pk["fx"]), 3)
+                # NEXT run 59 #5a: an after OF someone (the washer filling the pane) -> both tiles on him / the same
+                # spot dirty, at the tiles' zoom 1 width (endcard.js: a wide tile without endTile shows the full height)
+                if not sharp:
+                    wb, wa_ = wide_first_frame(report["before"]), wide_first_frame(report["after"])
+                    sub = focus.subject_tiles(wb, wa_, END_TILE_ASPECT * wa_.shape[0] / wa_.shape[1])
+                    if sub:
+                        for n, x in sub.items():
+                            params.setdefault("endFx", {})[n] = x
+                            params.get("endTile", {}).pop(n, None)
+                        print("stacked: end card tiles on the person in the after:", ", ".join(f"{k} x={v:.2f}" for k, v in sub.items()))
                 if params.get("endFx"):
                     print("stacked: end card tiles at", ", ".join(f"{k} x={v:.2f}" + (f" y={params['endTile'][k]['fy']:.2f} x{params['endTile'][k]['zoom']:.2f}"
                           if k in params.get("endTile", {}) else "") for k, v in params["endFx"].items()))

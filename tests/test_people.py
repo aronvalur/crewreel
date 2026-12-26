@@ -162,3 +162,39 @@ def test_rows_sees_the_real_windows_washer_through_the_frame():
     assert r is not None and sum(r[:len(r) // 2]) > sum(r[len(r) // 2:])      # his head and shoulders: the top half
     for s, n in [("drivehd", "before"), ("drivehd", "action1"), ("fencehd", "action2"), ("drivehd", "after")]:
         assert PE.rows(load(s, n)) is None, (s, n)
+
+
+def test_subject_person_needs_a_tall_confident_find(monkeypatch):
+    import focus
+    img = np.zeros((300, 400, 3), np.uint8)
+    monkeypatch.setattr(PE, "people", lambda a, min_score=0: [(.6, .3, .1, .4, .3), (.6, .5, .0, .7, .6)])
+    assert focus.subject_person(img) == (.5, .0, .7, .6)               # the tallest, not the first
+    monkeypatch.setattr(PE, "people", lambda a, min_score=0: [(.6, .3, .1, .4, .3)])
+    assert focus.subject_person(img) is None                           # a small figure isn't what the photo is of
+    monkeypatch.setattr(PE, "people", lambda a, min_score=0: [])
+    assert focus.subject_tiles(img, img, .6) is None
+
+
+def test_subject_tiles_clamp_inside_the_picture(monkeypatch):
+    import focus
+    img = np.zeros((300, 400, 3), np.uint8)
+    monkeypatch.setattr(PE, "people", lambda a, min_score=0: [(.7, .0, .0, .1, .8)])
+    t = focus.subject_tiles(img, img, .6)
+    assert t["after"] == .3                                            # centred on him, but the tile stays in frame
+    assert "before" not in t                                           # a blank before can't be matched: own framing
+
+
+def test_real_windows_end_tiles_show_the_washer():
+    # NEXT run 59 #5a: the stacked windows end card showed curtain (before x .65, after x .57), him sliced at an edge
+    import cv2, focus
+    p = lambda n: os.path.join(BANK, "windows", n + ".jpg")
+    if not os.path.exists(p("after")):
+        pytest.skip("real bank not fetched")
+    rgb = lambda n: cv2.cvtColor(cv2.imread(p(n)), cv2.COLOR_BGR2RGB)
+    b, a = rgb("before"), rgb("after")
+    vw = 444 / 560 * a.shape[0] / a.shape[1]
+    t = focus.subject_tiles(b, a, vw)
+    box = focus.subject_person(a)
+    assert box[0] >= t["after"] - vw / 2 and box[2] <= t["after"] + vw / 2     # him whole in the after tile
+    assert abs(t["before"] - t["after"]) < .1                                  # the same pane in the before
+    assert t["before"] - vw / 2 <= .42 and t["before"] + vw / 2 >= .55         # him (x .42-.54) whole there too
