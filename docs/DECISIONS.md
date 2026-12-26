@@ -908,16 +908,23 @@ Every run reads this file and follows it. Reverse a decision only with a written
   9:16 window, where the find is him (.45). A confident find is never dropped on colour.
 
 ## Run 61 (2026-12-26, 01:13; push works)
-- **The close of a lone process photo carries no text** (M.DETAIL_IN 1.4 s; driveway DET; M.process det(); M.plateSteps):
+- **The close of a lone process photo carries no text** (M.detailAt / DETAIL_IN [1.0, 1.4]; driveway DET; M.process det();
+  M.plateSteps):
   the close (ingest.photo_detail, run 59) is the tool filling the frame, so no plate zone is free on it. driveone: the
   plate sat on the surface cleaner's handle in the wide AND on its rim in the close (the zone was chosen on both shots'
   profiles summed; the close's rim pulled it to the top, where the wide's handle is). Now the zone comes from the wide
-  alone, the plate ends on the cut to the close, and the close comes in DETAIL_IN before the section ends (was halfway)
-  so the plate is up long enough to read (driveway ~2.3 s, two-slot templates ~3 s, house wash ~3 s). A wide shorter than
-  1.8 s keeps the old split. Long-take moments (P.moments without P.detail) keep the halfway cut and the plate across both.
+  alone, the plate ends on the cut to the close, and the close comes in once the plate has been read (hook + .35 +
+  M.readTime of label + method), clamped to 1.0-1.4 s before the section ends (was halfway). driveway's 11-word plate:
+  ~2.65 s up, close 1.0 s; a short method line leaves the close 1.4 s. A 1 s insert of a still is a normal editor's
+  cut-in; a plate cut off before it is read is not. A wide shorter than 1.8 s keeps the old split. Long-take moments (P.moments without P.detail) keep the halfway cut and the plate across both.
 - **Tried and dropped: finding the wand's head** (Hough lines that run in from the border and stop inside, 10-68 degrees,
   for NEXT #4c: the roof photo's pan shows only spray until its last frame and its close is spray only). The nozzle was found
   on the roof / door / fence photos, but so was the siding photo's gutter end, a deck board edge and the windows photo's
   frame; a thin-bar test (both sides alike) lost the real wand (its Hough line sits on one edge of it), and rare colour
   near the head didn't separate them either (gutter end 2.9 vs nozzle 1.4, p90 2.3). Not shipped: a wrong head would
   frame the shot on a gutter. Needs a real cue (a learned tool detector, or the clip's motion when there is a clip).
+- **Checked by eye, no change: dark footage and the 4:5 feed cut's scrim** (NEXT #6a/b). A private copy of drivehd at
+  gamma 1.9 x .75 (luma ~45): hook and result line read cleanly on run 54's lighter scrim; drivehd / stuccohd feed cuts:
+  the hook moves low and reads, the scrim isn't visible as a band. Not worth a measuring harness until a real dark job.
+- **render.py writes `<reel>.page.json` beside every reel** (the exact params the page drew with): the text-exit
+  probe (tests/test_text_family::test_real_bank_text_leaves_crisply) runs on every bank reel rendered in the checkout.

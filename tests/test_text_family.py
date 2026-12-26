@@ -149,3 +149,33 @@ def test_feed_cut_exits_are_crisp_too(tpl):
     r = run(tpl, ["hook", "plate", "label", "big", "tagA", "tagB"], {"frame": "feed", "aligned": False})["out"]
     bad = [(i, e[0][0], washed(e)) for i in r for e in exits(r[i]) if washed(e) > 2]
     assert not bad, (tpl, bad)
+
+
+def _bank_params():
+    """(set, template, params) for every bank reel rendered here (render.py writes <reel>.page.json beside it)."""
+    import glob, importlib.util
+    spec = importlib.util.spec_from_file_location("realbank", os.path.join(ROOT, "scripts", "realbank.py"))
+    rb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rb)
+    out = []
+    for f in sorted(glob.glob(os.path.join(ROOT, "footage_cc", "out", "*.page.json"))):
+        name = os.path.basename(f)[:-len(".page.json")]
+        base = name[:-len(".feed")] if name.endswith(".feed") else name
+        if base in rb.SETS:
+            out.append((name, rb.SETS[base][0], f))
+    return out
+
+
+def test_real_bank_text_leaves_crisply():
+    """NEXT run 58 #6c: the exit tests run on placeholder params; the real reels move text into other zones, cut steps
+    differently (moments, a lone photo's close, stacked cards) and carry real VO timing. Probe every text element on every
+    bank reel rendered in this checkout (realbank.py render): no exit may wash out for more than 2 frames."""
+    sets = _bank_params()
+    if not sets:
+        pytest.skip("no bank reels rendered here (python scripts/realbank.py render)")
+    bad = []
+    for name, tpl, f in sets:
+        params = json.load(open(f))
+        r = run(tpl, ["hook", "plate", "label", "big", "tagA", "tagB", "cap"], params)["out"]
+        bad += [(name, i, e[0][0], washed(e)) for i in r for e in exits(r[i]) if washed(e) > 2]
+    assert not bad, bad

@@ -1419,6 +1419,8 @@ def main():
             print("vo: skipped,", e)
 
     # 1. overlay + plan
+    # the params the page was drawn with, beside the reel: tests/test_text_family probes the real bank's text exits on them
+    shutil.copyfile(pfile, os.path.splitext(args.out)[0] + ".page.json")
     cmd = ["node", os.path.join(ROOT, "render/overlay.js"), os.path.join(args.template, "index.html"), work, pfile]
     if args.seconds:
         cmd.append(str(args.seconds))

@@ -398,7 +398,9 @@ window.M = (() => {
       const b = st.after, [ka, kb] = { rinse: [.36, .74], surface: [.36, .68], squeegee: [.45, .6] }[REG.kind];
       put(tagA, b);
       Object.assign(tagB.style, { left: 'auto', right: (1080 - b[0] - b[2] + 24) + 'px', top: 'auto', bottom: (1920 - b[1] - b[3] + 24) + 'px' });
-      tagA.style.opacity = k * clamp((st.reg - ka) / .08); tagB.style.opacity = k * clamp((kb - st.reg) / .08);
+      // BEFORE leaves as crisply as every other exit (run 61, found by the real-bank probe: a .08 ramp washed it out for
+      // 4 frames on sidingpan): .025 of the clean is ~1-2 frames
+      tagA.style.opacity = k * clamp((st.reg - ka) / .08); tagB.style.opacity = k * clamp((kb - st.reg) / .025);
       return;
     }
     put(tagB, st.before); put(tagA, st.after);
