@@ -176,6 +176,19 @@ def test_real_bank_text_leaves_crisply():
     bad = []
     for name, tpl, f in sets:
         params = json.load(open(f))
-        r = run(tpl, ["hook", "plate", "label", "big", "tagA", "tagB", "cap"], params)["out"]
+        r = run(tpl, ["hook", "byline", "plate", "label", "big", "tagA", "tagB", "cap", "peekChip", "steps"], params)["out"]
         bad += [(name, i, e[0][0], washed(e)) for i in r for e in exits(r[i]) if washed(e) > 2]
     assert not bad, bad
+
+
+@pytest.mark.parametrize("tpl", ["house-wash", "roof", "windows", "deck"])
+def test_process_rail_leaves_like_the_rest(tpl):
+    """Run 61 (real-bank probe): the numbered process rail sank 20 px over a .25 s sine fade at the section's end, 3-4
+    washed-out frames over the first frames of the reveal on every reel with process shots."""
+    r = run(tpl, ["steps"])["out"]["steps"]
+    ex = exits(r)
+    assert ex, tpl
+    for e in ex:
+        assert washed(e) <= 2, (tpl, e)
+        ys = [f[2] for f in e[:-1] if f[1] > .02]
+        assert all(b <= a + .01 for a, b in zip(ys, ys[1:])), (tpl, e)      # rising, not sinking

@@ -70,7 +70,9 @@ window.Steps = (() => {
     el.style.display = on ? 'block' : 'none';
     if (POS.length) place(stepAt(t));
     if (!on) return;
-    M.show(el, M.outExpo((t - t0 - .1) / .5) * (1 - M.inOutSine(M.prog(t, t1 - .25, t1))) * enter(t), 20);
+    // leaves like every other piece of text (run 61, real-bank probe): crisp, rising, gone on the section's last cut. It
+    // used to sink 20 px over a .25 s sine fade (3-4 washed-out frames over the reveal's first frames, on every reel)
+    M.show(el, M.outExpo((t - t0 - .1) / .5) * enter(t), 20, M.leave(t, t1));
     B.forEach(([a, b], i) => {
       segs[i].style.transform = `scaleX(${M.prog(t, a, b)})`;
       // name swaps on the cut: old one lifts out just before, new one rises in just after
