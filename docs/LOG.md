@@ -1409,3 +1409,28 @@
 - Grade: A-. The one bank reel with a person no longer opens with words and a card over his face (9:16, 4:5 and the
   stacked low-res cut), and the driveway's method section is two shots instead of a 4 s near-still; run 58's text work is
   live. Not higher: proven on one real person photo and an upscaled process photo; still no customer footage, nothing online.
+
+## 2026-12-26 — run 60 (00:39 "daily build"; NO PUSH: patch, applied by run 61)
+- No uploads in the Project. Claimed NEXT #5a (people round 5: stacked windows end tiles) in the handoff doc.
+- Self-review (fresh container: realbank fetch, `windows` rendered, end card + hook + join frames at phone size):
+  (1) **the low-res windows end card was curtain in both tiles** (before x .65, after x .57), the washer sliced at a tile
+  edge — the proof card showed no window being washed; (2) **the only "person" found on the whole windows before was his
+  shadow on the curtain** (.40, tall): run 59's standing rule counted it, so the stacked hook's AFTER peek kept off the
+  curtain and onto him (cramped); (3) still no real customer footage (unchanged).
+- Shipped:
+  - **End tiles on the person the after is of** (focus.subject_person / subject_tiles): after tile centred on him, before
+    tile on the same pane through the camera offset. windows end card: x .44 / .41, both tiles the same pane dirty |
+    clean, him whole in both; the join into the card stays continuous (checked at 10.8 / 11.4 / 12.0 s).
+  - **people.shadow**: a weak find that is one colour in shades is dropped. windows: the stacked hook's peek now sits on
+    the curtain, he is whole in the before card. windowshd unchanged (its 9:16 find is him, .45; hook text low, peek
+    top-left as run 59 left it).
+- Self-check notes that changed direction: (a) ~15 min: I first read the 9.0 s stacked cards as cutting him at the edge;
+  measured, he sits mid-card (the 5:3 card shows the 4:3 photo's full width), so I left the cards alone; (b) ~25 min:
+  run 59's test "sees the washer through the frame" read the whole photo — where the find is the shadow — so the test
+  was re-pointed at the reel's 9:16 window, where the find is the man.
+- Limits: the shadow rule rests on one real shadow (a soft cast on a curtain); a hard grey shadow on concrete is
+  untested. subject_tiles changes only `windows` on the bank.
+- Tests: full suite 663 passed, 26 skipped (web not built), 15.7 min. New: test_people (+4). Goldens unchanged.
+  `realbank.py audit` all pass. 0 ElevenLabs credits.
+- Grade: B+. The windows proof card now shows the window being washed instead of a curtain, and a false person is gone;
+  a narrow fix for one (real) photo type. Still no customer footage, nothing online. No push.

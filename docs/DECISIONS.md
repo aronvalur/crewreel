@@ -891,3 +891,33 @@ Every run reads this file and follows it. Reverse a decision only with a written
   upscaled, so the detail looks soft there; a real phone photo is ~1:1.
 - **windowshd's result line stays on the bucket**: with the safe zones (IG UI at the bottom, his face at the top) no zone
   is free of him; a mid-left zone isn't worth a third layout for one photo.
+
+## Run 60 (2026-12-26, 00:39, no push: patch, applied by run 61)
+- **An after OF someone puts both stacked end tiles on him** (focus.subject_person / subject_tiles, render: stacked,
+  not `sharp`): a find at the text gate (MIN_SCORE) at least SUBJECT_H .35 of the picture's height is what the photo
+  is of. The after tile centres on his box; the before tile shows the same spot through the wide pictures' camera
+  offset (ingest._offset on 640-wide greys, score >= .12), else keeps its own framing. Measured first: the low-res
+  windows end card was curtain in both tiles (before x .65, after x .57), him at a tile edge; now x .44 / .41, the
+  same pane dirty | clean with him whole in both. Only `windows` on the bank has such an after (windowshd is sharp,
+  so full bleed); the old rule (whole person costs .15) still decides everywhere else.
+- **A weak find that is one colour in shades is a shadow** (people.shadow, inside people.people for scores < MIN_SCORE):
+  Lab a-spread < 2.5 and b-spread < 6.5 inside the box. The whole windows before's only find (.40, tall, x .53-.82)
+  was his shadow on the curtain, and people.standing (run 59) counted it: "crew on the before card at x .53-.82", so
+  the stacked hook's AFTER peek kept off the curtain and onto him. Every real person find on the bank is 3.5+ / 8.3+
+  (backlit too). Run 59's test of the standing rule read the whole photo, i.e. the shadow; it now reads the reel's
+  9:16 window, where the find is him (.45). A confident find is never dropped on colour.
+
+## Run 61 (2026-12-26, 01:13; push works)
+- **The close of a lone process photo carries no text** (M.DETAIL_IN 1.4 s; driveway DET; M.process det(); M.plateSteps):
+  the close (ingest.photo_detail, run 59) is the tool filling the frame, so no plate zone is free on it. driveone: the
+  plate sat on the surface cleaner's handle in the wide AND on its rim in the close (the zone was chosen on both shots'
+  profiles summed; the close's rim pulled it to the top, where the wide's handle is). Now the zone comes from the wide
+  alone, the plate ends on the cut to the close, and the close comes in DETAIL_IN before the section ends (was halfway)
+  so the plate is up long enough to read (driveway ~2.3 s, two-slot templates ~3 s, house wash ~3 s). A wide shorter than
+  1.8 s keeps the old split. Long-take moments (P.moments without P.detail) keep the halfway cut and the plate across both.
+- **Tried and dropped: finding the wand's head** (Hough lines that run in from the border and stop inside, 10-68 degrees,
+  for NEXT #4c: the roof photo's pan shows only spray until its last frame and its close is spray only). The nozzle was found
+  on the roof / door / fence photos, but so was the siding photo's gutter end, a deck board edge and the windows photo's
+  frame; a thin-bar test (both sides alike) lost the real wand (its Hough line sits on one edge of it), and rare colour
+  near the head didn't separate them either (gutter end 2.9 vs nozzle 1.4, p90 2.3). Not shipped: a wrong head would
+  frame the shot on a gutter. Needs a real cue (a learned tool detector, or the clip's motion when there is a clip).
