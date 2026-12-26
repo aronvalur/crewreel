@@ -109,7 +109,7 @@ def test_one_process_photo_gets_a_closer_second_shot_on_its_tool(tmp_path):
 def test_driveway_plate_reads_over_the_wide_and_leaves_on_the_detail_cut():
     """Run 61: the close of a lone process photo fills the frame with the tool, so there is no free zone on it (driveone:
     plate on the cleaner's handle in the wide AND on its rim in the close). The zone comes from the wide alone, the plate
-    ends on the cut, and the close comes in DETAIL_IN (1.2 s) before the section ends so the plate is up long enough."""
+    ends on the cut, and the close comes in M.DETAIL_IN (1.4 s) before the section ends so the plate is up long enough."""
     tool_top = [.12] * 6 + [.02] * 18                       # wide: the tool high -> plate low (zone 1)
     tool_low = [.01] * 12 + [.15] * 6 + [.01] * 6           # the close: its rim low -> would push the plate back up
     params = {"process": ["action1", "action2"], "moments": {"action2": "action1"}, "detail": "action2",
@@ -119,12 +119,12 @@ def test_driveway_plate_reads_over_the_wide_and_leaves_on_the_detail_cut():
       await g.addInitScript(x => { window.PARAMS = x; }, p); await g.goto('file://' + h);
       console.log(JSON.stringify(await g.evaluate(() => { window.relayout(); const op = t => { seek(t);
         const e = document.getElementById('plate'); return e.style.display === 'none' ? 0 : +getComputedStyle(e).opacity; };
-        return { zone: window.PLATE_ZONE, cuts: META.cuts, read: op(4.5), late: op(5.62), close: op(6.0) }; })));
+        return { zone: window.PLATE_ZONE, cuts: META.cuts, read: op(4.5), late: op(5.42), close: op(6.0) }; })));
       await b.close(); })();"""
     arg = json.dumps([f"{ROOT}/templates/driveway/index.html", params])
     r = json.loads(subprocess.run(["node", "-e", js, arg], capture_output=True, text=True, check=True, cwd=ROOT).stdout)
     assert r["zone"] == 1
-    assert 5.6 in r["cuts"]                                  # T.action 6.8 - 1.2
+    assert 5.4 in r["cuts"]                                  # T.action 6.8 - M.DETAIL_IN 1.4
     assert r["read"] > .95 and r["close"] == 0 and r["late"] < .5
     # a long take's second moment (no P.detail) keeps the halfway cut
     params.pop("detail")

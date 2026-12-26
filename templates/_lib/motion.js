@@ -90,6 +90,14 @@ window.M = (() => {
     const z = prof.map(p => p ? quietZone([p], zones) : null);
     z.forEach((v, i) => { if (v === null) z[i] = i ? z[i - 1] : all; });   // no clip measured: keep the column still
     let out = tOut;
+    // run 61: the close of a lone process photo (P.detail) is the tool filling the frame — no zone on it is free. The
+    // plate takes the wide's zone and ends on the cut to the close (M.process gives it the time to be read first).
+    const di = P.detail ? names.indexOf(P.detail) : -1;
+    if (di > 0 && bounds[di][0] - tIn >= PLATE_MIN) {
+      const zw = quietZone([prof[di - 1]], zones);
+      for (let i = 0; i <= di; i++) z[i] = prof[di - 1] ? zw : z[i];
+      return { zones: z, out: Math.min(out, bounds[di][0]) };
+    }
     for (let i = 1; i < bounds.length; i++) {
       const a = bounds[i][0];
       if (a < out && out - a < PLATE_TAIL && a - tIn >= PLATE_MIN) { out = a; break; }
@@ -437,14 +445,20 @@ window.M = (() => {
   // is shared out evenly. One shot alone doesn't stretch past SOLO s (house wash's section is 6.5 s: three shots
   // long), and what follows moves up. All slots filled: exactly the template's own cuts (ends = its T values).
   // Call right after dropProcess. -> { src: [clip names], b: [[start, end], ...], names: [step names] }
-  const SOLO = 4.8;
+  const SOLO = 4.8, DETAIL_IN = 1.4;
   const process = (P, T, slots, ends, steps) => {
     const has = P.noProcess || !P.process ? [] : slots.filter(n => P.process.includes(n));
     // P.moments (render.py more_moments): a slot holding another moment of a long take in a neighbouring slot is that
     // slot's step, so it carries its name (Steps merges equal neighbours into one step: one title, two cuts)
     const nm = n => steps[slots.indexOf((P.moments || {})[n] || n)];
+    // the close of a lone process photo comes in DETAIL_IN before the section ends (run 61): the plate reads over the wide
+    const det = (src, b) => {
+      const i = P.detail ? src.indexOf(P.detail) : -1;
+      if (i === src.length - 1 && i > 0) { b[i - 1][1] = b[i][0] = +Math.max(b[i - 1][0] + 1.8, T.action - DETAIL_IN).toFixed(3); }
+      return { src, b, names: src.map(nm) };
+    };
     if (!has.length || has.length === slots.length) {
-      return { src: slots, b: ends.map((e, i) => [i ? ends[i - 1] : T.hook, e]), names: slots.map(nm) };
+      return det(slots, ends.map((e, i) => [i ? ends[i - 1] : T.hook, e]));
     }
     // a closer second shot of the one process photo (P.detail, render.py photo_detail, run 59) is still one shot's worth
     const solo = has.length === 1 || (has.length === 2 && P.detail && has.includes(P.detail));
@@ -454,7 +468,7 @@ window.M = (() => {
       P.vo = P.vo.map(l => l.at >= b ? Object.assign({}, l, { at: +(l.at - cut).toFixed(2) }) : l);
     }
     const d = (T.action - T.hook) / has.length, at = i => i === has.length ? T.action : +(T.hook + d * i).toFixed(3);
-    return { src: has, b: has.map((_, i) => [at(i), at(i + 1)]), names: has.map(nm) };
+    return det(has, has.map((_, i) => [at(i), at(i + 1)]));
   };
   // the process shot on screen at t: { i, src, s: its start }
   const shotAt = (PR, t) => { let i = 0; while (i < PR.b.length - 1 && t >= PR.b[i][1]) i++; return { i, src: PR.src[i], s: PR.b[i][0] }; };
@@ -793,5 +807,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, peekX, peekCover, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, TEXT_OUT, leave, show };
+  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, DETAIL_IN, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, peekX, peekCover, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, TEXT_OUT, leave, show };
 })();
