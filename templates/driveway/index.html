@@ -85,7 +85,12 @@ const TC = RW ? RW.impact : TIGHT !== null ? T.action + TIGHT : P.noProcess && !
 // (no process shots: the hook already held the before ~2.7 s, so the after comes in .6 s into the reveal)
 M.syncVo(P, T.action, T.reveal, TC);          // unaligned: the result line lands with the after
 // one long take (render.py more_moments): its second moment takes the action section's second half, a cut on the work
-const A2 = (P.moments || {}).action2 === "action1" && (P.process || []).includes("action2") && !P.noProcess, AM = +((T.hook + T.action) / 2).toFixed(2);
+const A2 = (P.moments || {}).action2 === "action1" && (P.process || []).includes("action2") && !P.noProcess;
+// run 61: a closer shot of the lone process photo (P.detail) fills the frame with the tool, so no text zone is free on it
+// (driveone: the plate sat on the cleaner's handle in the wide AND on its rim in the close). The plate reads over the wide
+// and ends on the cut; the close comes in later (DETAIL_IN before the section ends) so the plate has time to be read.
+const DET = A2 && P.detail === "action2", DETAIL_IN = 1.2;
+const AM = +(DET ? T.action - DETAIL_IN : (T.hook + T.action) / 2).toFixed(2);
 window.META = { fps: 30, duration: T.total, end: T.close, sources: M.sourcesFor(P, ["before", "after", "action1"].concat(A2 ? ["action2"] : [])),
   cuts: [T.hook].concat(A2 ? [AM] : [], [T.action, T.reveal]).concat(HELD ? [] : [T.close]), impacts: [P.aligned ? T.action + .05 : TC], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure
@@ -129,7 +134,7 @@ window.relayout = () => {                // re-run after web fonts load (overlay
   const el = $("plate"), d = el.style.display;
   el.style.display = "block"; el.style.top = ""; el.style.bottom = "";
   const ph = el.offsetHeight;
-  const z = M.quietZone(M.activity(P, A2 ? ["action1", "action2"] : ["action1"]), [[S.t, S.t + ph], [1920 - S.b - ph, 1920 - S.b]]);
+  const z = M.quietZone(M.activity(P, A2 && !DET ? ["action1", "action2"] : ["action1"]), [[S.t, S.t + ph], [1920 - S.b - ph, 1920 - S.b]]);
   if (z === 0) { el.style.bottom = "auto"; el.style.top = S.t + "px"; }
   el.style.display = d;
   window.PLATE_ZONE = z;
@@ -207,7 +212,7 @@ window.seek = function (t) {
   Byline.seek(t, .5, T.hook);
   $("hook").style.display = t < T.hook ? "block" : "none";
   // plate reads, then gets out of the way so the action clip can breathe
-  const plateOut = Math.min(T.action, T.hook + .35 + M.readTime(P.methodLabel + " " + P.method) + .4);
+  const plateOut = Math.min(DET ? AM : T.action, T.hook + .35 + M.readTime(P.methodLabel + " " + P.method) + .4);
   const pk = outExpo((t - T.hook - .35) / .55);
   $("plate").style.display = t >= T.hook && t < T.action ? "block" : "none";
   show($("plate"), pk, 28, M.leave(t, plateOut));
