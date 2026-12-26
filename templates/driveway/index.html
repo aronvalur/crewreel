@@ -88,9 +88,9 @@ M.syncVo(P, T.action, T.reveal, TC);          // unaligned: the result line land
 const A2 = (P.moments || {}).action2 === "action1" && (P.process || []).includes("action2") && !P.noProcess;
 // run 61: a closer shot of the lone process photo (P.detail) fills the frame with the tool, so no text zone is free on it
 // (driveone: the plate sat on the cleaner's handle in the wide AND on its rim in the close). The plate reads over the wide
-// and ends on the cut; the close comes in later (M.DETAIL_IN before the section ends) so the plate has time to be read.
+// and ends on the cut; the close comes in later (M.detailAt: after the plate is read, 1-1.4 s before the section ends) so the plate has time to be read.
 const DET = A2 && P.detail === "action2";
-const AM = +(DET ? T.action - M.DETAIL_IN : (T.hook + T.action) / 2).toFixed(2);
+const AM = +(DET ? M.detailAt(P, T) : (T.hook + T.action) / 2).toFixed(2);
 window.META = { fps: 30, duration: T.total, end: T.close, sources: M.sourcesFor(P, ["before", "after", "action1"].concat(A2 ? ["action2"] : [])),
   cuts: [T.hook].concat(A2 ? [AM] : [], [T.action, T.reveal]).concat(HELD ? [] : [T.close]), impacts: [P.aligned ? T.action + .05 : TC], vo: P.vo,
   // poster: the still that sells the job (half clean, mid-move); a crossfade frame would be a double exposure

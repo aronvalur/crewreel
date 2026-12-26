@@ -1008,7 +1008,7 @@ def main():
                 srcs["action2"], orig["action2"] = dp, orig["action1"]
                 moments["action2"] = "action1"
                 params["detail"] = "action2"          # templates keep a lone shot's length (M.process SOLO)
-                print(f"detail: one process photo, a closer shot of it at x={got[0]:.2f} y={got[1]:.2f} cuts in halfway")
+                print(f"detail: one process photo, a closer shot of it at x={got[0]:.2f} y={got[1]:.2f} cuts in once the method plate is read")
             else:
                 print("detail: one process photo, held (too small for a closer shot, or someone is in it)")
         except Exception as e:                        # never let it sink a render: the one shot still works

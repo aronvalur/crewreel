@@ -445,16 +445,20 @@ window.M = (() => {
   // is shared out evenly. One shot alone doesn't stretch past SOLO s (house wash's section is 6.5 s: three shots
   // long), and what follows moves up. All slots filled: exactly the template's own cuts (ends = its T values).
   // Call right after dropProcess. -> { src: [clip names], b: [[start, end], ...], names: [step names] }
-  const SOLO = 4.8, DETAIL_IN = 1.4;
+  const SOLO = 4.8, DETAIL_IN = [1.0, 1.4];
+  // when the close of a lone process photo comes in: once the method plate has been read (it ends on that cut), but
+  // never closer than DETAIL_IN[0] to the section's end nor further than DETAIL_IN[1] (the close needs a beat of its own)
+  const detailAt = (P, T) => +clamp(T.hook + .35 + readTime((P.methodLabel || "The method") + " " + (P.method || "")),
+    T.action - DETAIL_IN[1], T.action - DETAIL_IN[0]).toFixed(2);
   const process = (P, T, slots, ends, steps) => {
     const has = P.noProcess || !P.process ? [] : slots.filter(n => P.process.includes(n));
     // P.moments (render.py more_moments): a slot holding another moment of a long take in a neighbouring slot is that
     // slot's step, so it carries its name (Steps merges equal neighbours into one step: one title, two cuts)
     const nm = n => steps[slots.indexOf((P.moments || {})[n] || n)];
-    // the close of a lone process photo comes in DETAIL_IN before the section ends (run 61): the plate reads over the wide
+    // the close of a lone process photo comes in at detailAt (run 61): the plate reads over the wide
     const det = (src, b) => {
       const i = P.detail ? src.indexOf(P.detail) : -1;
-      if (i === src.length - 1 && i > 0) { b[i - 1][1] = b[i][0] = +Math.max(b[i - 1][0] + 1.8, T.action - DETAIL_IN).toFixed(3); }
+      if (i === src.length - 1 && i > 0) { b[i - 1][1] = b[i][0] = +Math.max(b[i - 1][0] + 1.8, detailAt(P, T)).toFixed(3); }
       return { src, b, names: src.map(nm) };
     };
     if (!has.length || has.length === slots.length) {
@@ -807,5 +811,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, DETAIL_IN, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, peekX, peekCover, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, TEXT_OUT, leave, show };
+  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, DETAIL_IN, detailAt, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, peekX, peekCover, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, TEXT_OUT, leave, show };
 })();
