@@ -157,6 +157,9 @@ def test_rows_sees_the_real_windows_washer_through_the_frame():
         im.thumbnail((1200, 1200))
         return np.asarray(im)
     a = load("windowshd", "before")
+    # the reel's 9:16 window (render: "0.41 -> 0.45"). Run 59 tested the whole photo, where the only find was in fact
+    # his shadow on the curtain (dropped since run 60, people.shadow); in the window it is him, .45
+    a = a[:, int(.24 * a.shape[1]):int(.24 * a.shape[1]) + a.shape[0] * 9 // 16]
     assert PE.people(a, min_score=PE.MIN_SCORE) == []
     r = PE.rows(a)
     assert r is not None and sum(r[:len(r) // 2]) > sum(r[len(r) // 2:])      # his head and shoulders: the top half
@@ -198,3 +201,21 @@ def test_real_windows_end_tiles_show_the_washer():
     assert box[0] >= t["after"] - vw / 2 and box[2] <= t["after"] + vw / 2     # him whole in the after tile
     assert abs(t["before"] - t["after"]) < .1                                  # the same pane in the before
     assert t["before"] - vw / 2 <= .42 and t["before"] + vw / 2 >= .55         # him (x .42-.54) whole there too
+
+
+def test_shadow_on_the_curtain_is_not_a_person():
+    """Run 60: on the whole windows before the only find (.40, tall) was the washer's shadow on the curtain, and
+    people.standing counted it (stacked card: 'crew at x .53-.82', the hook peek kept off it, onto him)."""
+    from PIL import Image
+    p = os.path.join(BANK, "windows", "before.jpg")
+    if not os.path.exists(p):
+        pytest.skip("real bank not fetched")
+    a = np.asarray(Image.open(p).convert("RGB"))
+    assert PE.people(a, min_score=.3) == []
+    assert PE.shadow(a, (.53, .12, .82, .99))
+    assert not PE.shadow(a, (.42, .12, .54, .85))                              # he is in front of the sky, in colour
+    b = np.asarray(Image.open(os.path.join(BANK, "windows", "after.jpg")).convert("RGB"))
+    assert PE.people(b, min_score=.3)                                          # the confident after find stays
+    flat = np.zeros((300, 200, 3), np.uint8); flat[:] = (200, 180, 120)
+    flat[50:280, 60:140] = (90, 80, 50)                                        # a dark cast of the same colour
+    assert PE.shadow(flat, (.3, .15, .7, .95))

@@ -49,6 +49,27 @@ def _anchors():
 _ANCH = _anchors()
 
 
+SHADOW_A, SHADOW_B = 2.5, 6.5   # Lab a / b spread inside a box: the washer's shadow on the curtain 1.5 / 4.8; every real
+                                # person find on the bank 3.5+ / 8.3+ (backlit silhouettes too: their skin, a harness)
+
+
+def shadow(rgb, box):
+    """True when a find's box holds one colour in shades — a silhouette cast on a surface, not someone in front of it.
+    Run 60: on the whole windows before the only find (.40, x .53-.82, tall) was his shadow on the curtain; people.standing
+    counted it for text and the hook peek, and the stacked card called it the crew. Only weak finds (< MIN_SCORE) are
+    tested: a confident person is never dropped on colour."""
+    h, w = rgb.shape[:2]
+    x0, y0, x1, y1 = int(box[0] * w), int(box[1] * h), int(np.ceil(box[2] * w)), int(np.ceil(box[3] * h))
+    c = rgb[y0:y1, x0:x1]
+    if c.size < 3 * 64:
+        return False
+    if c.shape[0] * c.shape[1] > 160_000:                     # colour spread doesn't need 12 MP
+        f = (160_000 / (c.shape[0] * c.shape[1])) ** .5
+        c = cv2.resize(c, (max(1, int(c.shape[1] * f)), max(1, int(c.shape[0] * f))), interpolation=cv2.INTER_AREA)
+    lab = cv2.cvtColor(np.ascontiguousarray(c), cv2.COLOR_RGB2LAB).astype(np.float32)
+    return float(lab[..., 1].std()) < SHADOW_A and float(lab[..., 2].std()) < SHADOW_B
+
+
 def people(rgb, min_score=MIN_SCORE, min_area=MIN_AREA):
     """[(score, x0, y0, x1, y1)] in 0..1 of the picture, people only, best first. rgb uint8 (h, w, 3)."""
     net = _load()
@@ -89,7 +110,7 @@ def people(rgb, min_score=MIN_SCORE, min_area=MIN_AREA):
         x0, y0, x1, y1 = boxes[i]
         x0, x1 = np.clip([(x0 - left) / s / w, (x1 - left) / s / w], 0, 1)
         y0, y1 = np.clip([(y0 - top) / s / h, (y1 - top) / s / h], 0, 1)
-        if (x1 - x0) * (y1 - y0) >= min_area:
+        if (x1 - x0) * (y1 - y0) >= min_area and (scores[i] >= MIN_SCORE or not shadow(rgb, (x0, y0, x1, y1))):
             found.append((round(float(scores[i]), 3), round(float(x0), 3), round(float(y0), 3),
                           round(float(x1), 3), round(float(y1), 3)))
     return sorted(found, reverse=True)
