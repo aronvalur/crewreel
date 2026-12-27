@@ -96,3 +96,17 @@ def test_people_cut_counts_legs_below_a_high_box():
     low = [(.6, .4, .5, .6, .9)]                                      # a box ending low: nothing added below it
     c = focus.people_cut(np.zeros((1920, 1080, 3), np.uint8), focus.SW * .6, focus.SH * .3, boxes=low)
     assert c[int(focus.SH * .2), int(focus.SW * .5)] == 0
+
+
+def test_card_framing_moves_up_off_a_head():
+    """focus.headroom: the end card's tiles and landing move up off a head in their width (same rule as M.headroom)."""
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "render"))
+    import focus
+    f = {"fx": .5, "fy": .5, "zoom": 1.12}
+    g = focus.headroom(f, [[.4, .1, .6, .5]], .9, .5)
+    assert abs((g["fy"] - .25) - (.1 - .025)) < 1e-3 and g["zoom"] == 1.12
+    assert focus.headroom(f, [[.4, .3, .6, .5]], .9, .5) is f            # head already inside
+    assert focus.headroom(f, [[.0, .1, .03, .5]], .5, .5) is f           # outside the view's width
+    assert focus.headroom(f, None, .9, .5) is f
+    assert focus.headroom({"fx": .5, "fy": .4}, [[.4, .0, .6, .5]], .9, .5)["fy"] == .25   # head at the top: view on top

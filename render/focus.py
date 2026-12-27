@@ -227,6 +227,20 @@ def proof_point(before, after, zoom=PROOF_ZOOM, change=None):
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(s, 2))
 
 
+def headroom(f, boxes, vw, vh, margin=.025):
+    """f (a framing dict with fx / fy) moved up so no head in its width is sliced by its top edge: the view is vw x vh
+    (fractions of the frame), boxes the people in that frame ([x0, y0, x1, y1] fractions, render.py's P.crewAt). Same
+    rule as motion.js M.headroom and still.view(heads=) (run 63: the end card's after tile cut the washer at the cap)."""
+    if not boxes or not f:
+        return f
+    fx, fy = f["fx"], f["fy"]
+    x0 = min(max(fx - vw / 2, 0), 1 - vw)
+    for bx0, by0, bx1, by1 in boxes:
+        if min(bx1, x0 + vw) - max(bx0, x0) >= .3 * (bx1 - bx0) and by0 - margin < fy - vh / 2:
+            fy = max(vh / 2, by0 - margin + vh / 2)
+    return f if fy == f["fy"] else dict(f, fy=round(float(fy), 3))
+
+
 LEGS_Y = .6       # a person box ending above this share of the picture's height is read as going on below (people_cut)
 
 

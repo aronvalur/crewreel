@@ -1215,6 +1215,12 @@ def main():
             # the tile's view, so the slide into the tile only adds picture around what is already there
             params["proof"] = focus.card_framing(fr, z, shade=True, ground=ground,
                                                  near_fy=tile["fy"], inside=(tile["fx"], tile["fy"], 1 / za, focus.TILE_H / za))
+            # nobody's head sliced by a tile's top edge (the cost map above weighs heads against everything else; a
+            # cap at the photo's top still lost its top, windowsport): each view moves up off a head in its width
+            cr = params.get("crewAt") or {}
+            params["proofAfter"] = focus.headroom(params["proofAfter"], cr.get("after"), 1 / za, focus.TILE_H / za)
+            params["proofBefore"] = focus.headroom(params["proofBefore"], cr.get("before"), 1 / zb, focus.TILE_H / zb)
+            params["proof"] = focus.headroom(params["proof"], cr.get("after"), 1 / z, focus.PROOF_H / z)
             if "crew" in tile:
                 # someone is in the after: the hook's peek (a narrower card than the tile, M.peek) is framed on its own
                 # shape rather than reusing the tile's (windowshd: his head touched the peek's top edge). Cover-fit of the
