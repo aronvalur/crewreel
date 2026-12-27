@@ -1349,6 +1349,7 @@ def main():
         try:
             kw = dict(proof=params.get("proof"), proof_before=params.get("proofBefore"),
                       proof_after=params.get("proofAfter"))
+            crew = {n: v for n, v in (params.get("crewAt") or {}).items() if n in ("before", "after")}   # heads stay in
             base = os.path.splitext(args.out)[0]
             if params.get("stacked"):
                 # the photos from the wide originals (4:3 side by side, 4:5 stacked); see still.py
@@ -1357,13 +1358,13 @@ def main():
                 photo.make_wide(wb, wa, base + ".still.jpg", wfx.get("before", .5), wfx.get("after", .5), one_view=bool(reg), mid=reg["mid"] if reg else (.5, .5))
                 photo.make_feed_wide(wb, wa, base + ".still45.jpg", mid=reg["mid"] if reg else (.5, .5))
             else:
-                photo.make(fb, fr, base + ".still.jpg", al["ok"], **kw)
+                photo.make(fb, fr, base + ".still.jpg", al["ok"], crew=crew, **kw)
                 # and the 4:5 side-by-side version for a Facebook / Instagram photo post
-                photo.make_feed(fb, fr, base + ".still45.jpg", al["ok"], **kw)
+                photo.make_feed(fb, fr, base + ".still45.jpg", al["ok"], crew=crew, **kw)
             made = base + ".poster.jpg"
             # a stacked reel has a frame with both visits whole (the cards + the result line): its own, like aligned
             if not al["ok"] and not params.get("stacked"):   # else no frame shows both visits: the poster is made
-                photo.make_poster(fb, fr, made, proof_before=kw["proof_before"], proof_after=kw["proof_after"])
+                photo.make_poster(fb, fr, made, proof_before=kw["proof_before"], proof_after=kw["proof_after"], crew=crew)
             elif os.path.exists(made):                    # aligned / stacked re-render: the reel's own frame again
                 os.remove(made)
         except Exception as e:                        # an extra output never sinks the reel

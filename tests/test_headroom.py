@@ -61,3 +61,38 @@ def test_real_windows_after_keeps_his_head():
     boxes = (P.get("crewAt") or {}).get("after")
     assert boxes, "the washer isn't found in the after"
     assert min(b[1] for b in boxes) < .05
+
+
+def test_still_view_keeps_the_head_in():
+    """render/still.py view(heads=): the 4:3 / 4:5 / poster tiles move up so a head in the tile's width isn't sliced by
+    its top edge (a portrait windows pair's 4:3 photo cut the washer at the nose, run 63)."""
+    import sys
+    import numpy as np
+    sys.path.insert(0, os.path.join(ROOT, "render"))
+    import still
+    img = np.zeros((1920, 1080, 3), np.uint8)
+    img[0:60, 400:600] = 255                                          # his cap at the very top
+    v = still.view(img, .5, .4, 1080, 1200, 540, 600, heads=[[.35, .0, .6, .5]])
+    assert v[:20, 210:290].mean() > 200                               # the cap is in the tile
+    v = still.view(img, .5, .4, 1080, 1200, 540, 600)
+    assert v[:20, 210:290].mean() < 5                                          # without heads: sliced off (the old tile)
+    v = still.view(img, .5, .4, 540, 600, 540, 600, heads=[[.9, .0, .99, .5]])     # outside the width: no move
+    assert v[:20, 210:290].mean() < 5
+
+
+def test_people_cut_counts_legs_below_a_high_box():
+    """focus.people_cut: a box that ends high in the picture (the detector boxed the upper body of a man on a bosun chair)
+    goes on below; a view of his legs alone costs like legs without a head (both end tiles and the poster of a portrait
+    windows pair were his boot and the bucket, run 63)."""
+    import sys
+    import numpy as np
+    sys.path.insert(0, os.path.join(ROOT, "render"))
+    import focus
+    box = [(.6, .4, .1, .6, .38)]                                     # upper body only, ends at .38
+    c = focus.people_cut(np.zeros((1920, 1080, 3), np.uint8), focus.SW * .6, focus.SH * .3, boxes=box)
+    legs = c[int(focus.SH * .62), int(focus.SW * .5)]                 # a view of y .47-.77: below the box
+    head = c[int(focus.SH * .25), int(focus.SW * .5)]                 # a view holding his head and torso
+    assert legs > .4 and head < .3
+    low = [(.6, .4, .5, .6, .9)]                                      # a box ending low: nothing added below it
+    c = focus.people_cut(np.zeros((1920, 1080, 3), np.uint8), focus.SW * .6, focus.SH * .3, boxes=low)
+    assert c[int(focus.SH * .2), int(focus.SW * .5)] == 0

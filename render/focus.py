@@ -227,6 +227,9 @@ def proof_point(before, after, zoom=PROOF_ZOOM, change=None):
     return dict(fx=round(float(x) / SW, 3), fy=round(float(y) / SH, 3), score=round(s, 2))
 
 
+LEGS_Y = .6       # a person box ending above this share of the picture's height is read as going on below (people_cut)
+
+
 def people_cut(img, vw, vh, min_score=people.CLOSE_SCORE, boxes=None):
     """(SH, SW) map, 0..1, for a view vw x vh (analysis px) centred at each pixel: how badly it cuts through a person
     in img. A head halved by a card edge is the worst (1 once a quarter of it is in or out); a body shown without its
@@ -248,8 +251,14 @@ def people_cut(img, vw, vh, min_score=people.CLOSE_SCORE, boxes=None):
         fx = share(x0, x1, cx, hw)
         head = fx * share(y0, y0 + people.HEAD_SHARE * (y1 - y0), cy, hh)
         body = fx * share(y0, y1, cy, hh)
+        # someone whose box ends high in the picture goes on below it: the detector boxes the upper body of a man on a
+        # bosun chair or behind a sill, and his legs below the box were "out of view, free" (a portrait crop of the real
+        # windows pair: both end tiles and the poster were his boot and the bucket, run 63). The headless term reads a
+        # box as long again below; the whole-person and halved-face terms keep the box.
+        y1l = min(1., y1 + (y1 - y0)) if y1 < LEGS_Y else y1
+        legs = fx * share(y0, y1l, cy, hh) * (y1l - y0) / max(y1 - y0, 1e-6)
         c = (np.clip(np.minimum(head, 1 - head) * 4, 0, 1)          # a face halved by the edge
-             + .8 * np.clip(body * (1 - head) * 3, 0, 1)                # legs and a bucket, no head (real windows)
+             + .8 * np.clip(legs * (1 - head) * 3, 0, 1)                # legs and a bucket, no head (real windows)
              + .15 * body)
         cost = np.maximum(cost, np.clip(c, 0, 1) * min(1., sc / .5))
     return cost

@@ -27,13 +27,22 @@ FONT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                     "InterDisplay-SemiBold.otf")
 
 
-def view(img, fx, fy, vw, vh, out_w, out_h):
-    """Crop a vw x vh pixel window centred near (fx, fy) (fractions of img), clamped inside img, resized to out."""
+HEADROOM = .025
+
+
+def view(img, fx, fy, vw, vh, out_w, out_h, heads=None):
+    """Crop a vw x vh pixel window centred near (fx, fy) (fractions of img), clamped inside img, resized to out.
+    heads: person boxes in img ([x0, y0, x1, y1] fractions, render.py's P.crewAt): the window moves up so no head in
+    its width is sliced by its top edge (motion.js M.headroom, run 63: a portrait windows pair's 4:3 photo cut the
+    washer at the nose)."""
     h, w = img.shape[:2]
     s = min(1.0, w / vw, h / vh)                  # never ask for more than the frame holds: shrink, same aspect
     vw, vh = vw * s, vh * s
     x0 = min(max(fx * w - vw / 2, 0), w - vw)
     y0 = min(max(fy * h - vh / 2, 0), h - vh)
+    for bx0, by0, bx1, by1 in heads or ():
+        if min(bx1 * w, x0 + vw) - max(bx0 * w, x0) >= .3 * (bx1 - bx0) * w and (by0 - HEADROOM) * h < y0:
+            y0 = max(0., (by0 - HEADROOM) * h)
     # sub-pixel window through an affine map: no rounding jitter between the two halves of an aligned split
     M = np.float32([[out_w / vw, 0, -x0 * out_w / vw], [0, out_h / vh, -y0 * out_h / vh]])
     interp = cv2.INTER_AREA if vw > out_w else cv2.INTER_LANCZOS4
@@ -87,7 +96,7 @@ def _divider(canvas, x, horizontal=False):
     canvas[bar] = 255
 
 
-def make(before, after, dest, aligned, proof=None, proof_before=None, proof_after=None, zoom=1.12):
+def make(before, after, dest, aligned, proof=None, proof_before=None, proof_after=None, zoom=1.12, crew=None):
     """before / after: RGB frames (Clip.frame) in render space (1080x1920, warped + colour-matched when aligned;
     that space already carries the alignment's crop zoom, so the aligned split adds none).
     proof: {fx, fy} of the aligned proof point; proof_before / proof_after: {fx, fy, zoom} tile framings.
@@ -108,9 +117,9 @@ def make(before, after, dest, aligned, proof=None, proof_before=None, proof_afte
         # their ratio (as make_feed), so the wider visit shows its whole width (~84 % of the shot's height)
         pb, pa = (p or {"fx": .5, "fy": .5, "zoom": zoom} for p in (proof_before, proof_after))
         z0 = min(pb.get("zoom", zoom), pa.get("zoom", zoom))
-        for img, p, x in ((before, pb, 0), (after, pa, hw)):
+        for img, p, x, n in ((before, pb, 0, "before"), (after, pa, hw, "after")):
             vw = img.shape[1] / (p.get("zoom", zoom) / z0)
-            canvas[:, x:x + hw] = view(img, p["fx"], p["fy"], vw, vw * H / hw, hw, H)
+            canvas[:, x:x + hw] = view(img, p["fx"], p["fy"], vw, vw * H / hw, hw, H, (crew or {}).get(n))
     _divider(canvas, hw)
     _chip(canvas, "BEFORE", "b")
     _chip(canvas, "AFTER", "a")
@@ -121,7 +130,7 @@ def make(before, after, dest, aligned, proof=None, proof_before=None, proof_afte
 FW, FH = 1080, 1350                  # 4:5 feed photo
 
 
-def make_feed(before, after, dest, aligned, proof=None, proof_before=None, proof_after=None, zoom=1.12):
+def make_feed(before, after, dest, aligned, proof=None, proof_before=None, proof_after=None, zoom=1.12, crew=None):
     """4:5 side-by-side before|after (see the module doc). Same inputs as make(); writes a 1080x1350 JPEG."""
     before, after = (cv2.cvtColor(np.ascontiguousarray(x), cv2.COLOR_RGB2BGR) for x in (before, after))
     canvas = np.zeros((FH, FW, 3), np.uint8)
@@ -140,9 +149,9 @@ def make_feed(before, after, dest, aligned, proof=None, proof_before=None, proof
         # whole height, the other zooms in by the difference.
         pb, pa = (p or {"fx": .5, "fy": .5, "zoom": zoom} for p in (proof_before, proof_after))
         z0 = min(pb.get("zoom", zoom), pa.get("zoom", zoom))
-        for img, p, x in ((before, pb, 0), (after, pa, hw)):
+        for img, p, x, n in ((before, pb, 0, "before"), (after, pa, hw, "after")):
             vh = img.shape[0] / (p.get("zoom", zoom) / z0)
-            canvas[:, x:x + hw] = view(img, p["fx"], p["fy"], vh * hw / FH, vh, hw, FH)
+            canvas[:, x:x + hw] = view(img, p["fx"], p["fy"], vh * hw / FH, vh, hw, FH, (crew or {}).get(n))
     _divider(canvas, hw)
     _chip(canvas, "BEFORE", "b")
     _chip(canvas, "AFTER", "a")
@@ -153,7 +162,7 @@ def make_feed(before, after, dest, aligned, proof=None, proof_before=None, proof
 PW, PH = 1080, 1920                  # 9:16 poster (the reels grid, the job page, the quote page's recent work)
 
 
-def make_poster(before, after, dest, proof_before=None, proof_after=None, zoom=1.12):
+def make_poster(before, after, dest, proof_before=None, proof_after=None, zoom=1.12, crew=None):
     """9:16 before|after poster for an unaligned job, stacked: before on top, after below, each half on its own
     framing (the card's), chips bottom-left of each half. An aligned job's poster is the reel's own half-clean
     split frame; an unaligned reel has no frame with both visits (it cuts), so its poster was the after alone —
@@ -163,9 +172,9 @@ def make_poster(before, after, dest, proof_before=None, proof_after=None, zoom=1
     hh = PH // 2
     pb, pa = (p or {"fx": .5, "fy": .5, "zoom": zoom} for p in (proof_before, proof_after))
     z0 = min(pb.get("zoom", zoom), pa.get("zoom", zoom))
-    for img, p, y in ((before, pb, 0), (after, pa, hh)):
+    for img, p, y, n in ((before, pb, 0, "before"), (after, pa, hh, "after")):
         vw = img.shape[1] / (p.get("zoom", zoom) / z0)
-        canvas[y:y + hh] = view(img, p["fx"], p["fy"], vw, vw * hh / PW, PW, hh)
+        canvas[y:y + hh] = view(img, p["fx"], p["fy"], vw, vw * hh / PW, PW, hh, (crew or {}).get(n))
     _divider(canvas, hh, horizontal=True)
     _chip(canvas, "BEFORE", "b", pad=44, bottom=hh - DIV // 2, size=46)   # a grid thumbnail is ~1/8 of this
     _chip(canvas, "AFTER", "b", pad=44, size=46)
