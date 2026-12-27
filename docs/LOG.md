@@ -1466,3 +1466,29 @@
   no longer puts the method plate on the tool; the probe turns the real bank into a standing check for text exits. Not
   higher: the roof nozzle framing (the most visible weakness found) is still open after two failed detectors; still no
   customer footage, nothing online.
+
+## 2026-12-27 — run 62 (00:39 "daily build"; NO PUSH: patch, applied by run 63)
+- No uploads in the Project. Claimed NEXT #2 (nozzle on spray photos) in the handoff doc.
+- Self-review (fresh container: realbank fetch; sidingone / roofone / deckone rendered, sheets + full-size frames):
+  (1) **the roof's spray photo showed spray, not the tool**: the pan reached the nozzle only in its last frames, and the
+  close of a 12 MP copy was a blur of spray; (2) sidingone's house-wash close moves off the ladder onto plain wall and a
+  window (no tool in that photo: NEXT #5c); (3) still no customer footage, nothing online.
+- Shipped:
+  - **The nozzle stays in frame on a spray photo** (ingest.photo_tip, photo_pan(tip=), photo_detail): quick-connect
+    nozzle tips are colour-coded (red / yellow / green / white / black), so on a muted photo the one compact vivid blob
+    is the tip. The pan now starts with the tip at .42 of the 9:16 window and travels along the fan, ending with the tip
+    at .2: nozzle + fan in every frame (roofone 3.6-7.4 s, was spray only until ~7 s). The close (12 MP copy) is the
+    brass nozzle, green tip and fan (was spray blur). Every other process photo on the bank finds no tip (leaves, grass,
+    sky, a blue surface cleaner, a ladder): their framing is unchanged.
+- Self-check notes: (a) first close put the tip near the top edge (cy clamp ±.3 of the crop) -> ±.15; (b) the bank has
+  only ONE distinct spray photo with a coloured tip (roof / door / fence / siding step 2 share it), so the rule rests on
+  one real photo plus synthetic red / yellow / green tips and flipped photos in tests.
+- Limits: a white (40°) or black (soap) tip is not vivid, so it is not found (old framing). One lone vivid leaf next to
+  a wand would be taken for a tip (the driveway's single orange leaf is under the area / chroma floor, 2e-4 / 42). The
+  method plate now sits over the wand's barrel at the top of roofone's wide (the tip and fan stay clear).
+- Tests: new tests/test_nozzle.py (+10). Full suite 679 passed, 26 skipped (web not built), 17.8 min; goldens unchanged
+  (no placeholder has a coloured tip); real-bank text probe green; `realbank.py audit` pass on sidingone / roofone / deckone.
+  0 ElevenLabs credits.
+- Grade: B+ (same as yesterday). Every reel built from a spray photo now shows the nozzle and the spray coming out of it
+  for the whole method shot instead of a blur of water, a visible step up for roof / house-wash / fence step photos.
+  Not higher: it rests on one real photo; still no customer footage, nothing online, no push.

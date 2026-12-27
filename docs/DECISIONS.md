@@ -932,3 +932,15 @@ Every run reads this file and follows it. Reverse a decision only with a written
   BEFORE chip faded over .08 of the clean (4 washed frames on sidingpan) -> .025; the process rail (steps.js) sank 20 px
   over a .25 s sine fade at the section's end on every reel with process shots (3-4 washed frames over the reveal) -> it
   leaves with M.leave and rises like every other piece of text.
+
+## Run 62 (2026-12-27, 00:39, no push: patch, applied by run 63)
+- **The nozzle on a spray photo is found by its colour code, not its shape** (ingest.photo_tip): quick-connect tips are
+  colour-coded by angle (red 0, yellow 15, green 25, white 40, black soap). On a muted photo (pixels with Lab chroma > 38
+  under 2 % of it), exactly one blob of 4e-4..6e-3 of the photo with mean chroma >= 48 is the tip; none or several ->
+  nothing. Run 61's two shape cues (Hough wand lines, fan apex) failed on gutters, board edges and pale concrete; colour
+  has no false find on the bank's process photos (leaves = many blobs, grass / sky / cleaner = too big a share).
+- **With a tip, the pan follows the spray** (photo_pan tip=): the window starts with the tip at TIP_IN[0] .42 across it and
+  ends at TIP_IN[1] .2, i.e. it travels from the tool toward the fan's open side (side = sign(subject cx - tip x)), with
+  the usual push-in. The close (photo_detail) puts the tip at .42 across and within ±.15 of the crop's middle vertically.
+- Accepted: the method plate (zone from the rows profile) sits over the wand's barrel on roofone's wide; the tip and fan
+  stay clear, and moving the plate down would cover the fan.
