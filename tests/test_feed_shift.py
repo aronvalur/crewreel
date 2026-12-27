@@ -52,6 +52,7 @@ def test_a_tall_weak_find_lowers_the_picture_a_squat_one_doesnt(monkeypatch):
     img = np.zeros((render.H, render.W, 3), np.uint8)
     found = {"b": [(.4, .5, .05, .7, .4)]}
     monkeypatch.setattr(people, "people", lambda im, **k: [f for f in found["b"] if f[0] >= k.get("min_score", .5)])
+    monkeypatch.setattr(people, "tall_look", people.people)          # one look (run 63's square looks are tested apart)
     assert render.feed_shifts({"before": img}) == {"before": render.FEED_BAND[0] + render.FEED_HEAD_PAD - 96}
     found["b"] = [(.4, .0, .05, .4, .15)]
     assert render.feed_shifts({"before": img}) == {}

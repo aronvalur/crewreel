@@ -16,7 +16,9 @@
    (b) people.people boxes only the upper body of a seated / occluded washer: LEGS_Y .6 + "a box as long again below" rests
    on one man (windowsport); a crew member standing whole on a driveway with the box ending above .6 would wrongly charge
    views of the ground below him; (c) the end card tile of windowsport still trims his cap: the tile already sits on the
-   photo's top (fy .288 = half its height), only a smaller zoom would help.
+   photo's top (fy .288 = half its height), only a smaller zoom would help; (d) people.tall_look (whole frame + top /
+   bottom squares) feeds P.crewAt and the feed shift only: try it for people.rows (text zones: windowsport's 4:5 hook line
+   touches his hair) and people.mask (close-ups), judged on the whole bank (new finds: only the hand in the brick photo).
 3. **Process photo close, round 4** (run 63: a set-up photo with no tool is held, photo_conc < DETAIL_CONC 1.1): (a) the
    gate rests on 8 distinct photos (tools 1.33-1.93, the ladder .87); a real tool photo with spread-out colour would be held
    (the safe side); (b) judge on a real 12 MP photo; (c) roofone's crop is 1667 px (held) and deckone has a leg in it (held);

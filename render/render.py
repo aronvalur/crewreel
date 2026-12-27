@@ -690,7 +690,7 @@ def feed_shifts(frames, same=False):
         if img is None:
             continue
         tops = [y0 * H for im in (img if isinstance(img, list) else [img]) if im is not None
-                for sc, x0, y0, x1, y1 in people.standing(people.people(im, min_score=people.TALL_SCORE), im.shape)
+                for sc, x0, y0, x1, y1 in people.standing(people.tall_look(im, min_score=people.TALL_SCORE), im.shape)
                 if y0 * H < FEED_BAND[0] + FEED_HEAD_PAD]
         if tops:
             out[n] = int(round(min(FEED_BAND[0], FEED_BAND[0] + FEED_HEAD_PAD - min(tops))))
@@ -1129,13 +1129,13 @@ def main():
             if name == "before":
                 # where the crew stands in the hook's picture (render space, 0..1): the AFTER peek card takes the corner
                 # off them (windowshd: once the hook moved off his face, the card landed on it, run 59)
-                crew = people.standing(people.people(fr, min_score=people.TALL_SCORE), fr.shape)
+                crew = people.standing(people.tall_look(fr, min_score=people.TALL_SCORE), fr.shape)
                 if crew:
                     params["crewAt"] = {"before": [list(c[1:]) for c in crew]}
             else:
                 # ... and in the after's: zoomed full-bleed views of it never slice a head (M.headroom; windowshd's
                 # washer has his cap at the photo's top, run 63)
-                crew = people.standing(people.people(fr, min_score=people.TALL_SCORE), fr.shape)
+                crew = people.standing(people.tall_look(fr, min_score=people.TALL_SCORE), fr.shape)
                 if crew:
                     params.setdefault("crewAt", {})["after"] = [list(c[1:]) for c in crew]
                     print("crew in the after at", ", ".join(f"x {c[1]:.2f}-{c[3]:.2f} y {c[2]:.2f}-{c[4]:.2f}" for c in crew))

@@ -110,3 +110,25 @@ def test_card_framing_moves_up_off_a_head():
     assert focus.headroom(f, [[.0, .1, .03, .5]], .5, .5) is f           # outside the view's width
     assert focus.headroom(f, None, .9, .5) is f
     assert focus.headroom({"fx": .5, "fy": .4}, [[.4, .0, .6, .5]], .9, .5)["fy"] == .25   # head at the top: view on top
+
+
+def test_tall_look_sees_the_washer_a_single_look_misses():
+    """people.tall_look (run 63): on a 9:16 frame the detector's 416 px square leaves a person ~60 px wide; the top and
+    bottom squares see him 1.8x bigger. The upright windows before at the window x .45 scored .34 (under the .35 gate):
+    missed by one look, found by the square looks. Boxes cut by a square's edge take the tallest overlapping extent."""
+    import sys
+    import cv2
+    sys.path.insert(0, os.path.join(ROOT, "render"))
+    import people, color
+    src = os.path.join(ROOT, "footage_cc", "bank", "windowsport", "before.jpg")
+    if not os.path.exists(src):
+        import pytest
+        pytest.skip("real bank not fetched")
+    a = color.load_photo(src)
+    h, w = a.shape[:2]
+    cw = int(h * 9 / 16)
+    x0 = int(min(max(.45 * w - cw / 2, 0), w - cw))
+    fr = cv2.resize(a[:, x0:x0 + cw], (1080, 1920), interpolation=cv2.INTER_AREA)
+    assert not people.standing(people.people(fr, min_score=people.TALL_SCORE), fr.shape)
+    got = people.standing(people.tall_look(fr), fr.shape)
+    assert got and got[0][2] < .15 and got[0][0] > .4                 # him, head at the top of his box

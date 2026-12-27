@@ -116,6 +116,30 @@ def people(rgb, min_score=MIN_SCORE, min_area=MIN_AREA):
     return sorted(found, reverse=True)
 
 
+def tall_look(rgb, min_score=.35):
+    """people() on a tall frame (a 9:16 render-space picture) with a second look: the frame's top and bottom squares, each
+    seen at 1.8x the size the whole frame gets in the detector's square input. Finds of all three merged (NMS, best
+    score kept). Run 63: the 9:16 frame letterboxed into 416 px leaves a washer ~60 px wide, and his score hovered at the
+    .35 gate with the framing (windowsport before .34-.40 across window positions: missed at .45, so neither the hook's
+    peek nor the 4:5 cut knew he was there). In squares: .43 / .76 (after); no new find on the bank's other frames."""
+    h, w = rgb.shape[:2]
+    found = list(people(rgb, min_score=min_score))
+    if h > 1.3 * w:
+        for y0 in (0, h - w):
+            for sc, a, b, c, d in people(rgb[y0:y0 + w], min_score=min_score):
+                found.append((sc, a, round((b * w + y0) / h, 3), c, round((d * w + y0) / h, 3)))
+    if len(found) < 2:
+        return found
+    idx = cv2.dnn.NMSBoxes([[f[1], f[2], f[3] - f[1], f[4] - f[2]] for f in found], [f[0] for f in found], min_score, .5)
+    keep = [found[i] for i in np.array(idx).ravel()]
+    # a box cut by a square's edge is shorter than the person: take the tallest extent among overlapping finds
+    out = []
+    for k in keep:
+        ys = [f for f in found if min(f[3], k[3]) - max(f[1], k[1]) > .5 * (k[3] - k[1]) and min(f[4], k[4]) > max(f[2], k[2])]
+        out.append((k[0], k[1], min(f[2] for f in ys), k[3], max(f[4] for f in ys)))
+    return sorted(out, reverse=True)
+
+
 HEAD_SHARE = .4            # the top of a person's box (head, shoulders) counts double: a face under text is the worst case
 
 

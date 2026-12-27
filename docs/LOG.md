@@ -1516,6 +1516,9 @@
   - **A set-up photo is held, not closed in on** (ingest.photo_conc < 1.1): sidingone (a ladder against the wall, no tool)
     no longer cuts to plain siding; tool photos (1.33-1.93) still get their close.
   - Bank sets windowsport / deckport (upright phone photos; fetch builds them).
+  - **The crew is looked for twice in a 9:16 frame** (people.tall_look: whole frame + top / bottom squares) for P.crewAt and
+    the 4:5 feed shift: windowsport's washer (scored .34 at its window, under the .35 gate) is found now, so the hook's
+    AFTER peek moves off him and the 4:5 hook keeps his head (lowered 95 px; was cut off at the band's top).
 - Self-check notes that changed direction: (a) ~25 min: the headroom fix was going to be one template's close view; the
   after is also drawn by the zoom-through and REVEAL_END on every template, so it went into motion.js once; (b) ~40 min:
   measuring loudness was a side check and found the reel out of spec, so sound became the second item; turning the mix
@@ -1525,7 +1528,7 @@
 - Limits: LEGS_Y and the head rule rest on one real person (the windows washer, two crops); a hard case — a standing crew
   member on a driveway, boxed short — is untested. The DETAIL_CONC gate rests on 8 distinct photos. The end tile of
   windowsport still trims his cap (the tile already sits on the photo's top).
-- Tests: full suite 686 passed, 26 skipped (web not built), 11.8 min; new tests/test_headroom.py (+5), test_audio (+1),
+- Tests: full suite 687 passed, 26 skipped (web not built), 11.6 min; new tests/test_headroom.py (+6), test_audio (+1),
   test_photo_pan (+1). Goldens unchanged (no placeholder has a person or a hot transient). `realbank.py audit` all 16 reels
   pass (payoff + sound); real-bank text probe green. 0 ElevenLabs credits.
 - Grade: B+. Reels with a crew member in the picture no longer lose his head in the payoff, the proof card or the poster

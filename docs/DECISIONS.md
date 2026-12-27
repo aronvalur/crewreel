@@ -968,6 +968,12 @@ Every run reads this file and follows it. Reverse a decision only with a written
   reel); render.py measures the delivered true peak and re-encodes at 320k, then with the mix turned down by the excess,
   if still over AAC_TP -1.5. Turning down first was tried: AAC is not linear here (-1.2 dB gain -> -3.4 dBTP and -15.4
   LUFS). `realbank.py audit` now also fails a reel off -14 LUFS by > 1 dB or over -1.5 dBTP.
+- **The crew in a before / after is looked for twice** (people.tall_look, used for P.crewAt and the 4:5 feed shift): the
+  whole 9:16 frame plus its top and bottom squares (1.8x bigger in the detector's 416 px input), merged by NMS, a box cut
+  by a square's edge taking the tallest overlapping extent. The upright windows before scored .34-.40 depending on the
+  window's x (missed at .45: the AFTER peek sat on his body and the 4:5 hook cut his head off); in squares .43, the
+  after .44 -> .76. On the bank's other frames the only new finds are the hand on the wand in the brick spray photo (a
+  real arm; process photos don't use it). Not yet for people.rows (text zones) or close-ups: next run, with the full bank.
 - **Bank: upright phone photo sets** windowsport / deckport (3:4 crops of the phone sets, each visit on its own spot):
   most crews hold the phone upright, and every *hd set except drivehd was landscape.
 - Checked, no change: stacked cards' 27 % screen share (decided in run 53: the safe area is already full); stuccohd /
