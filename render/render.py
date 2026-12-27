@@ -889,6 +889,7 @@ def grab_frame(path, frac):
 
 PROCESS_SLOTS = {"house-wash": 3, "roof": 2, "deck": 2, "windows": 2,     # templates whose process section is M.process
                  "driveway": 2}                                          # one slot in the form; a second moment cuts in halfway
+AAC_TP = -1.5                      # delivered true peak ceiling, dBTP (DECISIONS standing: mix targets)
 PHOTO_DETAIL = set(PROCESS_SLOTS)   # a lone process photo gets a closer second shot: every template held it 4-5 s (run 59)
 
 
@@ -1010,7 +1011,7 @@ def main():
                 params["detail"] = "action2"          # templates keep a lone shot's length (M.process SOLO)
                 print(f"detail: one process photo, a closer shot of it at x={got[0]:.2f} y={got[1]:.2f} cuts in once the method plate is read")
             else:
-                print("detail: one process photo, held (too small for a closer shot, or someone is in it)")
+                print("detail: one process photo, held (too small for a closer shot, someone is in it, or no tool to go closer to)")
         except Exception as e:                        # never let it sink a render: the one shot still works
             print("detail: skipped,", e)
     if moments:
@@ -1514,8 +1515,19 @@ def main():
         print("nat: " + ", ".join(f"{os.path.basename(n['path'])}@{n['from']:.1f}s -> {n['at']:.1f}+{n['dur']:.1f}s"
                                   for n in plan["meta"]["nat"]))
     audio.build_mix(plan["meta"], wav, work, vo_clips=vo_clips)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy",
-                    "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", args.out], check=True)
+    # ffmpeg's AAC at 192k overshot a sharp transient by 2 dB past the true-peak limiter (sidingone's rinse noise: -2.6 dBTP
+    # mix -> -0.6 dBTP delivered, run 63); 256k keeps it (-2.4) for ~120 KB a reel. Measured on what is delivered: if still
+    # over AAC_TP, 320k, then the mix turned down by the excess (+.3 dB) as the last resort.
+    for rate, gain in (("256k", 0.0), ("320k", 0.0), ("320k", None)):
+        if gain is None:
+            gain = AAC_TP - .3 - tp
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy"]
+                       + (["-af", f"volume={gain:.2f}dB"] if gain else [])
+                       + ["-c:a", "aac", "-b:a", rate, "-shortest", "-movflags", "+faststart", args.out], check=True)
+        tp = audio.true_peak_db(args.out)
+        if tp is None or tp <= AAC_TP:
+            break
+        print(f"sound: the {rate} encode reached {tp:.1f} dBTP, encoding again")
     json.dump({k: {kk: vv for kk, vv in v.items() if kk not in ("activity", "src", "vf_pre", "detail", "wide", "wide_pre", "mezz")} for k, v in report.items()},
               open(os.path.splitext(args.out)[0] + ".footage.json", "w"), indent=1)
     # the template knows its own timeline: the poster frame (half clean, never mid-crossfade) goes next to the reel

@@ -106,6 +106,25 @@ def test_one_process_photo_gets_a_closer_second_shot_on_its_tool(tmp_path):
         people.people = orig
 
 
+def test_a_set_up_photo_with_nothing_to_go_closer_to_is_held(tmp_path):
+    """Run 63: a close is cut in only when the photo's subject is concentrated in it (ingest.photo_conc >= DETAIL_CONC).
+    sidingone (a ladder against the wall, sky, houses; no tool at work): the close landed on plain siding and a window."""
+    rng = np.random.default_rng(4)
+    h, w = 3024, 4032
+    a = np.full((h, w, 3), 128, np.float32) + rng.normal(0, 6, (h, w, 1)).astype(np.float32)
+    for x in np.linspace(.08, .92, 6):                               # odd-coloured things spread evenly, none central
+        for y in np.linspace(.08, .92, 5):
+            cv2.circle(a, (int(x * w), int(y * h)), h // 40, tuple(int(c) for c in rng.integers(0, 255, 3)), -1)
+    cv2.imwrite(str(tmp_path / "setup.jpg"), np.clip(a, 0, 255).astype(np.uint8))
+    assert ingest.photo_detail(str(tmp_path / "setup.jpg"), str(tmp_path / "d.jpg")) is None
+    job_photo(tmp_path / "tool.jpg", w=4032, h=3024, cx=.44, cy=.62)    # one tool: concentrated, cut in
+    assert ingest.photo_detail(str(tmp_path / "tool.jpg"), str(tmp_path / "d2.jpg")) is not None
+    bank = os.path.join(ROOT, "footage_cc", "bank")
+    if os.path.exists(os.path.join(bank, "sidingone", "action1.jpg")):
+        assert ingest.photo_detail(os.path.join(bank, "sidingone", "action1.jpg"), str(tmp_path / "d3.jpg")) is None
+        assert ingest.photo_detail(os.path.join(bank, "driveone", "action1.jpg"), str(tmp_path / "d4.jpg")) is not None
+
+
 def test_driveway_plate_reads_over_the_wide_and_leaves_on_the_detail_cut():
     """Run 61: the close of a lone process photo fills the frame with the tool, so there is no free zone on it (driveone:
     plate on the cleaner's handle in the wide AND on its rim in the close). The zone comes from the wide alone, the plate

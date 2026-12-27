@@ -395,9 +395,8 @@ def save_wide(a, out):
 PAN_X, PAN_PUSH, PAN_OFF = (.08, .04), 1.06, .07   # travel before / past the subject (share of the width), push-in, max off centre
 
 
-def photo_subject(a):
-    """(cx, profile): where the work is across a still photo (0..1), and how it spreads top to bottom (BINS floats, sum
-    1, like activity_profile: the text plate stays off it)."""
+def _rare(a):
+    """Rare-colour mass of a photo on a 240-wide grid (rows a multiple of BINS): where something other than the surface is."""
     h, w = a.shape[:2]
     ww, hh = 240, max(BINS, int(round(240 * h / w / BINS)) * BINS)
     lab = cv2.cvtColor(cv2.GaussianBlur(cv2.resize(a, (ww, hh), interpolation=cv2.INTER_AREA), (0, 0), 3),
@@ -405,7 +404,14 @@ def photo_subject(a):
     q = (lab / np.float32([32, 12, 12])).astype(int)
     _, inv, n = np.unique(q[..., 0] * 10000 + q[..., 1] * 100 + q[..., 2], return_inverse=True, return_counts=True)
     rare = np.clip(-np.log(n[inv].reshape(hh, ww) / (hh * ww)) - 1.5, 0, 4).astype(np.float32)
-    rare = cv2.GaussianBlur(rare, (0, 0), 6) ** 2
+    return cv2.GaussianBlur(rare, (0, 0), 6) ** 2
+
+
+def photo_subject(a):
+    """(cx, profile): where the work is across a still photo (0..1), and how it spreads top to bottom (BINS floats, sum
+    1, like activity_profile: the text plate stays off it)."""
+    rare = _rare(a)
+    hh, ww = rare.shape
     xs, ys = (np.arange(ww) + .5) / ww, (np.arange(hh) + .5) / hh
     m = rare * np.exp(-.5 * ((xs - .5) / .16) ** 2)[None]
     if m.sum() < 1e-3:                                 # one flat colour: the middle
@@ -436,11 +442,26 @@ def people_rows(a):
 # subject, sharp enough to fill the screen without upscaling much; never when a person is in it (a crop halves them).
 DETAIL_SHARE = .62         # the detail shot shows this share of the photo's height (1.6x closer)
 DETAIL_MIN_H = 1700        # px of photo in the detail's height: below this it would be blown up past ~1.1x
+# Run 63: a close is only worth cutting to when the photo's subject is IN it. A set-up photo (sidingone: a ladder against
+# the wall, sky, houses; no tool at work) spreads its rare colour over the whole picture, and the close landed on plain
+# siding and a window. Share of the photo's rare-colour mass inside the crop over the crop's share of the area: the bank's
+# tool photos hold 1.33 (surface cleaner) to 1.93 (spray), the ladder photo .87. Below DETAIL_CONC the wide is held.
+DETAIL_CONC = 1.1
+
+
+def photo_conc(a, cx, cy, share=DETAIL_SHARE):
+    """How concentrated the photo's subject is in the share-sized crop centred at (cx, cy): 1 = no more than anywhere."""
+    m = _rare(a)
+    hh, ww = m.shape
+    if m.sum() < 1e-3:
+        return 0.0
+    x0, y0 = int(round(np.clip(cx - share / 2, 0, 1 - share) * ww)), int(round(np.clip(cy - share / 2, 0, 1 - share) * hh))
+    return float(m[y0:y0 + int(share * hh), x0:x0 + int(share * ww)].sum() / m.sum() / (share * share))
 
 
 def photo_detail(src, out, share=DETAIL_SHARE, min_h=DETAIL_MIN_H):
     """A tighter crop (same aspect) of a process photo around its subject, saved to out -> (cx, cy) of its centre in the
-    photo, or None: too small, or someone is in it."""
+    photo, or None: too small, someone is in it, or nothing in it to go closer to (DETAIL_CONC)."""
     from PIL import Image
     a = color.load_photo(src)
     h, w = a.shape[:2]
@@ -462,6 +483,8 @@ def photo_detail(src, out, share=DETAIL_SHARE, min_h=DETAIL_MIN_H):
         d = 1 if cx >= tip[0] else -1
         cx = tip[0] + d * (.5 - TIP_IN[0]) * sw
         cy = float(np.clip(cy, tip[1] - .15 * sh, tip[1] + .15 * sh))
+    elif photo_conc(a, cx, cy, share) < DETAIL_CONC:     # no tool at work in the photo: nothing to cut in to
+        return None
     x0 = int(np.clip(cx * w - cw / 2, 0, w - cw))
     y0 = int(np.clip(cy * h - ch / 2, 0, h - ch))
     Image.fromarray(np.ascontiguousarray(a[y0:y0 + ch, x0:x0 + cw])).save(out, quality=95)

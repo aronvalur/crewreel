@@ -527,6 +527,18 @@ def _lufs(x):
     return float(vals[-1])
 
 
+def true_peak_db(path):
+    """True peak (dBTP) of a file's audio as ffmpeg's ebur128 measures it, or None."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-af", "ebur128=peak=true", "-f", "null", "-"],
+                       capture_output=True, text=True).stderr
+    tail = r[r.rfind("Summary:"):] if "Summary:" in r else ""
+    p = [l.split()[1] for l in tail.splitlines() if l.strip().startswith("Peak:")]
+    try:
+        return float(p[-1])
+    except (IndexError, ValueError):
+        return None
+
+
 def normalise(x, target=-14.0, passes=6):
     """Gain to the loudness target, limit peaks to -2.6 dBFS, re-measure, correct. The AAC encode adds up to ~1.1 dB
     of true peak (real driveway bank reel: -2 dBFS wav -> -0.9 dBTP mp4); -2.6 keeps the delivered file under -1."""
