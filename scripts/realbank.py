@@ -332,6 +332,32 @@ def payoff_faults(pay):
     return out
 
 
+# The delivered sound (DECISIONS standing "Mix targets"): -14 LUFS, true peak under -1.5 dBTP, measured on the mp4 itself
+# (the AAC encode adds true peak; run 63 found windowshd at -1.1).
+SOUND_BAR = dict(lufs=-14.0, tol=1.0, tp=-1.5)
+
+
+def sound(mp4):
+    """(integrated LUFS, true peak dBTP) of a reel's audio, or None when it has none."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", mp4, "-af", "ebur128=peak=true", "-f", "null", "-"],
+                       capture_output=True, text=True).stderr
+    tail = r[r.rfind("Summary:"):] if "Summary:" in r else ""
+    i = [l.split()[1] for l in tail.splitlines() if l.strip().startswith("I:")]
+    p = [l.split()[1] for l in tail.splitlines() if l.strip().startswith("Peak:")]
+    return (float(i[-1]), float(p[-1])) if i and p else None
+
+
+def sound_faults(s):
+    if not s:
+        return ["no audio"]
+    out = []
+    if abs(s[0] - SOUND_BAR["lufs"]) > SOUND_BAR["tol"]:
+        out.append(f"loudness {s[0]:.1f} LUFS")
+    if s[1] > SOUND_BAR["tp"]:
+        out.append(f"true peak {s[1]:.1f} dBTP")
+    return out
+
+
 def audit(names):
     """Every rendered bank reel against the pay-off bar: one line each, exit 1 if any fails (run after render)."""
     out, bad = os.path.join(CC, "out"), 0
@@ -340,10 +366,12 @@ def audit(names):
         if not os.path.exists(f):
             continue
         pay = json.load(open(f)).get("payoff")
-        faults = payoff_faults(pay)
+        snd = sound(os.path.join(out, name + ".mp4"))
+        faults = payoff_faults(pay) + sound_faults(snd)
         a, b = (pay or {}).get("after") or {}, (pay or {}).get("before") or {}
         print(f"{'FAIL' if faults else 'ok  '} {name:14s} after {a.get('secs', 0):4.1f} s keep {a.get('keep', 0):.0%} "
               f"share {a.get('share', 0):.0%} luma {a.get('luma', 0):3.0f} | before keep {b.get('keep', 0):.0%} luma {b.get('luma', 0):3.0f}"
+              + (f" | {snd[0]:.1f} LUFS {snd[1]:.1f} dBTP" if snd else "")
               + ("  <- " + "; ".join(faults) if faults else ""))
         bad += bool(faults)
     sys.exit(1 if bad else 0)
