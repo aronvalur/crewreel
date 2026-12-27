@@ -1492,3 +1492,43 @@
 - Grade: B+ (same as yesterday). Every reel built from a spray photo now shows the nozzle and the spray coming out of it
   for the whole method shot instead of a blur of water, a visible step up for roof / house-wash / fence step photos.
   Not higher: it rests on one real photo; still no customer footage, nothing online, no push.
+
+## 2026-12-27 — run 63 (01:13 "nightly build"; push works; run 62's patch applied)
+- No uploads in the Project. Claimed "not ingest.py / focus.py" in the handoff doc while run 62 worked; its patch arrived
+  at ~01:15 and is applied (11c1c55 via git am, docs by hand in fba8b7c).
+- Self-review (fresh container: realbank fetch; stuccohd / deckhd / windowshd / longtake / fencehd rendered, sheets + full
+  size frames + loudness). Weakest: (1) **windowshd's payoff cut the washer's head**: his cap is at the after photo's top,
+  and the reveal push (x1.07), the zoom-through and the end card's start sliced it (the close view at fy .5 had no idea he
+  was there; P.crewAt only knew the before); (2) **the delivered sound broke the standing mix target**: windowshd -1.1 dBTP
+  (spec under -1.5), and after a fix sidingone still reached -0.6 (ffmpeg's AAC at 192k overshoots noise transients);
+  (3) stacked reveals show the after at 27 % of the screen with dark space around — checked against DECISIONS run 53
+  (decided: the safe area is full), left alone.
+- Shipped:
+  - **Heads stay in** (M.headroom + P.crewAt.after for every template's close view, zoom-through and REVEAL_END;
+    still.view(heads) for the poster / 4:3 / 4:5 photos; focus.headroom for the end card's tiles + landing). windowshd's
+    reveal now shows his cap; on an upright crop of the pair (new bank set windowsport) the poster, the end tiles and the
+    4:3 / 4:5 photos showed his boot and the bucket — now him, head in, in all four.
+  - **Legs count**: focus.people_cut reads a person box ending above .6 of the picture as going on below it (the detector
+    boxes a seated washer's upper body; his legs were "free" to frame). This is what moved windowsport's tiles onto him.
+  - **Sound to spec, measured on the mp4**: true-peak limiter (4x oversampled), AAC 256k, render.py re-checks the delivered
+    true peak (320k, then turn down, as fallbacks). Every bank reel now -14.1..-14.2 LUFS, -2.0..-2.5 dBTP (were up to -0.6).
+    `realbank.py audit` checks loudness and true peak too.
+  - **A set-up photo is held, not closed in on** (ingest.photo_conc < 1.1): sidingone (a ladder against the wall, no tool)
+    no longer cuts to plain siding; tool photos (1.33-1.93) still get their close.
+  - Bank sets windowsport / deckport (upright phone photos; fetch builds them).
+- Self-check notes that changed direction: (a) ~25 min: the headroom fix was going to be one template's close view; the
+  after is also drawn by the zoom-through and REVEAL_END on every template, so it went into motion.js once; (b) ~40 min:
+  measuring loudness was a side check and found the reel out of spec, so sound became the second item; turning the mix
+  down after a bad encode was tried first and lost 1.2 LU (AAC is not linear here), so the fix became the bitrate; (c) ~1 h:
+  upright photos had never been tried on the windows template; that single test found the worst framing of the night
+  (headless proof tiles + poster), so it became the third item and a standing bank set.
+- Limits: LEGS_Y and the head rule rest on one real person (the windows washer, two crops); a hard case — a standing crew
+  member on a driveway, boxed short — is untested. The DETAIL_CONC gate rests on 8 distinct photos. The end tile of
+  windowsport still trims his cap (the tile already sits on the photo's top).
+- Tests: full suite 686 passed, 26 skipped (web not built), 11.8 min; new tests/test_headroom.py (+5), test_audio (+1),
+  test_photo_pan (+1). Goldens unchanged (no placeholder has a person or a hot transient). `realbank.py audit` all 16 reels
+  pass (payoff + sound); real-bank text probe green. 0 ElevenLabs credits.
+- Grade: B+. Reels with a crew member in the picture no longer lose his head in the payoff, the proof card or the poster
+  (worst case: an upright windows pair whose every proof showed a boot), every reel's sound now meets the mix spec as
+  delivered, and a photo with no tool no longer cuts to blank wall. Not higher: all of it proven on bank footage (one real
+  person), still no customer footage, nothing online.

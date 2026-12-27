@@ -944,3 +944,31 @@ Every run reads this file and follows it. Reverse a decision only with a written
   the usual push-in. The close (photo_detail) puts the tip at .42 across and within ±.15 of the crop's middle vertically.
 - Accepted: the method plate (zone from the rows profile) sits over the wand's barrel on roofone's wide; the tip and fan
   stay clear, and moving the plate down would cover the fan.
+
+## Run 63 (2026-12-27, 01:13; push works; run 62's patch applied)
+- **No zoomed view slices a crew member's head** (one rule in three places: motion.js M.headroom for full-bleed layers,
+  still.view(heads=) for the 4:3 / 4:5 / poster photos, focus.headroom for the end card's tiles and landing): the top of
+  every person found in that picture (render: P.crewAt.before / .after, people.standing at TALL_SCORE, render space) and
+  covering >= 30 % of their box's width in the view stays HEADROOM .025 inside the top edge, or the view sits on the
+  picture's top. Only moves up; a push pinned on a head keeps the head's top still while it zooms. Used: every template's
+  close view, the unaligned zoom-through (P passed to M.zoomThrough), REVEAL_END. Feet may go; heads may not. Found on
+  windowshd: his cap is at the after photo's top and the reveal push (x1.07) and close cut it; on a 3:4 crop of the same
+  pair the 4:3 photo cut him at the nose.
+- **A person box ending above LEGS_Y .6 goes on below it** (focus.people_cut, only the "body without head" term): the
+  detector boxes the upper body of a washer on a bosun chair, so his legs and bucket were "out of view, free" and every
+  proof tile + the poster of the upright windows pair framed his boot. Halved-face and whole-person terms keep the box.
+  Rests on one man; a standing crew member on a driveway has his box end low, so it doesn't apply there.
+- **A lone process photo is closed in on only when its subject is concentrated** (ingest.photo_conc >= DETAIL_CONC 1.1:
+  share of the rare-colour mass inside the crop / the crop's share of the area). Bank tool photos 1.33 (surface cleaner)
+  to 1.93 (spray), the ladder set-up photo .87 (its close was plain siding and a window). Failing it holds the wide: the
+  pre-run-59 behaviour, the safe side.
+- **Delivered sound meets the standing mix target, measured on the mp4**: the limiter reads true peak (4x oversampled
+  windowed sinc, audio._true_peaks) instead of sample peak (windowshd encoded at -1.1 dBTP); AAC at 256k instead of 192k
+  (ffmpeg's AAC at 192k overshot sidingone's rinse noise by 2 dB: -2.6 dBTP mix -> -0.6 delivered; 256k -2.4; ~120 KB a
+  reel); render.py measures the delivered true peak and re-encodes at 320k, then with the mix turned down by the excess,
+  if still over AAC_TP -1.5. Turning down first was tried: AAC is not linear here (-1.2 dB gain -> -3.4 dBTP and -15.4
+  LUFS). `realbank.py audit` now also fails a reel off -14 LUFS by > 1 dB or over -1.5 dBTP.
+- **Bank: upright phone photo sets** windowsport / deckport (3:4 crops of the phone sets, each visit on its own spot):
+  most crews hold the phone upright, and every *hd set except drivehd was landscape.
+- Checked, no change: stacked cards' 27 % screen share (decided in run 53: the safe area is already full); stuccohd /
+  deckhd / fencehd / longtake / roofhd / drivehd sheets at phone size.
