@@ -67,7 +67,7 @@ if (HELD) {
   T.close = T.reveal; T.total = +(T.total - dt).toFixed(2);
 }
 const TIGHT = M.tightStack(P, T, "reveal", .8);   // unaligned + process shots: the after comes sooner (motion.js)
-const REVEAL_END = { src: "after", t: 1.5 + (T.reveal - T.action) * .4, zoom: 1.07, fx: .5, fy: .5 };   // its last frame
+const REVEAL_END = M.headroom(P, "after", { src: "after", t: 1.5 + (T.reveal - T.action) * .4, zoom: 1.07, fx: .5, fy: .5 });   // its last frame
 // stacked before/after (renderer: landscape + soft at full bleed): the reveal is two cards with the result line
 // between them (motion.js stack); the end card grows out of the after card
 const STK = P.stacked && !P.aligned, WFX = P.wideFx || {};
@@ -247,11 +247,11 @@ window.seek = function (t) {
     } else {
       L.pop();                                         // no reliable alignment: zoom-through cut on the beat
       if (STK) { const st = M.stack(P, t, T.action, TC, ct, WFX, true); L.push(...st.layers); window.__stack = st; }
-      else L.push(M.zoomThrough(t, TC, { t: ct, zoom: push }));
+      else L.push(M.zoomThrough(t, TC, { t: ct, zoom: push }, undefined, P));
     }
   } else if (t < T.close) {
     const f = closeView();
-    const base = { zoom: f.z0 + f.dz * inOutSine(prog(t, T.reveal, T.close)), fx: f.fx, fy: f.fy };
+    const base = M.headroom(P, "after", { zoom: f.z0 + f.dz * inOutSine(prog(t, T.reveal, T.close)), fx: f.fx, fy: f.fy });
     if (P.aligned && (P.focus || []).length && P.closeScale === undefined) {
       const ct = 2.5 + (t - T.reveal) * .5;
       L.push({ src: "before", t: ct, ...base });
@@ -265,7 +265,7 @@ window.seek = function (t) {
   } else {
     const f = closeView();
     L.push(...(STK && HELD ? M.stackEnd(P, t, T.close, M.stack(P, T.reveal, T.action, TC, REVEAL_END.t, WFX, true), REVEAL_END.t, WFX)
-      : EndCard.layers(t, T.close, HELD ? REVEAL_END : { src: "after", t: 2.5 + (T.close - T.reveal) * .5, zoom: f.z0 + f.dz, fx: f.fx, fy: f.fy })));
+      : EndCard.layers(t, T.close, HELD ? REVEAL_END : M.headroom(P, "after", { src: "after", t: 2.5 + (T.close - T.reveal) * .5, zoom: f.z0 + f.dz, fx: f.fx, fy: f.fy }))));
   }
   // very low-res stacked footage: the hook opens on the before card instead of a blown-up full bleed (motion.js)
   if (P.stackHook && !P.aligned && t < T.hook) L.splice(0, L.length, ...M.stackHook(P, t, T.hook, t, true), ...PK);

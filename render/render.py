@@ -1131,6 +1131,13 @@ def main():
                 crew = people.standing(people.people(fr, min_score=people.TALL_SCORE), fr.shape)
                 if crew:
                     params["crewAt"] = {"before": [list(c[1:]) for c in crew]}
+            else:
+                # ... and in the after's: zoomed full-bleed views of it never slice a head (M.headroom; windowshd's
+                # washer has his cap at the photo's top, run 63)
+                crew = people.standing(people.people(fr, min_score=people.TALL_SCORE), fr.shape)
+                if crew:
+                    params.setdefault("crewAt", {})["after"] = [list(c[1:]) for c in crew]
+                    print("crew in the after at", ", ".join(f"x {c[1]:.2f}-{c[3]:.2f} y {c[2]:.2f}-{c[4]:.2f}" for c in crew))
             if name == "before":
                 fb = fr
     if args.frame == "feed":

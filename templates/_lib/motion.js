@@ -191,9 +191,11 @@ window.M = (() => {
   // The before rushes in (zoom + blur) for .22 s, hard cut, the after lands out of the same rush. A crossfade
   // between two framings is a double exposure (the amateur tell); a split or wipe would show the misalignment.
   // `base` = the shot's layer props ({ t, zoom, fx, fy }); returns the layer for time t.
-  const zoomThrough = (t, tc, base, d = .22) => {
+  // P given: each side keeps its crew's heads in the crop (headroom, P.crewAt) at the zoom actually drawn
+  const zoomThrough = (t, tc, base, d = .22, P) => {
     const pre = t < tc, u = pre ? prog(t, tc - d, tc) : 1 - prog(t, tc, tc + d * 1.6), e = u * u * u;
-    return { src: pre ? 'before' : 'after', ...base, zoom: (base.zoom || 1) * (1 + .3 * e), blur: 36 * e };
+    const v = { src: pre ? 'before' : 'after', ...base, zoom: (base.zoom || 1) * (1 + .3 * e), blur: 36 * e };
+    return P ? headroom(P, v.src, v) : v;
   };
   // In-place clean (P.registered, run 40): a landscape gallery pair that lines up as a whole picture (align.register_wide).
   // Two cards side by side ask the viewer to compare; here the one card the hook opened on comes clean in front of
@@ -658,6 +660,23 @@ window.M = (() => {
   // close-up zoom z, scaled down when the renderer says a punch-in has nothing to show (P.closeScale: blank
   // clean surface on unaligned footage, or a low-res source that would turn to mush): a calm result hold instead
   const close = (P, z) => 1 + (z - 1) * (P.closeScale === undefined ? 1 : P.closeScale);
+  // A zoomed full-bleed view never slices a crew member's head (run 63): the top of every person the renderer found in
+  // that picture (P.crewAt[src], render space [x0, y0, x1, y1]) and in the crop's width stays HEADROOM inside the top
+  // edge, or the crop's top sits on the picture's top when the head touches it. windowshd's after (the washer's cap at
+  // the photo's top): the close view at fy .5, x1.21-1.26 cut him at the eyes for the whole result hold. Only moves fy
+  // up, so a push pinned on a head keeps the head's top still while it zooms. Feet and legs may go; a head may not.
+  const HEADROOM = .025;
+  const headroom = (P, src, v) => {
+    const boxes = ((P.crewAt || {})[src]) || [], z = v.zoom || 1;
+    if (!boxes.length || z <= 1.0001) return v;
+    const h = .5 / z, fx = v.fx === undefined ? .5 : v.fx, x0 = clamp(fx - h, 0, 1 - 2 * h), x1 = x0 + 2 * h;
+    let fy = v.fy === undefined ? .5 : v.fy;
+    for (const [bx0, by0, bx1] of boxes) {
+      if (Math.min(bx1, x1) - Math.max(bx0, x0) < .3 * (bx1 - bx0)) continue;     // (mostly) outside this crop
+      if (by0 - HEADROOM < clamp(fy - h, 0, 1 - 2 * h)) fy = Math.max(h, by0 - HEADROOM + h);
+    }
+    return fy === (v.fy === undefined ? .5 : v.fy) ? v : { ...v, fy: +fy.toFixed(4) };
+  };
   // Unaligned reveal: the BEFORE/AFTER chips switch on the cut and the AFTER chip stays ~.7 s to be read, while the
   // result line is already rising — in the same top zone it covered "Same day." for ~.7 s (house wash, roof, deck,
   // windows). Both chips go to the zone the result line isn't in (they swap in place on the cut). Call at the end of
@@ -813,5 +832,5 @@ window.M = (() => {
   };
   const scrimReset = () => { scrimEnv = null; };
   const scrimSpansNow = () => scrimEnv && { ...scrimEnv.spans, cuts: scrimEnv.cuts };
-  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, DETAIL_IN, detailAt, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, peekX, peekCover, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, TEXT_OUT, leave, show };
+  return { scrimAcross, resultLine, capSpot, tightStack, regWipe, syncVo, stackHook, dropProcess, process, DETAIL_IN, detailAt, shotAt, sourcesFor, stack, STACK, stackChips, stackText, stackEnd, scrimAt, scrimReset, scrimSpansNow, SCRIM_FLOOR, scrimFit, honestVo, surface, peek, PEEK, chipsAway, safe, FEED_Y0, FEED_Y1, quietZone, plateSteps, PLATE_TAIL, PLATE_MIN, calmZone, focusAt, close, headroom, HEADROOM, peekX, peekCover, rinseLane, zoomThrough, activity, readTime, clamp, outCubic, outExpo, inOutCubic, inOutSine, prog, lerp, $, esc, words, riseWords, TEXT_OUT, leave, show };
 })();

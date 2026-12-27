@@ -55,7 +55,7 @@ if (HELD) {
   T.close = T.reveal; T.total = +(T.total - dt).toFixed(2);
 }
 const TIGHT = M.tightStack(P, T, "reveal");   // unaligned + process shots: the after comes sooner (motion.js)
-const REVEAL_END = { src: "after", t: 1.5 + (T.reveal - T.action) * .4, zoom: 1.07, fx: .5, fy: .5 };   // its last frame
+const REVEAL_END = M.headroom(P, "after", { src: "after", t: 1.5 + (T.reveal - T.action) * .4, zoom: 1.07, fx: .5, fy: .5 });   // its last frame
 // stacked before/after (renderer: landscape + soft at full bleed): the reveal is two cards with the result line
 // between them (motion.js stack); the end card grows out of the after card
 const STK = P.stacked && !P.aligned, WFX = P.wideFx || {};
@@ -127,7 +127,7 @@ window.relayout();
 // the up-close framing at time t (the end card starts from its last frame)
 function closeView(t) {
   const f = M.focusAt(P, 0, { fx: .5, fy: .58 });
-  return { zoom: M.close(P, 1.6 + .15 * inOutSine(prog(t, T.reveal, T.close))), fx: f.fx, fy: f.fy };
+  return M.headroom(P, "after", { zoom: M.close(P, 1.6 + .15 * inOutSine(prog(t, T.reveal, T.close))), fx: f.fx, fy: f.fy });
 }
 window.seek = function (t) {
   const L = [];
@@ -160,7 +160,7 @@ window.seek = function (t) {
     } else {
       L.pop();                                         // no reliable alignment: zoom-through cut on the beat
       if (STK) { const st = M.stack(P, t, T.action, TC, ct, WFX, true); L.push(...st.layers); window.__stack = st; }
-      else L.push(M.zoomThrough(t, TC, { t: ct, zoom: push }));
+      else L.push(M.zoomThrough(t, TC, { t: ct, zoom: push }, undefined, P));
     }
   } else if (t < T.close) {
     const base = closeView(t);

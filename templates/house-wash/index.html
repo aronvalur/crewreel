@@ -72,7 +72,7 @@ if (HELD) {
   T.d1 = T.details = T.sweep; T.total = +(T.total - dt).toFixed(2);
 }
 const TIGHT = M.tightStack(P, T, "sweep");   // unaligned + process shots: the after comes sooner (motion.js)
-const REVEAL_END = { src: "after", t: 2 + (T.sweep - T.action) * .4, zoom: 1.07, fx: .5, fy: .5 };   // its last frame
+const REVEAL_END = M.headroom(P, "after", { src: "after", t: 2 + (T.sweep - T.action) * .4, zoom: 1.07, fx: .5, fy: .5 });   // its last frame
 // stacked before/after (renderer: landscape + soft at full bleed): the reveal is two cards with the result line
 // between them (motion.js stack); the end card grows out of the after card
 const STK = P.stacked && !P.aligned, WFX = P.wideFx || {};
@@ -173,11 +173,11 @@ window.seek = function (t) {
     } else {
       L.pop();                                         // no reliable alignment: zoom-through cut on the beat
       if (STK) { const st = M.stack(P, t, T.action, TC, ct, WFX, true); L.push(...st.layers); window.__stack = st; }
-      else L.push(M.zoomThrough(t, TC, { t: ct, zoom: push }));
+      else L.push(M.zoomThrough(t, TC, { t: ct, zoom: push }, undefined, P));
     }
   } else if (t < T.details) {
     const i = t < T.d1 ? 0 : 1, s = i ? T.d1 : T.sweep, d = M.focusAt(P, i, P.details[i]);
-    const base = { zoom: M.close(P, 1.6 + .15 * inOutSine(prog(t, s, s + 1.5))), fx: d.fx, fy: d.fy };
+    const base = M.headroom(P, "after", { zoom: M.close(P, 1.6 + .15 * inOutSine(prog(t, s, s + 1.5))), fx: d.fx, fy: d.fy });
     if (i === 0 && CLOSE) {
       // up close, right where the change is biggest: the rinse runs down through the grime
       const k = inOutCubic(prog(t, s + .2, s + 1.1));
@@ -191,8 +191,8 @@ window.seek = function (t) {
     // the end card starts from the second detail's last frame
     const d = M.focusAt(P, LAST, P.details[LAST]), s0 = LAST ? T.d1 : T.sweep;
     L.push(...(STK && HELD ? M.stackEnd(P, t, T.details, M.stack(P, T.sweep, T.action, TC, REVEAL_END.t, WFX, true), REVEAL_END.t, WFX)
-      : EndCard.layers(t, T.details, HELD ? REVEAL_END : { src: "after", t: (LAST || !CLOSE ? 1 : 2) + (T.details - s0), fx: d.fx, fy: d.fy,
-      zoom: M.close(P, 1.6 + .15 * inOutSine(prog(T.details, s0, s0 + 1.5))) })));
+      : EndCard.layers(t, T.details, HELD ? REVEAL_END : M.headroom(P, "after", { src: "after", t: (LAST || !CLOSE ? 1 : 2) + (T.details - s0), fx: d.fx, fy: d.fy,
+      zoom: M.close(P, 1.6 + .15 * inOutSine(prog(T.details, s0, s0 + 1.5))) }))));
   }
   L.forEach(l => { if (l.mask === undefined) delete l.mask; });
   // very low-res stacked footage: the hook opens on the before card instead of a blown-up full bleed (motion.js)

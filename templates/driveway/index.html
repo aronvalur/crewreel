@@ -63,7 +63,7 @@ if (HELD) {
 const TIGHT = M.tightStack(P, T, "reveal", .3);   // unaligned + process shots: the after comes sooner (motion.js; cut was 1.2 s in)
 // the reveal's footage clock runs with the reel (a fixed time froze real video for the whole unaligned reveal)
 const revealT = t => 1.5 + (t - T.action) * .5;
-const REVEAL_END = { src: "after", t: revealT(T.reveal), zoom: 1.05, fx: .5, fy: .5 };   // its last frame
+const REVEAL_END = M.headroom(P, "after", { src: "after", t: revealT(T.reveal), zoom: 1.05, fx: .5, fy: .5 });   // its last frame
 // stacked before/after (renderer: landscape + soft at full bleed): the reveal is two cards (motion.js stack) and
 // the end card grows out of the after card, on the same native-aspect readers
 const STK = P.stacked && !P.aligned;
@@ -155,7 +155,7 @@ window.relayout();
 // the up-close framing at time t (the end card starts from its last frame)
 function closeView(t) {
   const f = M.focusAt(P, 0, { fx: .5, fy: .62 });
-  return { zoom: M.close(P, 1.65 + .12 * inOutSine(prog(t, T.reveal, T.close))), fx: f.fx, fy: f.fy };
+  return M.headroom(P, "after", { zoom: M.close(P, 1.65 + .12 * inOutSine(prog(t, T.reveal, T.close))), fx: f.fx, fy: f.fy });
 }
 window.seek = function (t) {
   const layers = [];
@@ -185,7 +185,7 @@ window.seek = function (t) {
       window.__x = null;
     } else {
       // no reliable alignment: zoom-through cut (a split would show the misalignment, a crossfade would ghost)
-      layers.push(M.zoomThrough(t, TC, { t: revealT(t), zoom: 1.02 + .03 * r }));
+      layers.push(M.zoomThrough(t, TC, { t: revealT(t), zoom: 1.02 + .03 * r }, undefined, P));
       window.__x = null;
     }
   } else if (t < T.close) {
