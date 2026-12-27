@@ -112,6 +112,11 @@ SETS["sidestep"] = ("house-wash", {})     # derived from siding in fetch() (side
 ONE = {"driveone": "drivehd", "sidingone": "sidinghd", "roofone": "roofhd", "deckone": "deckhd"}
 for _n, _of in ONE.items():
     SETS[_n] = (SETS[_of[:-2]][0], {})   # derived in fetch() (one_photo) from the phone set
+# upright phone photos (most crews hold the phone upright): a 3:4 crop of the phone set's before / after, each on its own
+# spot, plus its process photo (run 63: the portrait windows pair showed the washer's boot and bucket in every proof tile)
+PORT = {"windowsport": ("windowshd", .42, .40), "deckport": ("deckhd", .5, .5)}
+for _n, (_of, _bx, _ax) in PORT.items():
+    SETS[_n] = (SETS[_of[:-2]][0], {})   # derived in fetch() (upright) from the phone set
 # the same real siding pair as two handheld landscape clips (handheld()): no real same-spot video pair exists in the bank
 for _n in ("sidingvid", "sidingvid1080", "sidingvid4k"):
     SETS[_n] = ("house-wash", {})
@@ -162,6 +167,7 @@ def fetch():
     sidestep()
     phone()
     one_photo()
+    upright()
     handheld("sidingvid", (1280, 720))
     handheld("sidingvid1080", (1920, 1080), walk=.04)
     handheld("sidingvid4k", (3840, 2160))
@@ -217,6 +223,19 @@ def one_photo():
         os.makedirs(o, exist_ok=True)
         for f in ("before.jpg", "after.jpg", "action1.jpg"):
             shutil.copyfile(os.path.join(d, f), os.path.join(o, f))
+
+
+def upright():
+    for n, (of, bx, ax) in PORT.items():
+        d, o = os.path.join(CC, "bank", of), os.path.join(CC, "bank", n)
+        os.makedirs(o, exist_ok=True)
+        for f, fx in (("before.jpg", bx), ("after.jpg", ax)):
+            a = cv2.imread(os.path.join(d, f))
+            h, w = a.shape[:2]
+            cw = int(h * 3 / 4)
+            x0 = int(min(max(fx * w - cw / 2, 0), w - cw))
+            cv2.imwrite(os.path.join(o, f), a[:, x0:x0 + cw], [cv2.IMWRITE_JPEG_QUALITY, 92])
+        shutil.copyfile(os.path.join(d, "action1.jpg"), os.path.join(o, "action1.jpg"))
 
 
 def sidestep(k=.03):
