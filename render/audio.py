@@ -481,9 +481,24 @@ def _stereo16(x):
     return (np.clip(x, -1, 1) * 32767).astype(np.int16)
 
 
+def _true_peaks(x, taps=16):
+    """|x| per sample including the peaks BETWEEN samples (4x oversampled, windowed-sinc, BS.1770 style): a sample-peak
+    limiter at -2.6 dBFS let windowshd's mix reach -1.1 dBTP once encoded (run 63); the overshoot is inter-sample."""
+    m = x if x.ndim == 2 else x[:, None]
+    n = np.arange(-taps, taps)
+    pk = np.abs(m).max(1)
+    for frac in (.25, .5, .75):
+        k = np.sinc(n + frac) * np.hanning(2 * taps)
+        k /= k.sum()
+        for c in range(m.shape[1]):
+            y = np.convolve(m[:, c], k[::-1], mode="full")[taps - 1: taps - 1 + len(m)]
+            pk = np.maximum(pk, np.abs(y))
+    return pk
+
+
 def _limit(x, ceiling=10 ** (-2.6 / 20), look=.005, release=.08):
-    """Look-ahead peak limiter: gain never lets |x| exceed ceiling; smooth release, no clicks."""
-    pk = np.abs(x).max(1) if x.ndim == 2 else np.abs(x)
+    """Look-ahead true-peak limiter: gain never lets x (between samples too) exceed ceiling; smooth release, no clicks."""
+    pk = _true_peaks(x)
     need = np.minimum(1.0, ceiling / (pk + 1e-12))
     n = int(look * SR)
     # min over the look-ahead window so the gain is already down when the peak arrives

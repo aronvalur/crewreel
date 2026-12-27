@@ -202,3 +202,16 @@ def test_nat_sound_sits_in_the_mix_and_ducks_under_the_voice(tmp_path):
     span = np.zeros(len(nat), bool); span[int(3.15 * sr):int(7.85 * sr)] = True
     assert audio._db(nat[span & between]) - audio._db(nat[span & speaking]) > 8                    # ducked under VO
     assert audio._active_db(vo) - audio._db(nat[span & speaking]) > 20                              # voice far on top
+
+
+def test_limiter_holds_peaks_between_samples():
+    """The limiter reads true peak (4x oversampled), not sample peak (run 63): a tone at SR/4 with a 45 degree phase has
+    samples at .71 but peaks at 1.0 between them; a sample-peak limiter let it through, and real windowshd's encoded
+    mix reached -1.1 dBTP (spec: under -1.5)."""
+    t = np.arange(audio.SR) / audio.SR
+    x = np.sin(2 * np.pi * (audio.SR / 4) * t + np.pi / 4)
+    assert np.abs(x).max() < .72 and audio._true_peaks(x)[100:-100].max() > .99
+    y = audio._limit(x)
+    assert 20 * np.log10(audio._true_peaks(y)[100:-100].max()) < -2.5
+    quiet = .1 * np.sin(2 * np.pi * 440 * t)                           # far under the ceiling: untouched
+    assert np.allclose(audio._limit(quiet), quiet)
