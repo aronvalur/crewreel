@@ -456,18 +456,65 @@ def photo_detail(src, out, share=DETAIL_SHARE, min_h=DETAIL_MIN_H):
     cx, prof = photo_subject(a)
     p = np.asarray(prof, np.float64)
     cy = float(((np.arange(len(p)) + .5) / len(p) * p).sum())
+    tip = photo_tip(a)
+    if tip is not None:                                 # the close is the nozzle and the fan opening from it
+        sw, sh = cw / w, ch / h
+        d = 1 if cx >= tip[0] else -1
+        cx = tip[0] + d * (.5 - TIP_IN[0]) * sw
+        cy = float(np.clip(cy, tip[1] - .15 * sh, tip[1] + .15 * sh))
     x0 = int(np.clip(cx * w - cw / 2, 0, w - cw))
     y0 = int(np.clip(cy * h - ch / 2, 0, h - ch))
     Image.fromarray(np.ascontiguousarray(a[y0:y0 + ch, x0:x0 + cw])).save(out, quality=95)
     return round((x0 + cw / 2) / w, 3), round((y0 + ch / 2) / h, 3)
 
 
-def photo_pan(w, h, cx):
+# Run 62: the nozzle on a spray photo. The rare-colour subject of a pressure-washer photo is the white spray fan, so the
+# pan showed spray and reached the nozzle only in its last frames (roofone, door / fence step 2). Quick-connect nozzle
+# tips are colour-coded (red 0, yellow 15, green 25, white 40, black soap) and small: on a muted photo the one compact
+# vivid blob is the tip. Leaves, grass, sky, a blue surface cleaner are either many blobs or big ones, so nothing is found.
+TIP_CHROMA, TIP_MIN_CHROMA = 38, 48       # Lab chroma: a pixel counts / the blob's mean must reach
+TIP_AREA = (4e-4, 6e-3)                   # share of the photo the tip may cover
+TIP_SCENE = .02                           # most of the photo vivid (sky, grass): no tip
+TIP_IN = (.42, .2)                        # where the tip sits across the 9:16 window at the start / end of the pan
+
+
+def photo_tip(a):
+    """(x, y) of a colour-coded nozzle tip in a process photo (fractions), or None."""
+    h, w = a.shape[:2]
+    ww = 480
+    hh = max(2, round(ww * h / w))
+    lab = cv2.cvtColor(cv2.resize(a, (ww, hh), interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2LAB).astype(np.float32)
+    ch = np.hypot(lab[..., 1] - 128, lab[..., 2] - 128)
+    m = (ch > TIP_CHROMA).astype(np.uint8)
+    if m.mean() > TIP_SCENE:
+        return None
+    n, lbl, st, cen = cv2.connectedComponentsWithStats(m, connectivity=8)
+    found = []
+    for i in range(1, n):
+        ar = st[i, 4] / (ww * hh)
+        if ar < 2e-4:                                    # specks: noise, a far leaf
+            continue
+        found.append((ar, float(ch[lbl == i].mean()), cen[i][0] / ww, cen[i][1] / hh))
+    if len(found) != 1:                                  # none, or several (leaves, flowers, toys): no single tip
+        return None
+    ar, c, x, y = found[0]
+    if not (TIP_AREA[0] <= ar <= TIP_AREA[1]) or c < TIP_MIN_CHROMA:
+        return None
+    return round(float(x), 3), round(float(y), 3)
+
+
+def photo_pan(w, h, cx, tip=None):
     """(start, end) 9:16 crops (fractions) of a full-screen process photo: the move starts PAN_X[0] of the width to one
     side of the subject and settles PAN_X[1] past it, a touch closer, so the subject stays in frame all the way. It comes
     from the side with more picture; near the middle from the right (in the bank the tool reaches in from the left). An upright photo has little or no room sideways and mostly pushes in."""
     kw, kh = min(1.0, h * W / H / w), min(1.0, w * H / W / h)
     ew, eh = kw / PAN_PUSH, kh / PAN_PUSH
+    if tip is not None:                                 # along the spray: tip in frame all the way, the fan opening ahead
+        tx = tip[0]
+        d = 1 if cx >= tx else -1
+        sx = float(np.clip(tx + d * (.5 - TIP_IN[0]) * kw, kw / 2, 1 - kw / 2))
+        ex = float(np.clip(tx + d * (.5 - TIP_IN[1]) * ew, ew / 2, 1 - ew / 2))
+        return (sx - kw / 2, .5 - kh / 2, sx + kw / 2, .5 + kh / 2), (ex - ew / 2, .5 - eh / 2, ex + ew / 2, .5 + eh / 2)
     d = 1 if cx <= .53 else -1
     ex = float(np.clip(cx - d * PAN_X[1], ew / 2, 1 - ew / 2))
     sx = float(np.clip(cx + d * PAN_X[0], kw / 2, 1 - kw / 2))
@@ -520,13 +567,14 @@ def ingest_image(src, out, fixed_x=None, fit=False):
                     card_src=card_src, card_drift=[[round(v, 5) for v in d0], [round(v, 5) for v in d1]])
     if fit and fixed_x is None:                             # a process photo filling the screen: a slow move over it
         cx, prof = photo_subject(a)
-        c0, c1 = photo_pan(w, h, cx)
+        tip = photo_tip(a)
+        c0, c1 = photo_pan(w, h, cx, tip)
         g = min(1.0, H * PAN_PUSH / (h * (c0[3] - c0[1])))     # 1:1 at the closest framing; never upscaled here
         src = a if g >= 1 else cv2.resize(a, (round(w * g), round(h * g)), interpolation=cv2.INTER_AREA)
         Image.fromarray(Window()(src, c1)).save(out)          # posters / measurements read where it lands
         card_src = os.path.splitext(out)[0] + "_cardsrc.png"
         Image.fromarray(np.ascontiguousarray(src)).save(card_src)
-        return dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None,
+        return dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None, tip=tip,
                     src_px=round(min(w / W, h / H), 3), card_src=card_src, card_full=True,
                     card_drift=[[round(v, 5) for v in c0], [round(v, 5) for v in c1]],
                     activity=dict(profile=prof, cx=round(cx, 3), cy=.5, strength=0.0, still=True))
