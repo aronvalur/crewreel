@@ -130,3 +130,22 @@ def test_window_clear_moves_the_slice_off_a_kept_label():
     assert labels.window_clear([box], 400, 700, .5) is None                    # portrait: the slice is the photo
     assert labels.window_clear([[200, 100, 100, 30]], 506, 496, .5) is None    # label mid-picture: can't avoid
     assert labels.window_clear([box], 506, 496, .50, max_shift=.02) is None    # too far from the chosen subject
+
+
+def test_a_label_takes_its_banner_with_it():
+    """Run 65: black letters on a red corner triangle (a contractor's collage): the crop clears the whole triangle,
+    not only the letters; white letters straight on the photo keep their own box."""
+    import cv2
+    rng = np.random.default_rng(3)
+    a = np.clip(rng.normal(150, 25, (800, 600, 3)), 0, 255).astype(np.uint8)
+    tri = np.array([[0, 620], [0, 799], [330, 799]], np.int32)
+    cv2.fillPoly(a, [tri], (170, 5, 5))
+    text = [20, 740, 200, 40]
+    cv2.rectangle(a, (30, 750), (200, 770), (0, 0, 0), -1)        # the letters, black on the red
+    got = labels.banner(a, text)
+    assert got[1] <= 625 and got[0] == 0 and got[2] >= 320         # the triangle's top and its whole width
+    c = labels.plan([dict(box=got, text_box=text, kind="label", text="BEFORE")], 600, 800)
+    assert c["b"] >= 180 / 800 and c["t"] == c["l"] == c["r"] == 0
+    plain = np.clip(rng.normal(150, 25, (800, 600, 3)), 0, 255).astype(np.uint8)
+    cv2.rectangle(plain, (30, 750), (200, 770), (255, 255, 255), -1)
+    assert labels.banner(plain, text) == text

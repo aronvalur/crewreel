@@ -73,6 +73,16 @@ def test_rejects_missing_clips_with_plain_message(server):
     assert code == 400 and body["error"] == "Still missing: After."      # process shots are optional (run 37)
 
 
+def test_a_lone_before_photo_is_taken_as_a_collage(server):
+    """Run 65: a past job's before / after collage goes in Before alone (render/collage.py splits it); a lone before
+    VIDEO still needs its after."""
+    base, _ = server
+    jid = draft(base)
+    assert put(base, jid, "before", "collage.jpg", b"x")[0] == 200
+    code, body = call(base, "POST", "/api/jobs", {"draft": jid, "template": "house-wash"})
+    assert code == 201, body
+
+
 def test_photos_from_a_past_job_make_a_reel_and_unknown_types_are_refused(server):
     """Run 37: every slot takes a photo (process shots too), so a past job's camera roll makes a reel."""
     base, _ = server

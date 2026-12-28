@@ -26,6 +26,7 @@ MIN_CONF_LABEL = 80        # real labels read at 92-96, noise at <= 75 (bank)
 MIN_CONF_MARK = 85         # a watermark: long word, very confident (SupremeCrete.com 88)
 EDGE = .3                  # a label sits in the outer 30 % of the picture (text in the middle is the subject's own)
 MAX_LOSS = .22             # crop at most this much of the width or of the height
+BANNER_LOSS = .26          # ... or this much to take the bold shape a label is printed on with it (run 65)
 PAD = .015                 # clear the letters by this much of the side
 
 
@@ -80,8 +81,49 @@ def find(rgb):
             x0, y0, x1, y1 = box[0], box[1], box[0] + box[2], box[1] + box[3]
             if not (y1 <= h * EDGE or y0 >= h * (1 - EDGE) or x1 <= w * EDGE or x0 >= w * (1 - EDGE)):
                 continue
-            hits.append(dict(text=t, kind="label" if label else "mark", box=box))
+            hits.append(dict(text=t, kind="label" if label else "mark", box=banner(rgb, box), text_box=box))
     return hits
+
+
+def banner(rgb, box, pw=800):
+    """The label's box grown over the bold flat shape it is printed on (a red / green corner triangle, a black bar):
+    cropping only the letters left the shape in the reel's corner (run 65, a contractor's door collage). The shape =
+    the text box's own background colour, saturated or near-black, connected to the box; ignored when it isn't flat
+    (the photo itself behind white letters) or when it would reach past 40 % of a side."""
+    h, w = rgb.shape[:2]
+    s = min(1.0, pw / max(h, w))
+    sm = cv2.resize(rgb, (max(2, round(w * s)), max(2, round(h * s))), interpolation=cv2.INTER_AREA) if s < 1 else rgb
+    x, y, bw, bh = [round(v * s) for v in box]
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(sm.shape[1], x + max(1, bw)), min(sm.shape[0], y + max(1, bh))
+    if x1 <= x0 or y1 <= y0:
+        return box
+    patch = sm[y0:y1, x0:x1].reshape(-1, 3).astype(np.float32)
+    hsv = cv2.cvtColor(sm, cv2.COLOR_RGB2HSV)
+    hp = hsv[y0:y1, x0:x1].reshape(-1, 3)
+    # the letters are white or black; what's left in their box is the banner: a bold colour, or black behind white text
+    vivid = (hp[:, 1] > 120) & (hp[:, 2] >= 40)
+    dark = (hp[:, 2] < 35) & ~((hp[:, 2] > 205) & (hp[:, 1] < 50))
+    bg = vivid if vivid.mean() >= .3 else dark if dark.mean() >= .3 and ((hp[:, 2] > 205) & (hp[:, 1] < 50)).mean() > .1 \
+        else None
+    if bg is None or bg.sum() < 20:
+        return box
+    col = np.median(patch[bg], axis=0)
+    spread = np.median(np.abs(patch[bg] - col).max(axis=1))
+    if spread > 18:                                          # not one flat colour: the photo is behind the text
+        return box
+    near = (np.abs(sm.astype(np.float32) - col).max(axis=2) < 40).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(near, connectivity=4)
+    hit = np.unique(lab[y0:y1, x0:x1])
+    hit = [i for i in hit if i and st[i, cv2.CC_STAT_AREA] > 20]
+    if not hit:
+        return box
+    gx0 = min(min(st[i, 0] for i in hit), x0)
+    gy0 = min(min(st[i, 1] for i in hit), y0)
+    gx1 = max(max(st[i, 0] + st[i, 2] for i in hit), x1)
+    gy1 = max(max(st[i, 1] + st[i, 3] for i in hit), y1)
+    if gx1 - gx0 > .4 * sm.shape[1] and gy1 - gy0 > .4 * sm.shape[0]:    # a crop clears one side: it needs one short side
+        return box
+    return [round(gx0 / s), round(gy0 / s), round((gx1 - gx0) / s), round((gy1 - gy0) / s)]
 
 
 def _crop_for(box, w, h):
@@ -96,13 +138,16 @@ def plan(hits, w, h):
     """{l, t, r, b} fractions to cut, or None if no hit or if clearing them costs more than MAX_LOSS per axis."""
     if not hits:
         return None
-    c = dict(l=0.0, t=0.0, r=0.0, b=0.0)
-    for hit in hits:
-        side, loss = _crop_for(hit["box"], w, h)
-        c[side] = max(c[side], loss)
-    if c["l"] + c["r"] > MAX_LOSS or c["t"] + c["b"] > MAX_LOSS:
-        return None
-    return {k: round(v, 4) for k, v in c.items()}
+    for key, most in (("box", BANNER_LOSS), ("text_box", MAX_LOSS)):   # with its banner; if that costs too much, the letters
+        if key == "box" and all(hit["box"] == hit.get("text_box", hit["box"]) for hit in hits):
+            most = MAX_LOSS                          # no banner found: the old budget
+        c = dict(l=0.0, t=0.0, r=0.0, b=0.0)
+        for hit in hits:
+            side, loss = _crop_for(hit.get(key) or hit["box"], w, h)
+            c[side] = max(c[side], loss)
+        if c["l"] + c["r"] <= most and c["t"] + c["b"] <= most:
+            return {k: round(v, 4) for k, v in c.items()}
+    return None
 
 
 def union(a, b):
