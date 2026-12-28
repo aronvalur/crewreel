@@ -82,3 +82,15 @@ def test_screen_recording_clip_is_cut_to_the_picture():
         frames.append(f)
     x0, y0, x1, y1 = ingest.detect_bars(frames)
     assert (x0, x1) == (0, 360) and 288 <= y0 <= 296 and 482 <= y1 <= 490, (y0, y1)
+
+
+def test_facebook_post_screenshot_is_cut_to_its_photo():
+    """The crew's own post, screenshotted (avatar, name, caption, reactions, buttons, a comment): the photo is the longest
+    run of picture rows, the UI lines around it are short runs."""
+    import roll
+    im = photo(1600, 1200, 20)
+    for dark in (False, True):
+        a = np.asarray(roll.fbpost(im, dark))
+        y0, y1, x0, x1 = color.screen_box(a)
+        ph = round(1200 * 1170 / 1600)
+        assert (x0, x1) == (0, 1170) and 620 <= y0 <= 632 and 620 + ph - 12 <= y1 <= 620 + ph, (dark, y0, y1)

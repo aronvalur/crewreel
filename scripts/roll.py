@@ -74,6 +74,37 @@ def screenrec(src, dst, size=(1170, 2532)):
     os.unlink(t.name)
 
 
+def fbpost(im, dark=False, size=(1170, 2532)):
+    """The crew's own Facebook post, screenshotted: app bar, avatar + page name, two caption lines, the photo full width,
+    reactions, the Like / Comment / Share bar and a comment under it."""
+    bg, fg, mut = ((24, 25, 26), (228, 230, 235), (176, 179, 184)) if dark else ((255, 255, 255), (5, 5, 5), (101, 103, 107))
+    W, H = size
+    c = Image.new("RGB", size, bg)
+    d = ImageDraw.Draw(c)
+    d.text((110, 52), "9:41", fill=fg, font=font(46))
+    d.text((40, 160), "facebook", fill=(8, 102, 255), font=font(64))
+    m = Image.new("L", (110, 110), 0)
+    ImageDraw.Draw(m).ellipse((0, 0, 109, 109), fill=255)
+    c.paste(im.resize((110, 110)), (30, 330), m)
+    d.text((160, 340), "Valur Exterior Cleaning", fill=fg, font=font(40))
+    d.text((160, 395), "2h · Reykjavik", fill=mut, font=font(32))
+    for i, line in enumerate(["Another driveway back to new! Book your spring wash now,",
+                              "link in bio. #pressurewashing #beforeandafter"]):
+        d.text((30, 480 + i * 56), line, fill=fg, font=font(38))
+    p = im.resize((W, round(im.height * W / im.width)), Image.LANCZOS)
+    if p.height > H - 1100:
+        p = p.crop((0, (p.height - (H - 1100)) // 2, W, (p.height + H - 1100) // 2))
+    c.paste(p, (0, 620))
+    y = 620 + p.height + 30
+    d.text((30, y), "128 reactions", fill=mut, font=font(34))
+    d.text((W - 330, y), "24 comments", fill=mut, font=font(34))
+    d.line((30, y + 70, W - 30, y + 70), fill=mut, width=2)
+    for i, t in enumerate(["Like", "Comment", "Share"]):
+        d.text((90 + i * 380, y + 100), t, fill=mut, font=font(38))
+    d.text((30, y + 220), "Jon Jonsson  Looks amazing, can you do mine?", fill=fg, font=font(34))
+    return c
+
+
 def burn(im, word):
     """A contractor's composite: BEFORE / AFTER in big white letters, bottom left (like the bank's own originals)."""
     im = im.copy()
@@ -129,6 +160,7 @@ V = {
     "png": ("fencehd", "house-wash", "ba", None, {}),
     "screenrec": ("sidingvid1080", "house-wash", "ba", None, {}),   # the clips, screen-recorded off the gallery
     "insta": ("drivehd", "driveway", "*", square, dict(quality=75)),
+    "fbpost": ("sidinghd", "house-wash", "ba", lambda im: fbpost(im, False), dict(quality=85)),
 }
 # a past job's only picture is its before / after collage (render/collage.py splits it): bank originals, uploaded alone
 COLLAGE = {"collage_stucco": ("6f6af1e2-5e36-404f-8f1b-004016e20665", "house-wash", "stucco"),
