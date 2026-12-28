@@ -90,6 +90,25 @@ def portrait(im, cx=.5):
     return im.crop((x0, 0, x0 + w, im.height))
 
 
+def square(im, side=1080):
+    """Saved back from the crew's own Instagram post: a centred square, 1080 px, recompressed."""
+    c = min(im.size)
+    x0, y0 = (im.width - c) // 2, (im.height - c) // 2
+    return im.crop((x0, y0, x0 + c, y0 + c)).resize((side, side), Image.LANCZOS)
+
+
+def insta_collage(b, a, side=1080, gutter=8):
+    """An Instagram before / after post: two upright halves of a 1080 square with a white gutter."""
+    w = (side - gutter) // 2
+    c = Image.new("RGB", (side, side), (255, 255, 255))
+    for i, im in enumerate((b, a)):
+        k = max(w / im.width, side / im.height)
+        r = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+        x0, y0 = (r.width - w) // 2, (r.height - side) // 2
+        c.paste(r.crop((x0, y0, x0 + w, y0 + side)), (i * (w + gutter), 0))
+    return c
+
+
 def darker(im, k=.45):
     a = np.asarray(im).astype(np.float32) / 255
     return Image.fromarray((np.clip(a ** 1.6 * k / .45 * .6, 0, 1) * 255).astype(np.uint8))
@@ -107,6 +126,7 @@ V = {
     "sideways": ("deckhd", "deck", "*", None, {}),
     "png": ("fencehd", "house-wash", "ba", None, {}),
     "screenrec": ("sidingvid1080", "house-wash", "ba", None, {}),   # the clips, screen-recorded off the gallery
+    "insta": ("drivehd", "driveway", "*", square, dict(quality=75)),
 }
 # a past job's only picture is its before / after collage (render/collage.py splits it): bank originals, uploaded alone
 COLLAGE = {"collage_stucco": ("6f6af1e2-5e36-404f-8f1b-004016e20665", "house-wash", "stucco"),
@@ -142,6 +162,14 @@ def make():
             else:
                 tf(im).save(os.path.join(d, stem + ".jpg"), quality=save.get("quality", 90))
         print("made", d, sorted(os.listdir(d)))
+    # an Instagram before / after square as the job's only picture (the collage split + 540 px halves)
+    d = os.path.join(BANK, "collage_insta")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    s = os.path.join(BANK, "sidinghd")
+    insta_collage(*(Image.open(os.path.join(s, n + ".jpg")).convert("RGB") for n in ("before", "after"))).save(
+        os.path.join(d, "before.jpg"), quality=78)
+    print("made", d)
     for name, (raw, tpl, steps) in COLLAGE.items():
         d = os.path.join(BANK, name)
         shutil.rmtree(d, ignore_errors=True)
@@ -154,6 +182,7 @@ def make():
 
 
 def register():
+    rb.SETS["collage_insta"] = ("house-wash", {})
     for name, (raw, tpl, steps) in COLLAGE.items():
         rb.SETS[name] = (tpl, {})
     for name, (src, tpl, *_r) in V.items():
@@ -166,5 +195,5 @@ def register():
 if __name__ == "__main__":
     register()
     cmd = sys.argv[1]
-    names = [n if n in COLLAGE else "roll_" + n.removeprefix("roll_") for n in sys.argv[2:]] or ["roll_" + n for n in V] + list(COLLAGE)
+    names = [n if n in COLLAGE or n == "collage_insta" else "roll_" + n.removeprefix("roll_") for n in sys.argv[2:]] or ["roll_" + n for n in V] + list(COLLAGE) + ["collage_insta"]
     {"make": make, "render": lambda: rb.render(names), "audit": lambda: rb.audit(names)}[cmd]()

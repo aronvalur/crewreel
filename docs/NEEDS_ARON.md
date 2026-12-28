@@ -13,7 +13,9 @@ Only things that physically need you (accounts, money, publishing, messaging). E
    aronvalur/crewreel repository (with push) and to replace this nightly scheduled task with a new one created in
    that chat. Until then I save each run as a patch in the project and apply it the next time push works.
 1. **Before and after photos from any past job** (straight from an iPhone is fine: HEIC works since run 49) (yours or a contractor friend's, with their OK to use them for
-   testing). As of run 37 a before + an after is enough for a reel — no video needed. Easiest way to get them to
+   testing). As of run 37 a before + an after is enough for a reel — no video needed. **Since run 65 even one
+   before / after collage (the side-by-side picture you'd post on Facebook, labels and all) is enough**, and
+   screenshots or WhatsApp-forwarded copies work too. Easiest way to get them to
    me: upload them to the claude.ai Project "Software" (name them e.g. `driveway-before.jpg`, `driveway-after.jpg`;
    job type in the name). **Best of all: a pair taken from about the same place** — since run 40 the reel then cleans
    the photo on screen, and only one such pair has ever been tested. Two short clips of the same wall work too since run 43 (any phone, sideways is fine). Every nightly run checks the Project's uploads and renders any new pair, privately, for

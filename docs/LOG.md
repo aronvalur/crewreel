@@ -1558,3 +1558,46 @@
 - Grade: B+ (same as yesterday). The last places a crew member's head could be cut in the first two seconds (hook push,
   AFTER peek) now follow the head rule; on the bank the visible gain is a few pixels of cap. Small, finished. Still no
   customer footage, nothing online.
+
+## 2026-12-28 — run 65 (01:13 "nightly build"; push works; run 64's patch applied)
+- No uploads in the Project. Run 64's patch (00:39, no push) applied by hand at the start (d7ee42d: hook before push +
+  AFTER peek keep heads; code, tests, LOG / DECISIONS).
+- Self-review (fresh container: realbank fetch; drivehd / roofhd / sidinghd / deckport / longtake rendered, sheets + full
+  size end card + the brick detail card): the bank reels are at their plateau (heads, plates, sound all to spec). Weakest,
+  honestly: (1) **every bank photo is a clean web photo or a clean upscale; nothing has ever tested how a crew's photos
+  actually arrive**; (2) sidinghd's brick detail card shows a black notch at its top right (the bank photo is a video
+  screenshot: a one-sided partial bar); (3) the detail card of a low-res photo sits small in a dark void (decided, left).
+  Direction changed to (1): a camera-roll sweep (new scripts/roll.py) of the bank's real jobs as a phone hands them over.
+- What the sweep found and what shipped:
+  - **Gallery screenshots put black bars and the clock into the reel** (dark mode: hook, AFTER peek, end tile; light mode
+    wasn't cropped at all) -> color.screen_box in load_photo: every consumer gets the photo. 0 crops on the 332 other bank
+    images. Screenshot reel = the original photo's reel (card framing identical, payoff luma 119 / 131 vs 118 / 131).
+  - **Screen recordings** (a video re-recorded off the gallery: status bar, date, scrubber) were read as a portrait clip
+    with bars (rows 26..728 of 778) -> detect_bars tests the median frame as a screen; same box as before on every bank clip.
+    The screen-recorded siding pair now registers and is cleaned in place like the original clips.
+  - **A past job usually lives in the camera roll as ONE before / after collage** (the format of 9 of the bank's own source
+    pictures) and a job needed two files -> render/collage.py splits a lone before photo (gutter or butted seam; all 9
+    real collages within 8 px of their join; also an Instagram 1080 square) before labels.py runs, so the burned BEFORE /
+    AFTER goes too. Job form + API accept a lone before photo ("Only have a before / after collage? Put it in Before"); a
+    lone photo that doesn't split stops render.py with a message the worker turns into "add the after photo".
+  - **Label banners**: a contractor's red / green corner triangles stayed after the letters were cut -> labels.banner grows
+    the crop over the flat shape the letters sit on (up to 26 %). The siding collage's after, whose label used to be KEPT,
+    is now cleared too.
+  - **Bank fidelity**: drive / stucco were cut at the middle of their collages, 34 / 28 px off the real join: a strip of the
+    after sat in the before (visible as a strip at the edge of drive's before). Cut at the measured dividers now.
+  - Checked, fine: mixed orientation (upright after, landscape before), EXIF-sideways iPhone photos, PNG with alpha, a
+    720 px roof set (cards + stacked reveal), WhatsApp 1600 px (16:9 -> framed card path, as decided), burned text.
+    Underexposed after: renders, but undersells (after luma 105 vs before 146): NEXT #2a.
+- Self-check notes that changed direction: (a) ~20 min: the self-review found only more framing nits on bank footage, which
+  is what the last ten runs polished; the honest weakest thing was that no input had ever looked like a phone's -> the sweep;
+  (b) ~1 h: after the screenshot fix, asked "what else does a crew's camera roll hold?" -> collages, which is what a past job
+  looks like and what Aron's first test photos will most likely be; (c) ~1 h 40: the door collage showed the banners; a
+  small fix in the same area, done before moving on.
+- Tests: full suite 730 passed, 2 skipped (web built), 17.6 min; new tests/test_screenshot.py (+6), tests/test_collage.py (+9), test_labels (+1),
+  test_web_api (+1). `realbank.py audit` on 7 bank sets + `roll.py audit` on 13 camera-roll / collage reels: all pass
+  (payoff + -14.1..-14.2 LUFS, -2.2..-2.5 dBTP). 0 ElevenLabs credits.
+- Grade: A- (up from B+). Not a polish night: three ways a crew's very first upload would have come out broken or
+  impossible are fixed (gallery screenshots with bars and a clock in the reel, screen-recorded clips, a past job that only
+  exists as a before / after collage), plus the label banners; each one proven on the bank's real jobs and kept honest by
+  a standing sweep. Not an A: still no customer footage; the collage gate rests on "the pair is one picture" because a
+  window frame splits too; nothing online.

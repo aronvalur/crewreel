@@ -987,3 +987,25 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **The AFTER peek card keeps heads**: render.py checks the card's framing (peekFrame, else proofAfter) with
   focus.headroom at zoom + PEEK_PUSH (.04, motion.js peek's push over the hook), view 1 / z wide and 9/16 / PEEK_ASPECT / z
   tall (cover-fit of the 9:16 frame in a 340 x 480 card), and writes peekFrame only when it moved (zoom unchanged).
+
+## Run 65 (2026-12-28): a contractor's camera roll as it really arrives
+- **Every photo is cut to the picture when it is loaded** (color.load_photo -> screen_box): a screenshot of the photo in
+  the phone's gallery (black or white bars, status bar, toolbar) is the photo. Strict: both opposite edges one flat level
+  (near-black or near-white), UI rows = >= 80 % at that level (text strokes are thin), picture = longest run of other
+  rows, a real bar on both sides (>= 4 %). 0 crops on the bank's 332 other images. Clips: detect_bars also tests the median
+  frame as a screen (the UI is static, the picture moves), so a screen recording is cut to its clip.
+- **A before / after collage as the job's only picture is split** (render/collage.py): divider = a flat band in the
+  middle 30-70 % of a side (a collage app's gutter, preferred) or one line whose MEDIAN step is >= 6x the picture's typical
+  line and 2.5x its neighbours (a seam of two butted photos). Left / top = before. Only when the pair is one picture (no
+  after, or the same file twice): two ordinary window photos (a full-height frame edge) also "split", so an ordinary pair
+  is never touched. The job form and the API accept a lone before photo; if it doesn't split, render.py stops with
+  "not a before / after collage" and the worker asks for the after photo.
+- **A burned-in label takes its banner with it** (labels.banner): the bold flat shape the letters sit on (a red / green
+  corner triangle, a black bar), found as the text box's own background colour connected to it, extends the crop; such a
+  crop may take up to 26 % of a side (BANNER_LOSS; plain labels keep 22 %), else the letters alone are cut as before.
+- **WhatsApp-sized 16:9 photos (1600 x 900) stay on the framed-card path** (h < 960 = FRAME_MAX_PX): a 2.1x upscale to
+  fill the screen is softer than the card. Checked, unchanged. A 4:3 WhatsApp photo (1600 x 1200) fills the screen.
+- **Underexposed after: unchanged.** The +35 % lift cap stays (an honest edit, run 40); a very dark after undersells the
+  job, and the fix is the crew's hint, not a stronger edit.
+- **Bank**: drive / stucco are cut at their measured dividers (477 / 484 px); the middle cut left a strip of the after
+  in the before. `scripts/roll.py make && roll.py render` is the camera-roll sweep (roll_* + collage_* sets).
