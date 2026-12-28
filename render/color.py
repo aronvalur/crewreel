@@ -151,4 +151,70 @@ def load_photo(path):
                                            flags=ImageCms.Flags.BLACKPOINTCOMPENSATION)
         except (ImageCms.PyCMSError, OSError, ValueError):   # a broken or mismatched profile: the bare pixels are still a photo
             pass
-    return np.asarray(im.convert("RGB"))
+    a = np.asarray(im.convert("RGB"))
+    y0, y1, x0, x1 = screen_box(a)
+    return a[y0:y1, x0:x1] if (y1 - y0, x1 - x0) != a.shape[:2] else a
+
+
+def _band(g, tol=12, mark=.8, side=.04, least=.1):
+    """Rows [y0, y1) of the picture in a screenshot-like stack of rows g (h, w), or None. Both outermost edges must be
+    the same flat level, near-black (dark mode) or near-white (light mode); a row is UI when >= `mark` of it sits at
+    that level (status-bar text and toolbar icons are thin strokes); the picture is the longest run of other rows, and
+    needs a real bar on both sides (>= `side` of the height) and >= `least` of it."""
+    h = len(g)
+    if h < 40:
+        return None
+    k = max(2, h // 200)
+    top, bot = np.median(g[:k]), np.median(g[-k:])
+    if abs(top - bot) > 20 or not ((top < 40 and bot < 40) or (top > 215 and bot > 215)):
+        return None
+    for edge in (g[:k], g[-k:]):                           # the edges themselves flat, not a dark / blown photo's rim
+        if np.mean(np.abs(edge - np.median(edge)) <= tol) < .97:
+            return None
+    lvl = (top + bot) / 2
+    pic = np.mean(np.abs(g - lvl) <= tol, axis=1) < mark
+    best, run0 = (0, 0), None
+    for i, v in enumerate(list(pic) + [False]):
+        if v and run0 is None:
+            run0 = i
+        elif not v and run0 is not None:
+            best = max(best, (run0, i), key=lambda r: r[1] - r[0])
+            run0 = None
+    y0, y1 = best
+    if y1 - y0 < least * h or y0 < side * h or h - y1 < side * h:
+        return None
+    return y0, y1
+
+
+def screen_box(a, pw=360):
+    """(y0, y1, x0, x1) of the photo inside a screenshot of it (the gallery on a phone: black or white bars with the
+    status bar and toolbar on them), else the whole picture. Crews forward screenshots as often as photos; left in, the
+    bars and the clock end up in the hook, the peek card and the end tile (run 65). Strict on purpose: both opposite
+    sides need a flat bar of one level, so a blown-out sky or a dark lawn on one side is never cut."""
+    h, w = a.shape[:2]
+    s = pw / w
+    sm = a if s >= 1 else _shrink(a, pw, max(2, round(h * s)))
+    g = sm.astype(np.float32).mean(axis=2)
+    sy, sx = h / g.shape[0], w / g.shape[1]
+    y0, y1, x0, x1 = 0, g.shape[0], 0, g.shape[1]
+    r = _band(g)
+    if r:
+        y0, y1 = r
+        c = _band(g[y0:y1].T, side=.02)                    # a portrait photo fitted by height also has side bars
+        if c:
+            x0, x1 = c
+    else:
+        c = _band(g.T)                                     # a landscape screenshot of an upright photo
+        if c:
+            x0, x1 = c
+    if (y0, y1, x0, x1) == (0, g.shape[0], 0, g.shape[1]):
+        return 0, h, 0, w
+    # the bar's soft edge (resize / JPEG) is one small-image row wide: shave it
+    Y0, Y1 = (int(np.ceil((y0 + 1) * sy)) if y0 else 0), (int((y1 - 1) * sy) if y1 < g.shape[0] else h)
+    X0, X1 = (int(np.ceil((x0 + 1) * sx)) if x0 else 0), (int((x1 - 1) * sx) if x1 < g.shape[1] else w)
+    return Y0, Y1, X0, X1
+
+
+def _shrink(a, w, h):
+    import cv2
+    return cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA)
