@@ -978,3 +978,12 @@ Every run reads this file and follows it. Reverse a decision only with a written
   most crews hold the phone upright, and every *hd set except drivehd was landscape.
 - Checked, no change: stacked cards' 27 % screen share (decided in run 53: the safe area is already full); stuccohd /
   deckhd / fencehd / longtake / roofhd / drivehd sheets at phone size.
+
+## Run 64 (2026-12-28)
+- **The hook keeps heads too.** M.headroom wraps the hook's before framing on every template (house wash / roof /
+  driveway: the `wide` object, which the in-place rinse lane spreads, so before and lane stay registered). Deck / windows
+  draw their in-place teaser pass at a fixed fy .5, so there the before only gets headroom when no teaser is drawn
+  (TEASE === null) — moving the before alone would misregister the cleaned board / pane.
+- **The AFTER peek card keeps heads**: render.py checks the card's framing (peekFrame, else proofAfter) with
+  focus.headroom at zoom + PEEK_PUSH (.04, motion.js peek's push over the hook), view 1 / z wide and 9/16 / PEEK_ASPECT / z
+  tall (cover-fit of the 9:16 frame in a 340 x 480 card), and writes peekFrame only when it moved (zoom unchanged).

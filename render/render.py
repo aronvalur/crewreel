@@ -627,6 +627,7 @@ def passes_alpha(p):
 
 _FRONTS = {}
 PEEK_ASPECT = 340 / 480        # motion.js PEEK (w / h)
+PEEK_PUSH = .04                # motion.js peek: the card's zoom grows by this over the hook
 END_TILE_ASPECT, END_TILE_ZOOM = 444 / 560, 1.12   # endcard.js: one tile of the side-by-side proof (half of BOX), its zoom
 GROUND = ("driveway", "deck")   # templates whose subject is the ground: end-card framing aims at the surface
 RUN_WET = .16   # how much a run of water darkens the dirty surface it runs over (it wets the grime, it doesn't clean it)
@@ -1227,6 +1228,14 @@ def main():
                 # 9:16 frame into the 340 x 480 peek: the whole width, 480 / 340 * 9/16 of the height, at the tile's zoom
                 pk = focus.card_framing(fr, za, view_w=1, view_h=9 / 16 / PEEK_ASPECT, shade=True, ground=ground)
                 params["peekFrame"] = dict(fx=pk["fx"], fy=pk["fy"], zoom=round(za, 3))
+            if cr.get("after"):
+                # the peek card's top never slices a head either (run 64): checked at its tightest zoom (M.peek pushes
+                # +.04 over the hook); without its own framing it shows proofAfter, framed for the tile's shape
+                pf = params.get("peekFrame") or params["proofAfter"]
+                zk = pf["zoom"] + PEEK_PUSH
+                moved = focus.headroom(pf, cr["after"], 1 / zk, 9 / 16 / PEEK_ASPECT / zk)
+                if moved is not pf:
+                    params["peekFrame"] = dict(fx=moved["fx"], fy=moved["fy"], zoom=pf["zoom"])
             print("card:", f"after ({tile['fx']:.2f},{tile['fy']:.2f}) x{za:.2f}", f"before ({pb['fx']:.2f},"
                   f"{pb['fy']:.2f}) x{zb:.2f}", f"matched s={off[0]:.2f}" if off else "own framing",
                   *(f"{n} crew cut {t['crew']:.2f}" for n, t in (("after", tile), ("before", pb)) if "crew" in t))

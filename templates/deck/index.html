@@ -203,7 +203,8 @@ window.seek = function (t) {
   let wipeX = null;
   if (t < T.hook) {
     const z = 1.04 + .08 * inOutSine(t / T.hook);
-    L.push({ src: "before", t, zoom: z, fy: .5 });     // slow push into the spots
+    // slow push into the spots; heads stay in (run 64) unless an in-place teaser is drawn at fy .5 over it
+    L.push(TEASE === null ? M.headroom(P, "before", { src: "before", t, zoom: z, fy: .5 }) : { src: "before", t, zoom: z, fy: .5 });
     L.push(...teaser(t, t, z));
     L.push(...PK);
   } else if (t < T.action) {

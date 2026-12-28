@@ -136,7 +136,7 @@ window.seek = function (t) {
   if (t < T.hook) {
     // slow tilt down from the ridge: the streaks reveal themselves as the shot settles
     const k = inOutSine(t / T.hook);
-    const wide = { t, zoom: 1.14 - .08 * k, fy: .3 + .3 * k };
+    const wide = M.headroom(P, "before", { t, zoom: 1.14 - .08 * k, fy: .3 + .3 * k });   // heads stay in (run 64)
     L.push({ src: "before", ...wide });
     const lane = TEASE !== null ? M.rinseLane(t, TZ.at, TZ.dur, TEASE, LANE, wide.zoom) : null;
     if (lane) L.push({ src: "after", ...wide, ...lane });   // one lane rinsed ridge-down: the promise, not the payoff

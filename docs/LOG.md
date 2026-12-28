@@ -1535,3 +1535,26 @@
   (worst case: an upright windows pair whose every proof showed a boot), every reel's sound now meets the mix spec as
   delivered, and a photo with no tool no longer cuts to blank wall. Not higher: all of it proven on bank footage (one real
   person), still no customer footage, nothing online.
+
+## 2026-12-28 — run 64 (00:39 "daily build"; NO PUSH: patch, applied by run 65)
+- Self-review (fresh container; realbank fetch; windowshd / windowsport / fencehd / stuccohd rendered; hook frames at full
+  size). Weakest: (1) **the hook's AFTER peek card trimmed the washer's cap** on windowshd / windowsport (peekFrame fy .354:
+  at the card's end-of-hook zoom x1.16 its top sat 1.2 % of the photo under his cap; framed by card_framing with no head
+  rule, run 63 put headroom everywhere else) — small, checked against a baseline render of 099982a;
+  (2) **the hook's before push / pull had no headroom** on any template (house wash x1.12 at fy .45, roof's ridge tilt from
+  fy .3 x1.14): no bank set cuts a head there yet, but an upright photo with the crew near the top would lose his head in
+  the first second; (3) the windowsport end tile still trims his cap (NEXT #2c, needs a smaller zoom: left).
+- Shipped: **the peek card keeps heads** (render.py: peekFrame, or the proofAfter it falls back on, goes through
+  focus.headroom at the card's tightest zoom, za + PEEK_PUSH; windowshd / windowsport peekFrame fy .354 -> .342 = the card's
+  top on the photo's top, cap in); **every template's hook push on the before keeps heads** (M.headroom on house wash / roof /
+  driveway `wide`, so the rinse lane moves with it; deck / windows only without an in-place teaser, whose after pass is drawn
+  at fy .5). Tests: test_headroom (+2: hook on all five templates incl. "nobody high = exactly the old framing"; peek card),
+  both fail without the change.
+- Limits: deck / windows with an in-place teaser still push at fy .5 (an aligned pair with a head at the top: untested on
+  the bank); the stacked hook's peek (P.peekWide) has no head rule.
+- Tests: test_templates / golden / peek_side / text_family / stacked / feed_shift / headroom 256 passed, 3 skipped; goldens
+  unchanged; `realbank.py audit` windowshd / windowsport / fencehd / stuccohd all ok (-14.1..-14.3 LUFS, -2.4..-2.5 dBTP);
+  real-bank text probe green. Full suite not run. 0 ElevenLabs credits.
+- Grade: B+ (same as yesterday). The last places a crew member's head could be cut in the first two seconds (hook push,
+  AFTER peek) now follow the head rule; on the bank the visible gain is a few pixels of cap. Small, finished. Still no
+  customer footage, nothing online.

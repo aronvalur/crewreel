@@ -148,7 +148,7 @@ window.seek = function (t) {
   const PK = M.peek(P, t, Math.min(1, T.hook * .38), T.hook, window.HOOK_ZONE);   // unaligned: the after, peeking in
   let wipeY = null;
   if (t < T.hook) {
-    const wide = { t, zoom: 1.12 - .08 * inOutSine(t / T.hook), fy: .45 };
+    const wide = M.headroom(P, "before", { t, zoom: 1.12 - .08 * inOutSine(t / T.hook), fy: .45 });   // heads stay in (run 64)
     L.push({ src: "before", ...wide });     // slow pull-out: shows the whole wall
     const lane = TEASE !== null ? M.rinseLane(t, TZ.at, TZ.dur, TEASE, LANE, wide.zoom) : null;
     if (lane) L.push({ src: "after", ...wide, ...lane });

@@ -132,3 +132,59 @@ def test_tall_look_sees_the_washer_a_single_look_misses():
     assert not people.standing(people.people(fr, min_score=people.TALL_SCORE), fr.shape)
     got = people.standing(people.tall_look(fr), fr.shape)
     assert got and got[0][2] < .15 and got[0][0] > .4                 # him, head at the top of his box
+
+
+HOOK_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpls, params, ts] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const out = {};
+  for (const tpl of tpls) {
+    const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+    await p.addInitScript(x => { window.PARAMS = x; }, params);
+    await p.goto('file://' + process.cwd() + '/templates/' + tpl + '/index.html');
+    out[tpl] = await p.evaluate(ts => ts.map(k => { seek(k * T.hook);
+      return window.__plan.layers.find(l => l.src === 'before' && !l.box); }), ts);
+    await p.close();
+  }
+  console.log(JSON.stringify(out)); await b.close();
+})();"""
+TEMPLATES = ["driveway", "house-wash", "roof", "deck", "windows"]
+
+
+def hook_layers(params, ts=(0, .5, .95)):
+    arg = json.dumps([TEMPLATES, params, list(ts)])
+    return json.loads(subprocess.run(["node", "-e", HOOK_JS, arg], capture_output=True, text=True, check=True,
+                                     cwd=ROOT).stdout)
+
+
+def test_hook_before_push_keeps_the_head():
+    """Run 64: the hook's slow push / pull on the before (every template) kept no headroom: a crew member's cap at the
+    before's top was sliced for the whole hook (house wash fy .45 x1.12, roof's ridge tilt starts at fy .3 x1.14)."""
+    head_top = {"crewAt": {"before": [[.3, .0, .62, .55]]}, "aligned": False}
+    plain = hook_layers({"aligned": False})
+    got = hook_layers(head_top)
+    for tpl in TEMPLATES:
+        for v, v0 in zip(got[tpl], plain[tpl]):
+            assert v and v0
+            if v0["zoom"] > 1.0001:
+                assert abs(top(v)) < 1e-3, (tpl, v)                  # the crop's top on the picture's top: cap in
+            assert v["zoom"] == v0["zoom"]                          # the push itself is unchanged
+    # nobody near the top: every template's hook framing is exactly the old one
+    low = hook_layers({"crewAt": {"before": [[.3, .7, .5, .99]]}, "aligned": False})
+    assert low == plain
+
+
+def test_peek_card_keeps_the_head():
+    """Run 64: render.py moves the AFTER peek's framing (peekFrame, or the proofAfter it falls back on) up off a head,
+    checked at the card's tightest zoom (+PEEK_PUSH over the hook); same rule as focus.headroom."""
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "render"))
+    import focus
+    from render import PEEK_ASPECT, PEEK_PUSH
+    pf = {"fx": .5, "fy": .5, "zoom": 1.2}
+    zk = pf["zoom"] + PEEK_PUSH
+    moved = focus.headroom(pf, WASHER_AFTER, 1 / zk, 9 / 16 / PEEK_ASPECT / zk)
+    vh = 9 / 16 / PEEK_ASPECT / zk
+    assert moved is not pf and abs(moved["fy"] - vh / 2) < 2e-3      # the card's top on the picture's top
+    assert focus.headroom(pf, [[.3, .5, .6, .9]], 1 / zk, vh) is pf  # head well inside: untouched
