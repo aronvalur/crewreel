@@ -36,6 +36,12 @@ export async function POST(req: Request) {
     if (![...VIDEO_EXT, ...PHOTO_EXT].includes(path.extname(f))) continue;
     files[slot.name] = f;
   }
+  // a lone before photo is a before / after collage: the renderer splits it (render/collage.py), so no after is needed
+  const after = tpl.slots.find(s => s.name === "after");
+  if (after && !files.after && files.before && PHOTO_EXT.includes(path.extname(files.before))) {
+    const i = missing.indexOf(after.label);
+    if (i >= 0) missing.splice(i, 1);
+  }
   if (missing.length) return NextResponse.json({ error: `Still missing: ${missing.join(", ")}.` }, { status: 400 });
   const u = usage(await listJobs());
   if (blocked(u)) return NextResponse.json({ error: limitMessage(u), limit: true }, { status: 403 });

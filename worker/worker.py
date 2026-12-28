@@ -151,6 +151,9 @@ def unreadable(ind):
 
 def failure(d, log_tail):
     """What the contractor reads when a render failed: {error, bad: [slots to swap]}."""
+    if "not a before / after collage" in log_tail:       # a lone before photo that doesn't split (render/collage.py)
+        return {"error": "We couldn't find a before and an after in that one picture. Add the after photo.",
+                "bad": ["after"]}
     if "missing footage" in log_tail:
         return {"error": "A clip is missing. Add it and try again.", "bad": []}
     bad = unreadable(os.path.join(d, "in"))

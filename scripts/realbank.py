@@ -46,8 +46,9 @@ HOUSTON = ("https://archive.org/download/CommercialPressureWashingInHoustonTX/"
 # set -> (template, {slot: (source id | "houston@<start s>", split)}); split: None | "top" | "bottom" | "left" | "right",
 # optionally ":<px>" where the composite's divider is not at the middle (e.g. "top:500")
 SETS = {
-    "drive": ("driveway", {"before": ("3a3f2ce1-5d6a-499b-b900-43d53a7161f7", "left"),
-                           "after": ("3a3f2ce1-5d6a-499b-b900-43d53a7161f7", "right"),
+    # drive / stucco: dividers measured by render/collage.py (run 65); the middle cut left a strip of the after in the before
+    "drive": ("driveway", {"before": ("3a3f2ce1-5d6a-499b-b900-43d53a7161f7", "left:477"),
+                           "after": ("3a3f2ce1-5d6a-499b-b900-43d53a7161f7", "right:477"),
                            "action1": ("0eb192c3-5048-4262-8d8a-be5aef22d12e", None)}),
     "pool": ("driveway", {"before": ("acc0b991-6109-41af-bd03-8902a00f84f4", "left"),
                           "after": ("acc0b991-6109-41af-bd03-8902a00f84f4", "right"),
@@ -56,8 +57,8 @@ SETS = {
                       "after": ("6d9ba356-c932-4a06-a3fd-0982baf8a8b4", "bottom"),
                       "action1": ("e7d028de-5b43-407f-9020-6c7f1a34a340", None),
                       "action2": ("0eb192c3-5048-4262-8d8a-be5aef22d12e", None)}),
-    "stucco": ("house-wash", {"before": ("6f6af1e2-5e36-404f-8f1b-004016e20665", "top"),
-                              "after": ("6f6af1e2-5e36-404f-8f1b-004016e20665", "bottom"),
+    "stucco": ("house-wash", {"before": ("6f6af1e2-5e36-404f-8f1b-004016e20665", "top:484"),
+                              "after": ("6f6af1e2-5e36-404f-8f1b-004016e20665", "bottom:484"),
                               "action1": ("e7d028de-5b43-407f-9020-6c7f1a34a340", None),
                               "action2": ("6f91d54c-ecb1-4e1c-b576-80d57ff19a17", "bottom"),
                               "action3": ("0eb192c3-5048-4262-8d8a-be5aef22d12e", None)}),
@@ -321,7 +322,7 @@ def render(names):
                            + (["--frame", "feed"] if feed else []),
                            capture_output=True, text=True, env=dict(os.environ, CREWREEL_HOMOG="1"))
         keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
-                                                                    "panes", "window", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered", "payoff", "moment", "feed", "detail"))]
+                                                                    "panes", "window", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered", "payoff", "moment", "feed", "detail", "collage", "labels"))]
         print(f"== {name} ({tpl}) rc={r.returncode}", *keep, sep="\n  ")
         if not r.returncode:   # one contact sheet per reel (1 frame/s, two rows): what to look at first
             base = os.path.join(out, name + (".feed" if feed else ""))

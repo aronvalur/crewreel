@@ -7,7 +7,7 @@ BEFORE / AFTER already burned in. Each variant is derived from a fetched bank se
 footage_cc/bank/roll_<name>/ (gitignored; testing only, never published) and rendered with its template.
 
 usage:
-  python scripts/roll.py make            # derive every roll_* set
+  python scripts/roll.py make            # derive every roll_* set + collage_* (a collage as the only picture)
   python scripts/roll.py render [name]   # render (realbank.render: sheet + log lines) roll_* sets
   python scripts/roll.py audit [name]    # realbank's payoff + sound audit on them
 """
@@ -108,7 +108,11 @@ V = {
     "png": ("fencehd", "house-wash", "ba", None, {}),
     "screenrec": ("sidingvid1080", "house-wash", "ba", None, {}),   # the clips, screen-recorded off the gallery
 }
-SURFACE = {"shotdark": "walkway", "shotlight": "walkway", "burned": "walkway", "png": "fence", "dark": "stucco"}
+# a past job's only picture is its before / after collage (render/collage.py splits it): bank originals, uploaded alone
+COLLAGE = {"collage_stucco": ("6f6af1e2-5e36-404f-8f1b-004016e20665", "house-wash", "stucco"),
+           "collage_drive": ("3a3f2ce1-5d6a-499b-b900-43d53a7161f7", "driveway", "drive"),
+           "collage_door": ("e179cbb3-aaf9-4804-acad-a10c9e28f0e7", "house-wash", None)}
+SURFACE = {"collage_stucco": "stucco", "collage_drive": "walkway", "shotdark": "walkway", "shotlight": "walkway", "burned": "walkway", "png": "fence", "dark": "stucco"}
 
 
 def make():
@@ -138,16 +142,29 @@ def make():
             else:
                 tf(im).save(os.path.join(d, stem + ".jpg"), quality=save.get("quality", 90))
         print("made", d, sorted(os.listdir(d)))
+    for name, (raw, tpl, steps) in COLLAGE.items():
+        d = os.path.join(BANK, name)
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        shutil.copy(os.path.join(rb.CC, "raw", raw + ".jpg"), os.path.join(d, "before.jpg"))
+        for f in sorted(os.listdir(os.path.join(BANK, steps))) if steps else []:
+            if f.startswith("action"):
+                shutil.copy(os.path.join(BANK, steps, f), d)
+        print("made", d, sorted(os.listdir(d)))
 
 
 def register():
+    for name, (raw, tpl, steps) in COLLAGE.items():
+        rb.SETS[name] = (tpl, {})
     for name, (src, tpl, *_r) in V.items():
         rb.SETS["roll_" + name] = (tpl, {})
         if name in SURFACE:
             rb.SURFACE["roll_" + name] = SURFACE[name]
+    rb.SURFACE.update({n: SURFACE[n] for n in COLLAGE if n in SURFACE})
 
 
 if __name__ == "__main__":
     register()
-    cmd, names = sys.argv[1], ["roll_" + n.removeprefix("roll_") for n in sys.argv[2:]] or ["roll_" + n for n in V]
+    cmd = sys.argv[1]
+    names = [n if n in COLLAGE else "roll_" + n.removeprefix("roll_") for n in sys.argv[2:]] or ["roll_" + n for n in V] + list(COLLAGE)
     {"make": make, "render": lambda: rb.render(names), "audit": lambda: rb.audit(names)}[cmd]()

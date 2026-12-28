@@ -26,6 +26,7 @@ import panes
 import people   # run 47: hooks / result lines keep off the crew (busy profiles get half their weight on people)
 import ingest
 import labels
+import collage  # run 65: a lone before / after collage is split into its two photos
 import color
 import match
 import moment
@@ -963,6 +964,17 @@ def main():
     srcs = {}
     for f in sorted(os.listdir(args.footage)):          # first file per name wins (as ingest always did)
         srcs.setdefault(os.path.splitext(f)[0], os.path.join(args.footage, f))
+    # a past job's before / after collage uploaded as the only picture (or in both slots): its two photos (run 65)
+    try:
+        srcs, col = collage.split_sources(srcs, os.path.join(work, "collage"), ingest.IMAGE_EXT)
+    except Exception as e:                            # never let the split sink a render: worst case, the old error
+        col = None
+        print("collage: skipped,", e)
+    if col:
+        print(f"collage: split {'side by side' if col['side'] == 'v' else 'stacked'} at {col['at']} px of "
+              f"{col['size'][0]}x{col['size'][1]} -> before + after")
+    elif "after" not in srcs and srcs.get("before", "").lower().endswith(ingest.IMAGE_EXT):
+        raise SystemExit(f"missing footage: after in {args.footage} (the before is not a before / after collage)")
     orig = dict(srcs)
     # gallery photos often carry a burned-in BEFORE / AFTER label or a watermark: crop it off (render/labels.py)
     try:

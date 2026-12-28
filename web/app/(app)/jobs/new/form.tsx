@@ -12,6 +12,10 @@ import type { Look } from "@/lib/look";
 // the job-name example follows the job (was "Driveway, Kópavogur" on every template)
 const JOB_NOUN: Record<string, string> = { driveway: "Driveway", "house-wash": "House wash", roof: "Roof", windows: "Windows", deck: "Deck" };
 
+function isPhoto(f: File) {
+  return f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic)$/i.test(f.name);
+}
+
 export default function NewReel({ look }: { look: Look }) {
   const router = useRouter();
   const [tplId, setTplId] = useState(TEMPLATES[0].id);
@@ -24,7 +28,9 @@ export default function NewReel({ look }: { look: Look }) {
   const [error, setError] = useState("");
   const tpl = TEMPLATES.find(t => t.id === tplId)!;
   const surface = tpl.surfaces?.find(s => s.id === surfaceId) || tpl.surfaces?.[0];
-  const missing = tpl.slots.filter(s => !s.optional && !files[s.name]);
+  // a before / after collage (one picture with both) goes in Before alone: the renderer splits it (render/collage.py)
+  const collage = !files.after && !!files.before && isPhoto(files.before);
+  const missing = tpl.slots.filter(s => !s.optional && !files[s.name] && !(s.name === "after" && collage));
   // clips stay on the phone between visits (film the before on arrival, the after when done)
   useEffect(() => {
     let alive = true;
@@ -112,13 +118,15 @@ export default function NewReel({ look }: { look: Look }) {
         <p className="muted small">Phone upright. Before and after from the same spot so we can line them up. Film here and we&apos;ll
           guide you; clips stay on this phone until you send them, so you can film the after later. Photos and
           sideways clips from a past job work too: when the before and after were taken from about the same place, the reel
-          cleans the picture on screen.</p>
+          cleans the picture on screen. Only have a before / after collage? Put it in Before and leave After empty: we
+          split it.</p>
         <div className="slots">
           {tpl.slots.map(s => (
             <SlotInput key={tpl.id + s.name} slot={s} file={files[s.name]}
               ghost={s.name === "after" ? files.before : undefined} onPick={f => pick(s.name, f)} />
           ))}
         </div>
+        {collage && <p className="muted small">One picture with the before and the after side by side? We&apos;ll split it.</p>}
       </section>
 
       <section className="section">
