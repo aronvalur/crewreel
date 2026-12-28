@@ -55,6 +55,25 @@ def screenshot(im, dark=True, size=(1170, 2532)):
     return c
 
 
+def screenrec(src, dst, size=(1170, 2532)):
+    """A clip as a phone screen recording of it playing in the gallery: fitted to the width on black, with the status
+    bar, the date and a playback scrubber drawn over the bars (static UI over moving picture)."""
+    import subprocess, tempfile
+    ui = screenshot(Image.new("RGB", (16, 9), (0, 0, 0)), True, size).convert("RGBA")
+    a = np.asarray(ui).copy()
+    a[..., 3] = np.where(a[..., :3].max(axis=2) > 20, 255, 0)          # only the marks: the picture shows through
+    d = ImageDraw.Draw(ui := Image.fromarray(a))
+    d.rounded_rectangle((80, size[1] - 300, size[0] - 80, size[1] - 290), 5, fill=(150, 150, 150, 255))
+    d.ellipse((380, size[1] - 312, 414, size[1] - 278), fill=(255, 255, 255, 255))
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as t:
+        ui.save(t.name)
+    W, H = size
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-i", t.name, "-filter_complex",
+                    f"[0:v]scale={W}:-2,pad={W}:{H}:0:(oh-ih)/2:black[v];[v][1:v]overlay=0:0,format=yuv420p",
+                    "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-an", dst], check=True)
+    os.unlink(t.name)
+
+
 def burn(im, word):
     """A contractor's composite: BEFORE / AFTER in big white letters, bottom left (like the bank's own originals)."""
     im = im.copy()
@@ -87,6 +106,7 @@ V = {
     "burned": ("drivehd", "driveway", "ba", None, {}),
     "sideways": ("deckhd", "deck", "*", None, {}),
     "png": ("fencehd", "house-wash", "ba", None, {}),
+    "screenrec": ("sidingvid1080", "house-wash", "ba", None, {}),   # the clips, screen-recorded off the gallery
 }
 SURFACE = {"shotdark": "walkway", "shotlight": "walkway", "burned": "walkway", "png": "fence", "dark": "stucco"}
 
@@ -98,6 +118,9 @@ def make():
         os.makedirs(d)
         for f in sorted(os.listdir(s)):
             stem, ext = os.path.splitext(f)
+            if name == "screenrec" and ext.lower() == ".mp4":
+                screenrec(os.path.join(s, f), os.path.join(d, f))
+                continue
             hit = which == "*" or (stem == "before" and "b" in which) or (stem == "after" and "a" in which)
             if ext.lower() not in (".jpg", ".jpeg", ".png") or not hit:
                 shutil.copy(os.path.join(s, f), d)

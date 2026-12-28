@@ -106,6 +106,12 @@ def detect_bars(frames, thresh=22):
     y1 = y1 - iy if h - y1 > h * .02 else h
     x0 = x0 + ix if x0 > w * .02 else 0
     x1 = x1 - ix if w - x1 > w * .02 else w
+    # a screen recording / screenshot: the status bar, the date and the scrubber on the bars are not flat, so the rows
+    # above found them as picture (run 65). The UI is static and the picture moves: test the median frame as a screen
+    med = frames[0] if len(frames) == 1 else np.median(np.stack(frames), axis=0).astype(np.uint8)
+    sy0, sy1, sx0, sx1 = color.screen_box(med)
+    if (sy0, sy1, sx0, sx1) != (0, h, 0, w):
+        y0, y1, x0, x1 = max(y0, sy0), min(y1, sy1), max(x0, sx0), min(x1, sx1)
     return x0 // 2 * 2, y0 // 2 * 2, x1 // 2 * 2, y1 // 2 * 2
 
 

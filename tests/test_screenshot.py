@@ -67,3 +67,18 @@ def test_a_status_bar_alone_is_not_a_picture_band():
     a = shot(im)
     y0, y1, _, _ = color.screen_box(a)
     assert y0 > 900 and y1 < 1700
+
+
+def test_screen_recording_clip_is_cut_to_the_picture():
+    """A clip screen-recorded off the gallery: static status bar / scrubber over black, the picture moving between them.
+    detect_bars read the UI marks as picture (rows 26..728 of 778); the median frame's screen test finds the clip."""
+    import ingest
+    import roll
+    ui = np.asarray(roll.screenshot(Image.new("RGB", (16, 9)), True, (360, 778)))
+    frames = []
+    for k in range(6):
+        f = ui.copy()
+        f[289:489] = np.asarray(photo(360, 200, 10 + k))             # the clip, a new frame each time
+        frames.append(f)
+    x0, y0, x1, y1 = ingest.detect_bars(frames)
+    assert (x0, x1) == (0, 360) and 288 <= y0 <= 296 and 482 <= y1 <= 490, (y0, y1)
