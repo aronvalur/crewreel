@@ -1587,7 +1587,9 @@
     is now cleared too.
   - **Bank fidelity**: drive / stucco were cut at the middle of their collages, 34 / 28 px off the real join: a strip of the
     after sat in the before (visible as a strip at the edge of drive's before). Cut at the measured dividers now.
-  - Checked, fine: mixed orientation (upright after, landscape before), EXIF-sideways iPhone photos, PNG with alpha, a
+  - Checked, fine (and now in the sweep): a screenshot of the crew's own Facebook post, light / dark (avatar, caption,
+    reactions, buttons: the photo is the longest run of picture rows) -> registered and cleaned in place as the original;
+    mixed orientation (upright after, landscape before), EXIF-sideways iPhone photos, PNG with alpha, a
     720 px roof set (cards + stacked reveal), WhatsApp 1600 px (16:9 -> framed card path, as decided), burned text.
     Underexposed after: renders, but undersells (after luma 105 vs before 146): NEXT #2a.
 - Self-check notes that changed direction: (a) ~20 min: the self-review found only more framing nits on bank footage, which

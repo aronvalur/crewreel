@@ -21,8 +21,8 @@
    (b) 2 x 2 grids and diagonal-split collages (collage.panels handles 2-4 panels in a row only); judge a real before |
    during | after strip; (c) the collage split for a pair of CLIPS stitched side by side (a CapCut before / after video);
    (d) a one-sided partial black notch on a photo's edge (sidinghd's brick photo: a black bar segment at its top right shows on
-   the detail card); (e) Instagram / Facebook post screenshots (avatar, caption and buttons around the photo are not flat
-   bars: screen_box leaves them); (f) a WhatsApp 16:9 photo (1600 x 900) takes the framed card path: decided, but check a
+   the detail card); (e) a Facebook post screenshot works (run 65, roll_fbpost: the photo is the longest run);
+   an Instagram post screenshot (square photo, carousel dots) and a post photo narrower than the screen are untested; (f) a WhatsApp 16:9 photo (1600 x 900) takes the framed card path: decided, but check a
    real one at phone size.
 3. **Heads, round 3** (run 63: M.headroom / still.view(heads) / focus.headroom / people_cut legs; run 64: the hook's
    before push on every template + the AFTER peek card): (a) deck / windows hooks with an in-place teaser still push at
