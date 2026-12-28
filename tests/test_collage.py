@@ -89,3 +89,30 @@ def test_render_refuses_a_lone_plain_photo_with_a_clear_message(tmp_path):
     r = subprocess.run([sys.executable, os.path.join(ROOT, "render", "render.py"), os.path.join(ROOT, "templates", "driveway"),
                         str(foot), str(tmp_path / "out.mp4")], capture_output=True, text=True, timeout=120)
     assert r.returncode != 0 and "not a before / after collage" in r.stderr
+
+
+def test_before_during_after_strip_gives_the_middle_as_the_process_photo(tmp_path):
+    """Run 65: a three-panel collage (before | during | after): first and last are the pair, the middle one is the
+    process photo when the crew sent none; a crew's own process photos are never replaced."""
+    ps = [scene(360, 640, s) for s in (11, 12, 13)]
+    g = np.full((640, 8, 3), 255, np.uint8)
+    c = np.concatenate([ps[0], g, ps[1], g, ps[2]], axis=1)
+    side, got = collage.panels(c)
+    assert side == "v" and len(got) == 3
+    for p, want in zip(got, ps):
+        assert abs(p.astype(float).mean() - want.astype(float).mean()) < 4
+    p = tmp_path / "before.jpg"
+    Image.fromarray(c).save(p, quality=92)
+    out, info = collage.split_sources({"before": str(p)}, str(tmp_path / "c"))
+    assert info["panels"] == 3 and out["action1"].endswith("action1.png")
+    own = tmp_path / "action1.jpg"
+    Image.fromarray(scene(400, 300, 14)).save(own)
+    out, info = collage.split_sources({"before": str(p), "action1": str(own)}, str(tmp_path / "d"))
+    assert out["action1"] == str(own) and "action2" not in out
+
+
+@pytest.mark.skipif(not os.path.isdir(RAW), reason="real bank not fetched")
+def test_real_two_photo_collages_stay_two_panels():
+    for k in REAL:
+        got = collage.panels(np.asarray(Image.open(os.path.join(RAW, k + ".jpg")).convert("RGB")))
+        assert got and len(got[1]) == 2, k

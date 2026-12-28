@@ -999,7 +999,9 @@ Every run reads this file and follows it. Reverse a decision only with a written
   line and 2.5x its neighbours (a seam of two butted photos). Left / top = before. Only when the pair is one picture (no
   after, or the same file twice): two ordinary window photos (a full-height frame edge) also "split", so an ordinary pair
   is never touched. The job form and the API accept a lone before photo; if it doesn't split, render.py stops with
-  "not a before / after collage" and the worker asks for the after photo.
+  "not a before / after collage" and the worker asks for the after photo. **Three / four panels in a row** (before |
+  during | after): first = before, last = after, the middle ones become action1.. when the crew sent no process photo of
+  their own (collage.panels: each piece is split again along the same axis). Grids (2 x 2) are not handled.
 - **A burned-in label takes its banner with it** (labels.banner): the bold flat shape the letters sit on (a red / green
   corner triangle, a black bar), found as the text box's own background colour connected to it, extends the crop; such a
   crop may take up to 26 % of a side (BANNER_LOSS; plain labels keep 22 %), else the letters alone are cut as before.

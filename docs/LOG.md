@@ -1580,6 +1580,8 @@
     real collages within 8 px of their join; also an Instagram 1080 square) before labels.py runs, so the burned BEFORE /
     AFTER goes too. Job form + API accept a lone before photo ("Only have a before / after collage? Put it in Before"); a
     lone photo that doesn't split stops render.py with a message the worker turns into "add the after photo".
+  - **Before | during | after strips** (3-4 panels in a row) split into the pair + the middle as the process photo
+    (collage.panels; the 9 real 2-photo collages stay 2 panels).
   - **Label banners**: a contractor's red / green corner triangles stayed after the letters were cut -> labels.banner grows
     the crop over the flat shape the letters sit on (up to 26 %). The siding collage's after, whose label used to be KEPT,
     is now cleared too.

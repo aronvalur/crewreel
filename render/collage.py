@@ -31,7 +31,7 @@ def _profile(g, axis):
     return seam, flat
 
 
-def divider(a, pw=480):
+def divider(a, pw=480, axes=(0, 1)):
     """('v' | 'h', start, end) in px of the divider band of a collage (the columns / rows between the two photos;
     start == end for a bare seam), or None for an ordinary photo."""
     h, w = a.shape[:2]
@@ -40,6 +40,8 @@ def divider(a, pw=480):
     g = cv2.cvtColor(np.ascontiguousarray(sm), cv2.COLOR_RGB2GRAY).astype(np.float32)
     best = None
     for axis, n_full in ((0, g.shape[1]), (1, g.shape[0])):
+        if axis not in axes:
+            continue
         seam, flat = _profile(g, axis)
         lo, hi = int(MIDDLE[0] * n_full), int(MIDDLE[1] * n_full)
         typ = max(1.0, float(np.median(seam)))
@@ -75,10 +77,10 @@ def divider(a, pw=480):
     return ("v" if axis == 0 else "h"), int(round(i / s)), int(round(j / s))
 
 
-def split(a, margin=.006):
+def split(a, margin=.006, axes=(0, 1)):
     """(before, after) pixel arrays of a collage, or None. A sliver either side of the divider is shaved too (the
     gutter's soft edge, a JPEG's ringing)."""
-    d = divider(a)
+    d = divider(a, axes=axes)
     if not d:
         return None
     side, i, j = d
@@ -91,6 +93,26 @@ def split(a, margin=.006):
     if side == "v":
         return a[:, :i0], a[:, j0:]
     return a[:i0], a[j0:]
+
+
+def panels(a, most=4):
+    """('v' | 'h', [pictures in reading order]) of a collage: two, or three / four in a row (before | during | after),
+    or None. A grid (the halves split the other way too) is None: which panel is which isn't knowable."""
+    d = divider(a)
+    if not d:
+        return None
+    ax = 0 if d[0] == "v" else 1
+    todo, out = list(split(a) or []), []
+    if not todo:
+        return None
+    while todo:
+        p = todo.pop(0)
+        more = split(p, axes=(ax,)) if len(out) + len(todo) + 1 < most else None
+        if more:
+            todo[:0] = list(more)
+        else:
+            out.append(p)
+    return d[0], out
 
 
 def _same(p, q):
@@ -115,13 +137,18 @@ def split_sources(srcs, out_dir, image_ext=(".jpg", ".jpeg", ".png", ".webp", ".
     import color
     from PIL import Image
     pic = color.load_photo(b)
-    d = divider(pic)
-    halves = split(pic) if d else None
-    if not halves:
+    got = panels(pic)
+    if not got:
         return srcs, None
+    side, ps = got
     os.makedirs(out_dir, exist_ok=True)
     out = dict(srcs)
-    for n, h in zip(("before", "after"), halves):
+    # first panel = before, last = after; the ones between (before | during | after) are the job's process photos when
+    # the crew sent none of their own
+    named = [("before", ps[0]), ("after", ps[-1])]
+    if not any(k.startswith("action") for k in srcs):
+        named += [(f"action{i + 1}", p) for i, p in enumerate(ps[1:-1])]
+    for n, h in named:
         out[n] = os.path.join(out_dir, n + ".png")
         Image.fromarray(np.ascontiguousarray(h)).save(out[n])
-    return out, dict(side=d[0], at=d[1], size=(pic.shape[1], pic.shape[0]))
+    return out, dict(side=side, at=divider(pic)[1], size=(pic.shape[1], pic.shape[0]), panels=len(ps))

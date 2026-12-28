@@ -18,8 +18,8 @@
    ("the after looks darker than the before: retake it dry, in the same light") from the worker, like the not-lined-up
    hint. NOT on whole-frame luma: fencehd's honest after reads 115 vs 151 (more lawn in its framing); compare the surface
    itself (the registered / matched region, or the card's subject) or don't warn;
-   (b) collages with three or four panels (before / during / after) and diagonal-split collages: collage.py finds one straight
-   divider only; (c) the collage split for a pair of CLIPS stitched side by side (a CapCut before / after video);
+   (b) 2 x 2 grids and diagonal-split collages (collage.panels handles 2-4 panels in a row only); judge a real before |
+   during | after strip; (c) the collage split for a pair of CLIPS stitched side by side (a CapCut before / after video);
    (d) a one-sided partial black notch on a photo's edge (sidinghd's brick photo: a black bar segment at its top right shows on
    the detail card); (e) Instagram / Facebook post screenshots (avatar, caption and buttons around the photo are not flat
    bars: screen_box leaves them); (f) a WhatsApp 16:9 photo (1600 x 900) takes the framed card path: decided, but check a

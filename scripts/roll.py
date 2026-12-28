@@ -97,11 +97,13 @@ def square(im, side=1080):
     return im.crop((x0, y0, x0 + c, y0 + c)).resize((side, side), Image.LANCZOS)
 
 
-def insta_collage(b, a, side=1080, gutter=8):
-    """An Instagram before / after post: two upright halves of a 1080 square with a white gutter."""
-    w = (side - gutter) // 2
+def insta_collage(*ims, side=1080, gutter=8):
+    """An Instagram before / after post: upright panels of a 1080 square with a white gutter (two, or before | during |
+    after)."""
+    n = len(ims)
+    w = (side - gutter * (n - 1)) // n
     c = Image.new("RGB", (side, side), (255, 255, 255))
-    for i, im in enumerate((b, a)):
+    for i, im in enumerate(ims):
         k = max(w / im.width, side / im.height)
         r = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
         x0, y0 = (r.width - w) // 2, (r.height - side) // 2
@@ -170,6 +172,12 @@ def make():
     insta_collage(*(Image.open(os.path.join(s, n + ".jpg")).convert("RGB") for n in ("before", "after"))).save(
         os.path.join(d, "before.jpg"), quality=78)
     print("made", d)
+    d = os.path.join(BANK, "collage_three")               # before | during | after in one square
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    insta_collage(*(Image.open(os.path.join(s, n + ".jpg")).convert("RGB") for n in ("before", "action2", "after"))).save(
+        os.path.join(d, "before.jpg"), quality=78)
+    print("made", d)
     for name, (raw, tpl, steps) in COLLAGE.items():
         d = os.path.join(BANK, name)
         shutil.rmtree(d, ignore_errors=True)
@@ -183,6 +191,7 @@ def make():
 
 def register():
     rb.SETS["collage_insta"] = ("house-wash", {})
+    rb.SETS["collage_three"] = ("house-wash", {})
     for name, (raw, tpl, steps) in COLLAGE.items():
         rb.SETS[name] = (tpl, {})
     for name, (src, tpl, *_r) in V.items():
@@ -195,5 +204,5 @@ def register():
 if __name__ == "__main__":
     register()
     cmd = sys.argv[1]
-    names = [n if n in COLLAGE or n == "collage_insta" else "roll_" + n.removeprefix("roll_") for n in sys.argv[2:]] or ["roll_" + n for n in V] + list(COLLAGE) + ["collage_insta"]
+    names = [n if n in COLLAGE or n in ("collage_insta", "collage_three") else "roll_" + n.removeprefix("roll_") for n in sys.argv[2:]] or ["roll_" + n for n in V] + list(COLLAGE) + ["collage_insta", "collage_three"]
     {"make": make, "render": lambda: rb.render(names), "audit": lambda: rb.audit(names)}[cmd]()
