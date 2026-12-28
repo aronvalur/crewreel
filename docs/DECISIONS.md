@@ -1005,6 +1005,8 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **A burned-in label takes its banner with it** (labels.banner): the bold flat shape the letters sit on (a red / green
   corner triangle, a black bar), found as the text box's own background colour connected to it, extends the crop; such a
   crop may take up to 26 % of a side (BANNER_LOSS; plain labels keep 22 %), else the letters alone are cut as before.
+- **Partial black bars are shaved on process photos only** (ingest.notch: flat, std <= 3.5, < 26, >= 6 % of the edge,
+  same place line to line, 0.5-3 % deep, + 0.5 %). Pairs keep their pixels until it is judged against registration.
 - **WhatsApp-sized 16:9 photos (1600 x 900) stay on the framed-card path** (h < 960 = FRAME_MAX_PX): a 2.1x upscale to
   fill the screen is softer than the card. Checked, unchanged. A 4:3 WhatsApp photo (1600 x 1200) fills the screen.
 - **Underexposed after: unchanged.** The +35 % lift cap stays (an honest edit, run 40); a very dark after undersells the

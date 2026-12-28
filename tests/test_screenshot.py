@@ -94,3 +94,17 @@ def test_facebook_post_screenshot_is_cut_to_its_photo():
         y0, y1, x0, x1 = color.screen_box(a)
         ph = round(1200 * 1170 / 1600)
         assert (x0, x1) == (0, 1170) and 620 <= y0 <= 632 and 620 + ph - 12 <= y1 <= 620 + ph, (dark, y0, y1)
+
+
+def test_partial_black_bar_on_a_process_photo_edge_is_shaved():
+    """Run 65: a video screenshot's letterbox poking in over part of the top edge (sidinghd's brick photo: video black
+    16) left a black notch on the detail card. Process photos only; a shaded edge with grain is scenery."""
+    import ingest
+    a = np.asarray(photo(1600, 700, 30)).copy()
+    a[:18, 700:1000] = 16                                             # the bar: one level, 2.6 % deep, 19 % wide
+    t, b, l, r = ingest.hairline(a, bars=True)
+    assert 18 <= t <= 30 and b == l == r == 0
+    assert ingest.hairline(a) == (0, 0, 0, 0)                         # before / after: untouched (registration)
+    shade = a.copy()
+    shade[:18, 700:1000] = np.clip(np.random.default_rng(1).normal(14, 6, (18, 300, 3)), 0, 255)
+    assert ingest.hairline(shade, bars=True)[0] == 0                 # grainy dark scenery is not a bar

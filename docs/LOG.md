@@ -1585,6 +1585,10 @@
   - **Label banners**: a contractor's red / green corner triangles stayed after the letters were cut -> labels.banner grows
     the crop over the flat shape the letters sit on (up to 26 %). The siding collage's after, whose label used to be KEPT,
     is now cleared too.
+  - **A partial black bar on a process photo's edge is shaved** (ingest.notch inside hairline(bars=True); a flat
+    video-black run >= 6 % of the edge that stays in place, 0.5-3 % deep): sidinghd's brick detail card lost its black
+    notch. Process photos only: a flat dark band also sits on windowshd's before (top) and the siding after (bottom),
+    and trimming a pair would move its registration — judged later on the whole bank (NEXT #2d).
   - **Bank fidelity**: drive / stucco were cut at the middle of their collages, 34 / 28 px off the real join: a strip of the
     after sat in the before (visible as a strip at the edge of drive's before). Cut at the measured dividers now.
   - Checked, fine (and now in the sweep): a screenshot of the crew's own Facebook post, light / dark (avatar, caption,

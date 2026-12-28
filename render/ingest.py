@@ -203,7 +203,7 @@ def should_frame(w, h):
     return aspect > W / H * 1.03 and aspect > 1.2 and (h / H < FRAME_MAX_PX or aspect > FRAME_MIN_ASPECT)
 
 
-def hairline(a, frac=.04, tol=8, step=25):
+def hairline(a, frac=.04, tol=8, step=25, bars=False):
     """Shave a flat border (a re-export's white / grey frame, thinner than detect_bars' 2 % floor or not black)
     off each side of a photo: on a framed card's rounded edge it reads as a sloppy outline. A border is a run of
     flat lines from the edge that ends in a jump of > `step` levels into the picture (flat sky doesn't).
@@ -235,7 +235,38 @@ def hairline(a, frac=.04, tol=8, step=25):
     my, mx = max(2, int(h * frac)), max(2, int(w * frac))
     t, b = run(g, my), run(g[::-1], my)
     l, r = run(g.T, mx), run(g.T[::-1], mx)
+    if bars:                                 # process photos only (run 65): see notch()
+        k = a.max(axis=2)
+        t, b = max(t, notch(k, h)), max(b, notch(k[::-1], h))
+        l, r = max(l, notch(k.T, w)), max(r, notch(k.T[::-1], w))
     return t, b, l, r
+
+
+def notch(k, n, black=26, least=.06, deepest=.03, flat=3.5):
+    """Lines to shave off one edge for a partial black bar along it (a video screenshot's letterbox poking in over part
+    of the edge: sidinghd's brick photo showed it as a black notch on the detail card's corner, run 65). From the edge
+    inward, a line counts while it holds a flat black run (a letterbox is one level, 0-20 incl. video black 16; shade on
+    scenery has grain) of >= `least` of its length that stays where the edge line's run is; the bar must be at least half a percent deep and at most
+    `deepest`, plus half a percent for its soft edge. k: (lines, length) channel max."""
+    most = max(2, int(n * deepest))
+    m, span = 0, None
+    for line in k[:most + 1]:
+        blk = np.r_[False, line < black, False]
+        d = np.flatnonzero(np.diff(blk.astype(np.int8)))
+        if not len(d):
+            break
+        i = int(np.argmax(d[1::2] - d[::2]))
+        a, b = d[2 * i], d[2 * i + 1]
+        if b - a < least * len(line) or float(np.std(line[a:b])) > flat:
+            break
+        if span is None:
+            span = (a, b)
+        elif min(b, span[1]) - max(a, span[0]) < .8 * (span[1] - span[0]):
+            break                                     # it moved: an object's edge, not a bar
+        m += 1
+    if m < max(2, n * .005) or m > most:
+        return 0
+    return m + int(np.ceil(n * .005))
 
 
 def trim_hairline(a, **kw):
@@ -574,12 +605,12 @@ def ingest_image(src, out, fixed_x=None, fit=False):
     if not framed:
         # a before / after cut out of a side-by-side collage keeps a few px of its white divider (12 of the bank's 22
         # photos): a white line down the card's edge, and in the end card's after tile
-        t_, b_, l_, r_ = hairline(a)
+        t_, b_, l_, r_ = hairline(a, bars=fit)
         x0, y0, x1, y1 = x0 + l_, y0 + t_, x1 - r_, y1 - b_
         a = a[t_:a.shape[0] - b_, l_:a.shape[1] - r_]
     h, w = a.shape[:2]
     if framed:
-        a = trim_hairline(a)
+        a = trim_hairline(a, bars=fit)
         h, w = a.shape[:2]
         sm = cv2.resize(a, (360, max(2, round(360 * h / w))), interpolation=cv2.INTER_AREA)
         foc = card_focus([sm])
