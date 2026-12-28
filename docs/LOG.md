@@ -1601,7 +1601,7 @@
   (b) ~1 h: after the screenshot fix, asked "what else does a crew's camera roll hold?" -> collages, which is what a past job
   looks like and what Aron's first test photos will most likely be; (c) ~1 h 40: the door collage showed the banners; a
   small fix in the same area, done before moving on.
-- Tests: full suite 730 passed, 2 skipped (web built), 17.6 min; new tests/test_screenshot.py (+6), tests/test_collage.py (+9), test_labels (+1),
+- Tests: full suite 734 passed, 2 skipped (web built) on the final main (8fdff16); new tests/test_screenshot.py (+8), tests/test_collage.py (+11), test_labels (+1),
   test_web_api (+1). `realbank.py audit` on 7 bank sets + `roll.py audit` on 13 camera-roll / collage reels: all pass
   (payoff + -14.1..-14.2 LUFS, -2.2..-2.5 dBTP). 0 ElevenLabs credits.
 - Grade: A- (up from B+). Not a polish night: three ways a crew's very first upload would have come out broken or
