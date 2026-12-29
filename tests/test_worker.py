@@ -51,7 +51,7 @@ def test_worker_renders_a_queued_job(tmp_path):
 def test_worker_fails_gracefully_on_missing_clip(tmp_path):
     foot = tmp_path / "foot"
     foot.mkdir()
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=1",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "mandelbrot=s=1080x1920:r=30", "-t", "1",
                     "-pix_fmt", "yuv420p", str(foot / "before.mp4")], check=True)
     data = tmp_path / "data"
     d = make_job(data, "20261126-bbbb0002", "driveway", foot, ["before"])

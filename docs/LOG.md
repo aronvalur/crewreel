@@ -1610,9 +1610,20 @@
   a standing sweep. Not an A: still no customer footage; the collage gate rests on "the pair is one picture" because a
   window frame splits too; nothing online.
 
+## 2026-12-29 — run 66 (00:39 "daily build"; NO PUSH: patch, applied by run 67 by hand)
+- Self-review: (1) an underexposed after comes out of every reel duller than the dirty before (roll_dark: after luma
+  103 vs before 133 on screen) and the crew is never told why or how to fix it; (2) roll_dark's stacked after card shows
+  the photo's own burned AFTER next to our chip — a fixture artifact (roll.darker greys the label too), NEXT #2h;
+  (3) the bank's process photos are stock: no change possible without real footage.
+- Shipped: **a dark after gets a crew hint** (match.dim_after, `dark_after` warning, second on the job page after
+  not_lined_up). The after's median, 75th and 98th percentile all <= .80 of the before's after every lift, highlights
+  < 200 and 25+ under. A highlights-only first version caught two honest false alarms (sidingpo, door) in the audit.
+  `realbank.py audit` / `roll.py audit` FAIL if the hint fires on any set but roll_dark or misses it.
+- Tests: new tests/test_dark_after.py (+8). 0 ElevenLabs credits. Grade: B+.
+
 ## 2026-12-29 — run 67 (01:13 "nightly build"; push works)
 - No uploads in the Project. Run 66 (00:39, no push) claimed NEXT #2a (dark-after hint: render.py payoff / worker);
-  its patch wasn't saved by ~03:00, so it's not applied — stayed out of those files.
+  stayed out of those files; its patch arrived 01:50 and was applied by hand at ~03:10 (code + tests + docs).
 - Self-review (fresh container: realbank fetch): went straight at the camera-roll path, because Aron's first real upload
   is most likely a collage. Weakest, honestly: (1) **a 2 x 2 grid (a collage app's "4 photos") came out with a "before"
   that was two photos stacked with the gutter between them** (proved with a probe: panels() split the halves only one

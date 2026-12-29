@@ -3,7 +3,7 @@
 // that changes the reel most (film the after lined up -> split-screen reveal) first.
 import type { Hint } from "./store";
 
-const FIRST = ["not_lined_up"];
+const FIRST = ["not_lined_up", "dark_after"];
 
 export function groupHints(hints: Record<string, Hint[]> | undefined, slots: { name: string; label: string }[]) {
   const order = (s: string) => { const i = slots.findIndex(x => x.name === s); return i < 0 ? 99 : i; };

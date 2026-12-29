@@ -1014,6 +1014,16 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **Bank**: drive / stucco are cut at their measured dividers (477 / 484 px); the middle cut left a strip of the after
   in the before. `scripts/roll.py make && roll.py render` is the camera-roll sweep (roll_* + collage_* sets).
 
+## Run 66 (2026-12-29; 00:39 run, applied by run 67)
+- **A dark after gets a crew hint, not a stronger edit** (match.dim_after, render.py right after the exposure / match
+  step, warning code `dark_after`, ranked second on the job page after `not_lined_up`). Judged on the frames the reel
+  actually uses, after every lift (level / lift_pair / match): an exposure slip darkens every tone by one ratio, so the
+  after's median, 75th and 98th percentile must all be <= .80 of the before's, with highlights < 200 and 25+ levels
+  under. One measure alone flags honest pairs: whole-frame luma calls fencehd dark (median 68 vs 149, lawn), highlights
+  alone call sidingpo (178 vs 204, same mid-tones) and door (196 vs 225) dark. Closest honest sets in render space:
+  sidingpan / sidingvid .86 / .84 / .83, roll_screenrec .90 / .85 / .84; roll_dark .74 / .77 / .74.
+  `realbank.py audit` / `roll.py audit` FAIL if it fires on any set but roll_dark, or misses roll_dark.
+
 ## Run 67 (2026-12-29): a 2 x 2 collage is four photos, not two
 - **Found**: a 2 x 2 grid (two before / afters of one job in one picture, a collage app's default "4 photos") went
   through collage.panels as two halves; each half was two photos stacked with the gutter between them, so the reel's
@@ -1040,8 +1050,9 @@ Every run reads this file and follows it. Reverse a decision only with a written
   InShot exports and reels saved off the crew's page put both clips in one frame (stacked 9:16 or side by side). The
   divider is read on the per-pixel median of 7 frames (the gutter stays, what moves blurs out), two panels only; each
   half is cut out of the whole clip with ffmpeg (x264 crf 14, 10-bit kept, colour tags copied, sound copied to both).
-  Same gate as photos: only when the job has no after (or the same file twice). A video that doesn't split stops
-  render.py with the same "not a before / after collage" message.
+  Same gate as photos: only when the job has no after (or the same file twice). A lone video that doesn't split fails
+  as before ("missing footage: after"). Risk accepted as for photos: a lone clip with a hard straight line across its
+  middle in every frame (a test pattern did) is cut in two.
 - **A gutter's soft residue is shaved off each half** (collage._trim, every split): flat lines on a half's inner edge,
   up to 4 % + the one soft line after them. A scaled / chroma-subsampled gutter was read as a bare seam at one edge and
   the other half kept a 12 px white strip.

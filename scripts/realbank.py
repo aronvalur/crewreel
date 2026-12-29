@@ -322,7 +322,7 @@ def render(names):
                            + (["--frame", "feed"] if feed else []),
                            capture_output=True, text=True, env=dict(os.environ, CREWREEL_HOMOG="1"))
         keep = [l for l in r.stdout.splitlines() if l.startswith(("pair window", "align", "focus", "proof", "boards",
-                                                                    "panes", "window", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered", "payoff", "moment", "feed", "detail", "collage", "labels"))]
+                                                                    "panes", "window", "colour", "close-ups", "homography", "card", "still", "nat", "stacked", "registered", "payoff", "moment", "feed", "detail", "collage", "labels", "dark after", "exposure"))]
         print(f"== {name} ({tpl}) rc={r.returncode}", *keep, sep="\n  ")
         if not r.returncode:   # one contact sheet per reel (1 frame/s, two rows): what to look at first
             base = os.path.join(out, name + (".feed" if feed else ""))
@@ -378,6 +378,22 @@ def sound_faults(s):
     return out
 
 
+DARK = {"roll_dark"}      # the only reel whose after is darker than its before on purpose (roll.py darker)
+
+
+def dark_faults(name, path):
+    """The dark-after hint (run 66) fires on the darkened roll set and on no honest bank / camera-roll reel."""
+    if not os.path.exists(path):
+        return []
+    rep = json.load(open(path))
+    has = any(w.get("code") == "dark_after" for w in (rep.get("after") or {}).get("warnings", []))
+    if has and name not in DARK:
+        return ["dark-after hint on an honest after"]
+    if not has and name in DARK:
+        return ["darkened after got no dark-after hint"]
+    return []
+
+
 def audit(names):
     """Every rendered bank reel against the pay-off bar: one line each, exit 1 if any fails (run after render)."""
     out, bad = os.path.join(CC, "out"), 0
@@ -387,7 +403,7 @@ def audit(names):
             continue
         pay = json.load(open(f)).get("payoff")
         snd = sound(os.path.join(out, name + ".mp4"))
-        faults = payoff_faults(pay) + sound_faults(snd)
+        faults = payoff_faults(pay) + sound_faults(snd) + dark_faults(name, os.path.join(out, name + ".footage.json"))
         a, b = (pay or {}).get("after") or {}, (pay or {}).get("before") or {}
         print(f"{'FAIL' if faults else 'ok  '} {name:14s} after {a.get('secs', 0):4.1f} s keep {a.get('keep', 0):.0%} "
               f"share {a.get('share', 0):.0%} luma {a.get('luma', 0):3.0f} | before keep {b.get('keep', 0):.0%} luma {b.get('luma', 0):3.0f}"

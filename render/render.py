@@ -979,7 +979,7 @@ def main():
               f"{col['size'][0]}x{col['size'][1]}{' video' if col.get('video') else ''} -> before + after"
               + (f" + {col['panels'] - 2} process photo(s) from the middle" if col.get("panels", 2) > 2 and "action1" in srcs
                  and srcs["action1"].startswith(os.path.join(work, "collage")) else ""))
-    elif "after" not in srcs and srcs.get("before", "").lower().endswith(ingest.IMAGE_EXT + collage.VIDEO_EXT):
+    elif "after" not in srcs and srcs.get("before", "").lower().endswith(ingest.IMAGE_EXT):
         raise SystemExit(f"missing footage: after in {args.footage} (the before is not a before / after collage)")
     orig = dict(srcs)
     # gallery photos often carry a burned-in BEFORE / AFTER label or a watermark: crop it off (render/labels.py)
@@ -1210,6 +1210,14 @@ def main():
             fb = match.apply(fb, luts.get("before"))
         if a:
             fr = match.apply(fr, luts.get("after"))
+    dim = match.dim_after(fb, fr) if b and a and "after" in report else None
+    if dim:
+        # the one picture the reel sells is darker than the dirty one, past what a grade may lift (run 66, roll "dark")
+        print(f"dark after: highlights {dim['after']} vs the before's {dim['before']} (after every lift) -> crew hint")
+        report["after"].setdefault("warnings", []).append(dict(code="dark_after", message=(
+            "The after came out darker than the before, so the clean job looks dull in the reel. Take the after "
+            "again in the same light as the before (same time of day, sun at your back, surface dry), and tap the "
+            "screen on the cleaned surface before you shoot so the phone exposes for it.")))
     crew_only = False                                   # the only detail in the after is the crew (no close-ups on them)
     if not al["ok"] and a:
         # side-by-side end card (two framings can't share a divider): the after lands filling the card on its own

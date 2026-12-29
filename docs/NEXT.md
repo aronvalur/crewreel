@@ -14,9 +14,10 @@
    footage_cc/real/ (gitignored, never published). Judge: `collage:` / `labels` lines, `registered:` line, in-place clean at
    phone size, light match, `card:` line, `crew in the after`, where the hook, the AFTER peek and the method plate sit.
 2. **Camera roll, round 3** (run 65: screenshots / screen recordings / 2-4 panel collages / label banners; run 67: 2 x 2
-   grids (collage.grid) and before / after VIDEOS (collage.split_video)): (a) a dark after undersells the job: run 66
-   (00:39, no push) claimed the crew hint on the surface, not whole-frame luma — apply its patch
-   (`claude/crewreel-patches/run66-2026-12-29.patch`) if it isn't in (`git log --grep -i dark`); (b) a butted 2 x 2 whose
+   grids (collage.grid) and before / after VIDEOS (collage.split_video)): (a) dark-after hint (run 66, match.dim_after): a dark after whose sky / white
+   trim stays bright escapes it, and the closest honest set (sidingpan .83) is .03 from the gate; judge on a real dim
+   after when one exists; roll_dark's fixture darkens the burned AFTER label too (labels.py misses grey letters): make
+   roll.darker keep the label white, then re-check; (b) a butted 2 x 2 whose
    spots meet with a weak seam isn't seen as a grid (5 / 11 bank jobs in the columns layout): goes through as two wide
    halves; a grid-aware seam test (the same line, to the pixel, in both halves) — judge it against the 9 real 2-panel
    collages, a roofline sits at one height in both halves of a same-spot collage; (c) labels on a white surface (white

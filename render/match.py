@@ -142,6 +142,31 @@ def level(img, to=LEVEL_TO, cap=LEVEL_CAP):
     return lut_for([g] * 3) if g >= 1.06 else None
 
 
+DIM_TOP, DIM_GAP, DIM_RATIO = 200, 25, .80
+
+
+def _levels(img):
+    s = cv2.resize(img, (270, max(2, round(270 * img.shape[0] / img.shape[1]))), interpolation=cv2.INTER_AREA).astype(np.float32)
+    return np.percentile(s @ np.array([.2126, .7152, .0722], np.float32), [50, 75, 98])
+
+
+def dim_after(before, after):
+    """The after shown darker than the before, after every lift we may give it (run 66): the money shot undersells the
+    job and no grade can fix it (an underexposed after needs ~2x light; level / lift_pair stop at +35 %). An exposure
+    slip darkens the whole tone range by one ratio, so it fires only when the after's median, 75th AND 98th percentile
+    all sit at most DIM_RATIO of the before's, its highlights under DIM_TOP and DIM_GAP levels under the before's. One
+    measure alone flags honest pairs: whole-frame luma calls fencehd dark (median 59 vs 132: more lawn, same highlights
+    253 / 250), highlights alone call the real siding pair dark (trim 178 vs 204 at the same mid-tones, 168 / 165).
+    -> dict(before, after) of the two highlight levels, or None."""
+    if before is None or after is None:
+        return None
+    lb, la = _levels(before), _levels(after)
+    pb, pa = float(lb[2]), float(la[2])
+    if pb < 60 or pa >= DIM_TOP or pb - pa < DIM_GAP or np.any(la > DIM_RATIO * lb):
+        return None
+    return dict(before=round(pb), after=round(pa), ratio=[round(float(x), 2) for x in la / np.maximum(lb, 1)])
+
+
 def lift_pair(before, after, before_lut=None, after_lut=None):
     """Lined-up pairs get the same normal exposure (run 43): one lift for both, from the brighter of the two, on top of
     the match. The in-place reveal was the dullest of all layouts: white trim at ~200 on the real siding pair, where the
