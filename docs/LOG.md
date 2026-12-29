@@ -1609,3 +1609,36 @@
   exists as a before / after collage), plus the label banners; each one proven on the bank's real jobs and kept honest by
   a standing sweep. Not an A: still no customer footage; the collage gate rests on "the pair is one picture" because a
   window frame splits too; nothing online.
+
+## 2026-12-29 — run 67 (01:13 "nightly build"; push works)
+- No uploads in the Project. Run 66 (00:39, no push) claimed NEXT #2a (dark-after hint: render.py payoff / worker);
+  its patch wasn't saved by ~03:00, so it's not applied — stayed out of those files.
+- Self-review (fresh container: realbank fetch): went straight at the camera-roll path, because Aron's first real upload
+  is most likely a collage. Weakest, honestly: (1) **a 2 x 2 grid (a collage app's "4 photos") came out with a "before"
+  that was two photos stacked with the gutter between them** (proved with a probe: panels() split the halves only one
+  way); (2) a before / after VIDEO (CapCut's stacked or side-by-side export) as the only upload was refused; (3) a
+  butted grid with weak seams isn't detected (left, NEXT #2b).
+- Shipped:
+  - **collage.grid**: a 2 x 2 is four photos. The cross line is looked for only near where the picture shows it
+    (`_cut_near`), so a window frame 17 % away no longer wins. Cells pair by burned BEFORE / AFTER, else `likeness`
+    (edge strength + signed edges, best shift <= 8 %), else the single most alike pair, else top = before. The reel uses
+    the pair that lines up best; the log says which cells and why. Measured on 11 real jobs cut into two spots, both
+    layouts: no likeness decision wrong; stucco / picket fence fall to the convention (their labels fix them).
+  - **collage.split_video**: a stacked or side-by-side before / after video is cut into its two clips (divider on the
+    median of 7 frames; sound, 10-bit and colour tags kept). The side-by-side siding video even registers and is
+    cleaned in place, like the original clips.
+  - **collage._trim**: the soft residue of a gutter is shaved off each half (a 12 px white strip stayed on one half of a
+    test video). All 5 existing collage reels re-rendered: same dividers, audits pass.
+  - roll.py: collage_grid_rows / _cols / _labels, collage_vidstack / _vidside; the job form copy is unchanged (a grid or a
+    video goes in Before like a collage).
+- Frames looked at: grid_cols — the hook is one curtain photo (was two stacked), AFTER peek and end tiles single photos;
+  grid_rows — walkway before / after of the same spot; vidstack — no white strip, clean BEFORE / AFTER cards.
+- Self-check notes: (a) ~40 min: edge-strength likeness was confidently wrong on the picket fence; adding signed edges
+  and a "one clear pair" fallback beat tuning a threshold; (b) ~1 h 35: grids done and pushed; picked videos next over
+  butted-grid seams, because a butted weak seam falls back to an acceptable reel while a video was refused outright.
+- Tests: test_collage 31 passed (+13: grids synthetic / labels / split_sources / real bank 2-panel not grids / 10 real
+  job grids; videos split / not split); collage + labels + screenshot + ingest + noprocess 77 passed. `roll.py audit`
+  on 10 collage reels all pass (-14.1..-14.3 LUFS, -2.2..-2.5 dBTP). Full suite not run. 0 ElevenLabs credits.
+- Grade: A- (same as run 65). Two more ways a crew's first upload broke or was refused are fixed and measured on real
+  jobs; honest limits written down (butted weak-seam grids, white-surface labels, flat / repetitive surfaces without
+  labels). Not an A: still no customer footage, nothing online.

@@ -5,7 +5,7 @@
    real_bank` (probes every rendered reel's text exits on its real params). **For anything that touches loading, ingest,
    labels or the pair: also the camera-roll sweep** (`roll.py make`, `roll.py render`, `roll.py audit`: WhatsApp, gallery
    screenshots dark / light, screen recording, mixed orientation, tiny, PNG, EXIF-sideways, underexposed, burned text,
-   Instagram square, and collages as the only picture). Compare hook frames at full size, not only on contact sheets. Before
+   Instagram square, collages as the only picture, 2 x 2 grids, before / after videos). Compare hook frames at full size, not only on contact sheets. Before
    building a "fix", check the log. Fresh container: `pip install --break-system-packages -r requirements.txt pytest-xdist`,
    then `realbank.py fetch` (~4 min; drive / stucco now cut at their measured dividers).
 1. Real footage (NEEDS_ARON #1): **every run, check the Project "Software" uploads** (Projects tool, project_info
@@ -13,18 +13,16 @@
    before / after collage** (since run 65 a collage alone makes a reel); render them with the job's template into
    footage_cc/real/ (gitignored, never published). Judge: `collage:` / `labels` lines, `registered:` line, in-place clean at
    phone size, light match, `card:` line, `crew in the after`, where the hook, the AFTER peek and the method plate sit.
-2. **Camera roll, round 2** (run 65 shipped screen_box / screen recordings / collage split / label banners): (a) a dark
-   after undersells the job (roll_dark: after luma 105 vs before 146; the +35 % lift cap stays): at least a crew hint
-   ("the after looks darker than the before: retake it dry, in the same light") from the worker, like the not-lined-up
-   hint. NOT on whole-frame luma: fencehd's honest after reads 115 vs 151 (more lawn in its framing); compare the surface
-   itself (the registered / matched region, or the card's subject) or don't warn;
-   (b) 2 x 2 grids and diagonal-split collages (collage.panels handles 2-4 panels in a row only); judge a real before |
-   during | after strip; (c) the collage split for a pair of CLIPS stitched side by side (a CapCut before / after video);
-   (d) ingest.notch shaves a partial flat black bar on PROCESS photos only (run 65); on before / afters it would also
-   trim windowshd's before top (101 px) and the siding after's bottom (52 px): judge on the whole bank incl. registration
-   before turning it on for pairs; photo_detail's close still reads the untrimmed photo; (e) a Facebook post screenshot works (run 65, roll_fbpost: the photo is the longest run);
-   an Instagram post screenshot (square photo, carousel dots) and a post photo narrower than the screen are untested; (f) a WhatsApp 16:9 photo (1600 x 900) takes the framed card path: decided, but check a
-   real one at phone size.
+2. **Camera roll, round 3** (run 65: screenshots / screen recordings / 2-4 panel collages / label banners; run 67: 2 x 2
+   grids (collage.grid) and before / after VIDEOS (collage.split_video)): (a) a dark after undersells the job: run 66
+   (00:39, no push) claimed the crew hint on the surface, not whole-frame luma — apply its patch
+   (`claude/crewreel-patches/run66-2026-12-29.patch`) if it isn't in (`git log --grep -i dark`); (b) a butted 2 x 2 whose
+   spots meet with a weak seam isn't seen as a grid (5 / 11 bank jobs in the columns layout): goes through as two wide
+   halves; a grid-aware seam test (the same line, to the pixel, in both halves) — judge it against the 9 real 2-panel
+   collages, a roofline sits at one height in both halves of a same-spot collage; (c) labels on a white surface (white
+   text, thin black stroke) aren't read (labels.find); (d) diagonal-split collages; 2 x 3 grids; a video's 3-panel strip;
+   (e) ingest.notch on before / afters, judged on the whole bank incl. registration; (f) an Instagram post screenshot
+   (square photo, carousel dots); (g) a WhatsApp 16:9 photo at phone size.
 3. **Heads, round 3** (run 63: M.headroom / still.view(heads) / focus.headroom / people_cut legs; run 64: the hook's
    before push on every template + the AFTER peek card): (a) deck / windows hooks with an in-place teaser still push at
    fy .5: pass the headroom'd fy into teaser() / panePass; the stacked hook's peek (P.peekWide) has no head rule; (b)

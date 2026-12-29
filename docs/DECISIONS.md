@@ -1036,3 +1036,12 @@ Every run reads this file and follows it. Reverse a decision only with a written
   jobs in the columns layout) and goes through as a two-panel collage of two wide halves; labels on a white surface
   (white text, thin black stroke) aren't read by labels.find. Grids other than 2 x 2 (2 x 3) are not handled.
 - 0 credits.
+- **A before / after VIDEO as the only upload is cut into its two clips** (collage.split_video; run 67): CapCut /
+  InShot exports and reels saved off the crew's page put both clips in one frame (stacked 9:16 or side by side). The
+  divider is read on the per-pixel median of 7 frames (the gutter stays, what moves blurs out), two panels only; each
+  half is cut out of the whole clip with ffmpeg (x264 crf 14, 10-bit kept, colour tags copied, sound copied to both).
+  Same gate as photos: only when the job has no after (or the same file twice). A video that doesn't split stops
+  render.py with the same "not a before / after collage" message.
+- **A gutter's soft residue is shaved off each half** (collage._trim, every split): flat lines on a half's inner edge,
+  up to 4 % + the one soft line after them. A scaled / chroma-subsampled gutter was read as a bare seam at one edge and
+  the other half kept a 12 px white strip.
