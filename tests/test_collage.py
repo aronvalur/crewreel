@@ -116,3 +116,105 @@ def test_real_two_photo_collages_stay_two_panels():
     for k in REAL:
         got = collage.panels(np.asarray(Image.open(os.path.join(RAW, k + ".jpg")).convert("RGB")))
         assert got and len(got[1]) == 2, k
+
+
+# ---- run 67: 2 x 2 grids (two before / afters of one job in one picture) ----
+
+def spot(seed, w=500, h=500):
+    """A made-up spot of a job: a textured wall with a few hard-edged shapes (windows, a door) where they are."""
+    r = np.random.default_rng(seed)
+    a = scene(w, h, seed).astype(np.int16) + r.integers(-50, 50, 3)     # each spot in its own light
+    for _ in range(6):
+        x0, y0 = r.integers(0, w - 80), r.integers(0, h - 80)
+        a[y0:y0 + r.integers(40, 160), x0:x0 + r.integers(40, 160)] = r.integers(0, 255, 3)
+    return np.clip(a, 0, 255).astype(np.uint8)
+
+
+def cleaned(a, dx=4):
+    """The same spot after the wash: brighter, less yellow, framed a few px off."""
+    b = np.roll(a.astype(np.int16), dx, axis=1) + np.array([45, 40, 25])
+    return np.clip(b, 0, 255).astype(np.uint8)
+
+
+def grid4(cells, gutter=10, fill=255):
+    h, w = cells[0].shape[:2]
+    gv = np.full((h, gutter, 3), fill, np.uint8)
+    rows = [np.concatenate([cells[0], gv, cells[1]], 1), np.concatenate([cells[2], gv, cells[3]], 1)]
+    return np.concatenate([rows[0], np.full((gutter, rows[0].shape[1], 3), fill, np.uint8), rows[1]], 0)
+
+
+@pytest.mark.parametrize("layout,gutter", [("rows", 10), ("cols", 10), ("rows", 0), ("cols", 0)])
+def test_a_grid_is_four_photos_and_pairs_the_same_spots(layout, gutter):
+    """Run 67: a 2 x 2 went through as two halves, each two photos stacked with the gutter between them."""
+    b1, b2 = spot(21), spot(22)
+    a1, a2 = cleaned(b1), cleaned(b2, -3)
+    cells = [b1, a1, b2, a2] if layout == "rows" else [b1, b2, a1, a2]
+    g = collage.grid(grid4(cells, gutter, 0 if gutter == 0 else 255))
+    assert g and g["by"] == layout and g["how"] == "likeness", g and (g["by"], g["how"], g.get("score"))
+    for c in g["cells"]:
+        assert 480 <= c.shape[0] <= 500 and 480 <= c.shape[1] <= 500           # one photo each, gutter shaved
+    b, a = g["pairs"][0]
+    assert {b, a} in ({0, 1}, {2, 3}) if layout == "rows" else {b, a} in ({0, 2}, {1, 3})
+    assert b < a                                                           # left / top = before
+
+
+def test_a_grid_with_no_clear_pairing_still_gives_one_photo_per_slot():
+    cells = [spot(s) for s in (31, 32, 33, 34)]                           # four unrelated photos
+    g = collage.grid(grid4(cells))
+    assert g and g["how"] in ("one pair", "convention")
+    b, a = g["pairs"][0]
+    assert b < a and ({b, a} in ({0, 1}, {2, 3}) if g["by"] == "rows" else {b, a} in ({0, 2}, {1, 3}))
+    if g["how"] == "convention":
+        assert g["by"] == "cols"                                          # top = before
+
+
+@pytest.mark.skipif(not __import__("shutil").which("tesseract"), reason="no tesseract")
+def test_burned_labels_decide_a_grid():
+    from PIL import ImageDraw, ImageFont
+    try:
+        f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 60)
+    except OSError:
+        pytest.skip("no font")
+    cells = [spot(s) for s in (41, 42, 43, 44)]                           # nothing lines up: only the words say
+    words = ["BEFORE", "AFTER", "BEFORE", "AFTER"]
+    out = []
+    for c, w in zip(cells, words):
+        im = Image.fromarray(c)
+        ImageDraw.Draw(im).text((20, 410), w, fill=(255, 255, 255), font=f, stroke_width=3, stroke_fill=(0, 0, 0))
+        out.append(np.asarray(im))
+    g = collage.grid(grid4(out))
+    assert g and g["how"] == "labels" and g["by"] == "rows"
+
+
+def test_split_sources_of_a_grid_gives_one_photo_per_slot(tmp_path):
+    b1, b2 = spot(51), spot(52)
+    c = grid4([b1, cleaned(b1), b2, cleaned(b2)])
+    p = tmp_path / "before.jpg"
+    Image.fromarray(c).save(p, quality=92)
+    out, info = collage.split_sources({"before": str(p)}, str(tmp_path / "c"))
+    assert info["grid"] == "rows" and info["panels"] == 4 and "action1" not in out
+    for n in ("before", "after"):
+        assert max(Image.open(out[n]).size) <= 500
+
+
+@pytest.mark.skipif(not os.path.isdir(RAW), reason="real bank not fetched")
+def test_real_two_photo_collages_and_photos_are_not_grids():
+    for k in list(REAL) + PLAIN:
+        assert collage.grid(np.asarray(Image.open(os.path.join(RAW, k + ".jpg")).convert("RGB"))) is None, k
+
+
+BANK = os.path.join(ROOT, "footage_cc", "bank")
+
+
+@pytest.mark.skipif(not os.path.isdir(os.path.join(BANK, "drivehd")), reason="real bank not fetched")
+@pytest.mark.parametrize("job", ["drivehd", "roofhd", "windowshd", "deckhd", "door"])
+@pytest.mark.parametrize("layout", ["rows", "cols"])
+def test_real_jobs_in_a_grid_pair_up_right(job, layout):
+    """Two spots of one real job (its left / right 45 %), before and after, in a collage app's 2 x 2 with a gutter:
+    the reel's pair is a before and the after of the SAME spot (or, when it can't tell, the stated convention)."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import roll
+    b1, a1, b2, a2 = roll.two_spots(job)
+    cells = [b1, a1, b2, a2] if layout == "rows" else [b1, b2, a1, a2]
+    g = collage.grid(np.asarray(roll.grid4(cells, 10, side=1400)))
+    assert g and g["by"] == layout, g and (g["by"], g["how"], g.get("score"))

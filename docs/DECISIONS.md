@@ -1013,3 +1013,26 @@ Every run reads this file and follows it. Reverse a decision only with a written
   job, and the fix is the crew's hint, not a stronger edit.
 - **Bank**: drive / stucco are cut at their measured dividers (477 / 484 px); the middle cut left a strip of the after
   in the before. `scripts/roll.py make && roll.py render` is the camera-roll sweep (roll_* + collage_* sets).
+
+## Run 67 (2026-12-29): a 2 x 2 collage is four photos, not two
+- **Found**: a 2 x 2 grid (two before / afters of one job in one picture, a collage app's default "4 photos") went
+  through collage.panels as two halves; each half was two photos stacked with the gutter between them, so the reel's
+  "before" was two pictures. Now collage.grid() runs first: a grid = the first divider, and both halves cut the other
+  way at the same line (within 3 %). That cross line is looked for in a strip of +-25 % around where the whole picture
+  (or either half) shows it (`_cut_near`), so a window frame or a roofline elsewhere in a cell can't win.
+- **Which cells pair up**, in order: (1) BEFORE / AFTER burned on the cells (labels.find per cell; all four must say,
+  rows or columns); (2) `likeness` (mean of two blurred-edge correlations at the best shift <= 8 %: edge strength, and
+  signed x / y edges) summed per pairing, when one pairing wins by >= .25 (GRID_SURE); (3) else the single most alike
+  pair when it beats the other pairing's best by >= .05 (GRID_ONE); (4) else the stacked convention, top = before
+  (6 of the bank's 9 real collages are stacked). Inside a pair, left / top = before.
+- **The reel uses ONE pair: the one that lines up best** (likeness), because that is the one that can be cleaned in
+  place. The other pair is not used (no multi-pair reel; a second after is not a process photo). The render log says
+  which cells were used and how the pairing was decided.
+- **Measured** on 11 real bank jobs, each cut into two spots (left / right 45 %), both layouts, with a gutter: every
+  likeness-decided pairing right; the misses are a stucco wall and a picket fence (every spot looks like every other),
+  which fall to the convention, and their labels fix them when the crew's app burned BEFORE / AFTER on. Strength-only
+  likeness was confidently wrong on the fence (pickets repeat); signed-only on a driveway (dark joints turn light).
+- **Limits, left**: a butted 2 x 2 (no gutter) whose two spots meet with a weak seam isn't seen as a grid (5 of the 11
+  jobs in the columns layout) and goes through as a two-panel collage of two wide halves; labels on a white surface
+  (white text, thin black stroke) aren't read by labels.find. Grids other than 2 x 2 (2 x 3) are not handled.
+- 0 credits.

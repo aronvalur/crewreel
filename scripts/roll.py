@@ -7,7 +7,8 @@ BEFORE / AFTER already burned in. Each variant is derived from a fetched bank se
 footage_cc/bank/roll_<name>/ (gitignored; testing only, never published) and rendered with its template.
 
 usage:
-  python scripts/roll.py make            # derive every roll_* set + collage_* (a collage as the only picture)
+  python scripts/roll.py make            # derive every roll_* set + collage_* (a collage as the only picture;
+                                         # collage_grid_*: two spots of one job in a 2 x 2, run 67)
   python scripts/roll.py render [name]   # render (realbank.render: sheet + log lines) roll_* sets
   python scripts/roll.py audit [name]    # realbank's payoff + sound audit on them
 """
@@ -142,6 +143,37 @@ def insta_collage(*ims, side=1080, gutter=8):
     return c
 
 
+def grid4(cells, gutter=10, color=(255, 255, 255), side=2048, words=None):
+    """A 2 x 2 collage app grid (TL, TR, BL, BR), each cell cover-cropped to one size, `gutter` px between (0 = butted);
+    `words` burns a label on each cell after the crop (as the collage app does)."""
+    cw = (side - gutter) // 2
+    ch = cw                                                # a collage app's square cells
+    c = Image.new("RGB", (cw * 2 + gutter, ch * 2 + gutter), color)
+    for i, im in enumerate(cells):
+        k = max(cw / im.width, ch / im.height)
+        r = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+        x0, y0 = (r.width - cw) // 2, (r.height - ch) // 2
+        cell = r.crop((x0, y0, x0 + cw, y0 + ch))
+        c.paste(burn(cell, words[i]) if words else cell, ((i % 2) * (cw + gutter), (i // 2) * (ch + gutter)))
+    return c
+
+
+def two_spots(src):
+    """A job's before / after as two spots of it: its left and right 45 % (a gap between, so two cells side by side
+    don't join up into the original photo) -> (b1, a1, b2, a2)."""
+    b, a = (Image.open(os.path.join(BANK, src, n + ".jpg")).convert("RGB") for n in ("before", "after"))
+    L = lambda im: im.crop((0, 0, round(im.width * .45), im.height))
+    R = lambda im: im.crop((round(im.width * .55), 0, im.width, im.height))
+    return L(b), L(a), R(b), R(a)
+
+
+# run 67: two before / afters of one job in a 2 x 2 grid (collage.grid): name -> (bank set, template, layout, gutter,
+# burn labels). rows = [b1 a1 / b2 a2], cols = [b1 b2 / a1 a2]
+GRID = {"grid_rows": ("drivehd", "driveway", "rows", 10, False),
+        "grid_cols": ("windowshd", "windows", "cols", 0, False),
+        "grid_labels": ("roofhd", "roof", "rows", 12, True)}
+
+
 def darker(im, k=.45):
     a = np.asarray(im).astype(np.float32) / 255
     return Image.fromarray((np.clip(a ** 1.6 * k / .45 * .6, 0, 1) * 255).astype(np.uint8))
@@ -210,6 +242,18 @@ def make():
     insta_collage(*(Image.open(os.path.join(s, n + ".jpg")).convert("RGB") for n in ("before", "action2", "after"))).save(
         os.path.join(d, "before.jpg"), quality=78)
     print("made", d)
+    for name, (src, tpl, lay, gut, lab) in GRID.items():
+        d = os.path.join(BANK, "collage_" + name)
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        b1, a1, b2, a2 = two_spots(src)
+        cells = [b1, a1, b2, a2] if lay == "rows" else [b1, b2, a1, a2]
+        w = ["BEFORE", "AFTER"] * 2 if lay == "rows" else ["BEFORE"] * 2 + ["AFTER"] * 2
+        grid4(cells, gut, words=w if lab else None).save(os.path.join(d, "before.jpg"), quality=85)
+        for f in sorted(os.listdir(os.path.join(BANK, src))):
+            if f.startswith("action"):
+                shutil.copy(os.path.join(BANK, src, f), d)
+        print("made", d, sorted(os.listdir(d)))
     for name, (raw, tpl, steps) in COLLAGE.items():
         d = os.path.join(BANK, name)
         shutil.rmtree(d, ignore_errors=True)
@@ -226,6 +270,9 @@ def register():
     rb.SETS["collage_three"] = ("house-wash", {})
     for name, (raw, tpl, steps) in COLLAGE.items():
         rb.SETS[name] = (tpl, {})
+    for name, (src, tpl, *_r) in GRID.items():
+        rb.SETS["collage_" + name] = (tpl, {})
+    rb.SURFACE.update({"collage_grid_rows": "walkway"})
     for name, (src, tpl, *_r) in V.items():
         rb.SETS["roll_" + name] = (tpl, {})
         if name in SURFACE:
@@ -236,5 +283,6 @@ def register():
 if __name__ == "__main__":
     register()
     cmd = sys.argv[1]
-    names = [n if n in COLLAGE or n in ("collage_insta", "collage_three") else "roll_" + n.removeprefix("roll_") for n in sys.argv[2:]] or ["roll_" + n for n in V] + list(COLLAGE) + ["collage_insta", "collage_three"]
+    grids = ["collage_" + n for n in GRID]
+    names = [n if n in COLLAGE or n in grids or n in ("collage_insta", "collage_three") else "roll_" + n.removeprefix("roll_") for n in sys.argv[2:]] or ["roll_" + n for n in V] + list(COLLAGE) + ["collage_insta", "collage_three"] + grids
     {"make": make, "render": lambda: rb.render(names), "audit": lambda: rb.audit(names)}[cmd]()
