@@ -174,6 +174,11 @@ GRID = {"grid_rows": ("drivehd", "driveway", "rows", 10, False),
         "grid_labels": ("roofhd", "roof", "rows", 12, True)}
 
 
+VIDEO = {"collage_vidstack": "[0:v]scale=-2:960,crop=1080:960[t];[1:v]scale=-2:960,crop=1080:960[b];"
+                            "color=white:s=1080x8:d=7[g];[t][g][b]vstack=3",
+         "collage_vidside": "[0:v]scale=960:540[l];[1:v]scale=960:540[r];[l][r]hstack"}
+
+
 def darker(im, k=.45):
     a = np.asarray(im).astype(np.float32) / 255
     return Image.fromarray((np.clip(a ** 1.6 * k / .45 * .6, 0, 1) * 255).astype(np.uint8))
@@ -254,6 +259,20 @@ def make():
             if f.startswith("action"):
                 shutil.copy(os.path.join(BANK, src, f), d)
         print("made", d, sorted(os.listdir(d)))
+    # run 67: the siding clips as ONE before / after video (CapCut-style): stacked 9:16 with a white bar, and side by side
+    import subprocess
+    s = os.path.join(BANK, "sidingvid1080")
+    for name, fc in VIDEO.items():
+        d = os.path.join(BANK, name)
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", os.path.join(s, "before.mp4"), "-i", os.path.join(s, "after.mp4"),
+                        "-filter_complex", fc, "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                        "-an", os.path.join(d, "before.mp4")], check=True)
+        for f in sorted(os.listdir(s)):
+            if f.startswith("action"):
+                shutil.copy(os.path.join(s, f), d)
+        print("made", d, sorted(os.listdir(d)))
     for name, (raw, tpl, steps) in COLLAGE.items():
         d = os.path.join(BANK, name)
         shutil.rmtree(d, ignore_errors=True)
@@ -272,6 +291,8 @@ def register():
         rb.SETS[name] = (tpl, {})
     for name, (src, tpl, *_r) in GRID.items():
         rb.SETS["collage_" + name] = (tpl, {})
+    for name in VIDEO:
+        rb.SETS[name] = ("house-wash", {})
     rb.SURFACE.update({"collage_grid_rows": "walkway"})
     for name, (src, tpl, *_r) in V.items():
         rb.SETS["roll_" + name] = (tpl, {})
@@ -283,6 +304,6 @@ def register():
 if __name__ == "__main__":
     register()
     cmd = sys.argv[1]
-    grids = ["collage_" + n for n in GRID]
+    grids = ["collage_" + n for n in GRID] + list(VIDEO)
     names = [n if n in COLLAGE or n in grids or n in ("collage_insta", "collage_three") else "roll_" + n.removeprefix("roll_") for n in sys.argv[2:]] or ["roll_" + n for n in V] + list(COLLAGE) + ["collage_insta", "collage_three"] + grids
     {"make": make, "render": lambda: rb.render(names), "audit": lambda: rb.audit(names)}[cmd]()

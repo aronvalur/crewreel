@@ -976,10 +976,10 @@ def main():
               "lines up best; the other pair is not used")
     elif col:
         print(f"collage: split {'side by side' if col['side'] == 'v' else 'stacked'} at {col['at']} px of "
-              f"{col['size'][0]}x{col['size'][1]} -> before + after"
+              f"{col['size'][0]}x{col['size'][1]}{' video' if col.get('video') else ''} -> before + after"
               + (f" + {col['panels'] - 2} process photo(s) from the middle" if col.get("panels", 2) > 2 and "action1" in srcs
                  and srcs["action1"].startswith(os.path.join(work, "collage")) else ""))
-    elif "after" not in srcs and srcs.get("before", "").lower().endswith(ingest.IMAGE_EXT):
+    elif "after" not in srcs and srcs.get("before", "").lower().endswith(ingest.IMAGE_EXT + collage.VIDEO_EXT):
         raise SystemExit(f"missing footage: after in {args.footage} (the before is not a before / after collage)")
     orig = dict(srcs)
     # gallery photos often carry a burned-in BEFORE / AFTER label or a watermark: crop it off (render/labels.py)

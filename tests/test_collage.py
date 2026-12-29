@@ -218,3 +218,33 @@ def test_real_jobs_in_a_grid_pair_up_right(job, layout):
     cells = [b1, a1, b2, a2] if layout == "rows" else [b1, b2, a1, a2]
     g = collage.grid(np.asarray(roll.grid4(cells, 10, side=1400)))
     assert g and g["by"] == layout, g and (g["by"], g["how"], g.get("score"))
+
+
+# ---- run 67: a before / after VIDEO (CapCut-style, two clips in one frame) ----
+
+def _ff(*a):
+    import subprocess
+    subprocess.run(["ffmpeg", "-y", "-v", "error", *a], check=True)
+
+
+def test_a_side_by_side_video_is_cut_into_its_two_clips(tmp_path):
+    p = str(tmp_path / "before.mp4")
+    _ff("-f", "lavfi", "-i", "life=s=480x540:r=15:ratio=.5:mold=8:life_color=0xcc8844:death_color=0x223344,format=yuv420p", "-f", "lavfi", "-i", "testsrc2=s=480x540:r=15",
+        "-filter_complex", "color=white:s=12x540:r=15[g];[0:v][g][1:v]hstack=3", "-t", "2", "-pix_fmt", "yuv420p", p)
+    out, info = collage.split_sources({"before": p}, str(tmp_path / "c"))
+    assert info and info["video"] and info["side"] == "v" and abs(info["at"] - 486) <= 8
+    import ingest
+    for n in ("before", "after"):
+        i = ingest.probe(out[n])
+        assert out[n].endswith(n + ".mp4") and 440 <= i["width"] <= 480 and i["height"] == 540 and i["duration"] > 1.5
+
+
+def test_an_ordinary_video_is_not_cut(tmp_path):
+    p = str(tmp_path / "before.mp4")
+    _ff("-f", "lavfi", "-i", "mandelbrot=s=960x540:r=15", "-t", "2", "-pix_fmt", "yuv420p", p)
+    out, info = collage.split_sources({"before": p}, str(tmp_path / "c"))
+    assert info is None and out == {"before": p}
+    other = str(tmp_path / "after.mp4")
+    _ff("-f", "lavfi", "-i", "testsrc2=s=960x540:r=15", "-t", "1", "-pix_fmt", "yuv420p", other)
+    out, info = collage.split_sources({"before": p, "after": other}, str(tmp_path / "d"))
+    assert info is None                                               # a real pair of clips: never touched

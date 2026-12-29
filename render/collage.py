@@ -91,8 +91,28 @@ def split(a, margin=.006, axes=(0, 1)):
     if i0 < HALF_MIN * n or n - j0 < HALF_MIN * n:
         return None
     if side == "v":
-        return a[:, :i0], a[:, j0:]
-    return a[:i0], a[j0:]
+        return _trim(a[:, :i0], 1, -1), _trim(a[:, j0:], 1, 0)
+    return _trim(a[:i0], 0, -1), _trim(a[j0:], 0, 0)
+
+
+def _trim(p, axis, edge, most=.04):
+    """Shave what is left of a gutter on a half's inner edge (`edge` 0: first line, -1: last; axis 1: columns, 0: rows):
+    lines that are one flat level. Run 67: a video's gutter, softened by scaling and chroma subsampling, was read as a
+    bare seam at one side of it and the other half kept a 12 px white strip."""
+    n = p.shape[axis]
+    g = cv2.cvtColor(np.ascontiguousarray(p), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    k = 0
+    while k < most * n:
+        i = k if edge == 0 else n - 1 - k
+        line = g[:, i] if axis == 1 else g[i]
+        if np.mean(np.abs(line - np.median(line)) <= 10) < FULL:
+            break
+        k += 1
+    if not k:
+        return p
+    k += 1 if k < most * n else 0                 # and the soft line the flat run fades out through
+    sl = slice(k, None) if edge == 0 else slice(None, n - k)
+    return p[:, sl] if axis == 1 else p[sl]
 
 
 GRID_AGREE = .03       # a grid's cross gutter: both halves split the other way within 3 % of the same line
@@ -256,13 +276,80 @@ def _same(p, q):
         return False
 
 
+VIDEO_EXT = (".mp4", ".mov", ".m4v", ".webm")
+
+
+def video_still(path, n=7, width=960):
+    """The per-pixel median of n frames spread over a clip, at `width` px (display orientation): the picture that
+    stays put. A side-by-side before / after video's gutter or seam stays, what moves in each half blurs out."""
+    import subprocess, ingest
+    info = ingest.probe(path)
+    w, h = info["width"], info["height"]
+    if not w or not h or info["duration"] <= 0:
+        return None, info
+    ow = min(width, w)
+    oh = max(2, round(h * ow / w / 2) * 2)
+    fps = n / max(info["duration"], .1)
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={fps:.4f},scale={ow}:{oh}", "-frames:v", str(n),
+                        "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
+    k = len(r.stdout) // (ow * oh * 3)
+    if not k:
+        return None, info
+    fr = np.frombuffer(r.stdout[:k * ow * oh * 3], np.uint8).reshape(k, oh, ow, 3)
+    return np.median(fr, axis=0).astype(np.uint8), info
+
+
+def split_video(path, out_dir):
+    """A side-by-side (or stacked) before / after VIDEO (a CapCut / InShot export, or a reel saved off the crew's own
+    page) -> {"before": clip, "after": clip, "side", "at", "size"} or None. Run 67. Two panels only: the divider is
+    read on the clip's median still, then each half is cut out of the whole clip (sound kept on both)."""
+    import subprocess
+    still, info = video_still(path)
+    if still is None:
+        return None
+    d = divider(still)
+    halves = split(still)
+    if not d or not halves:
+        return None
+    k = info["width"] / still.shape[1]
+    W, H = info["width"], info["height"]
+    os.makedirs(out_dir, exist_ok=True)
+    if d[0] == "v":
+        bw, aw = halves[0].shape[1], halves[1].shape[1]
+        boxes = {"before": (round(bw * k), H, 0, 0), "after": (round(aw * k), H, round((still.shape[1] - aw) * k), 0)}
+    else:
+        bh, ah = halves[0].shape[0], halves[1].shape[0]
+        boxes = {"before": (W, round(bh * k), 0, 0), "after": (W, round(ah * k), 0, round((still.shape[0] - ah) * k))}
+    tags = []
+    for flag, key in (("-color_primaries", "primaries"), ("-color_trc", "trc"), ("-colorspace", "matrix")):
+        if info.get(key):
+            tags += [flag, info[key]]
+    ten = "10" in (info.get("pix_fmt") or "")
+    out = dict(side=d[0], at=round((d[1] + d[2]) / 2 * k), size=(W, H))
+    for n, (cw, ch, x, y) in boxes.items():
+        cw, ch = cw - cw % 2, ch - ch % 2
+        out[n] = os.path.join(out_dir, n + ".mp4")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", path, "-vf", f"crop={cw}:{ch}:{x}:{y}", "-c:v", "libx264",
+                        "-crf", "14", "-preset", "veryfast", "-pix_fmt", "yuv420p10le" if ten else "yuv420p", *tags,
+                        "-c:a", "copy", out[n]], check=True)
+    return out
+
+
 def split_sources(srcs, out_dir, image_ext=(".jpg", ".jpeg", ".png", ".webp", ".heic")):
     """srcs {name: path} -> (srcs, info). When the pair is ONE picture — a photo as the before with no after, or the same
     file in both slots — and it splits as a collage, its halves become before.png / after.png (lossless) in out_dir.
     Only then: an ordinary photo is never cut (a window's frame is a full-height straight edge too). info is None or
     {"side": "v" | "h", "at": px, "size": (w, h)}."""
     b, a = srcs.get("before"), srcs.get("after")
-    if not b or not b.lower().endswith(image_ext) or (a and not _same(b, a)):
+    if not b or (a and not _same(b, a)):
+        return srcs, None
+    if b.lower().endswith(VIDEO_EXT):
+        got = split_video(b, out_dir)
+        if not got:
+            return srcs, None
+        out = dict(srcs, before=got.pop("before"), after=got.pop("after"))
+        return out, dict(got, panels=2, video=True)
+    if not b.lower().endswith(image_ext):
         return srcs, None
     import color
     from PIL import Image
