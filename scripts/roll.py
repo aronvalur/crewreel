@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import realbank as rb
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "render"))
 
 BANK = os.path.join(rb.CC, "bank")
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -180,8 +181,34 @@ VIDEO = {"collage_vidstack": "[0:v]scale=-2:960,crop=1080:960[t];[1:v]scale=-2:9
 
 
 def darker(im, k=.45):
-    a = np.asarray(im).astype(np.float32) / 255
-    return Image.fromarray((np.clip(a ** 1.6 * k / .45 * .6, 0, 1) * 255).astype(np.uint8))
+    """An underexposed after: the whole tone range down one exposure slip. A BEFORE / AFTER label burned onto the
+    photo stays white (run 68): an app stamps it on after the shot, so a dim photo still carries white letters. Run 66's
+    fixture darkened the letters to grey too, which labels.find doesn't read, so roll_dark kept its AFTER in the reel."""
+    src = np.asarray(im.convert("RGB"))
+    a = src.astype(np.float32) / 255
+    out = np.clip(a ** 1.6 * k / .45 * .6, 0, 1)
+    return Image.fromarray((burned_back(src, out) * 255).astype(np.uint8))
+
+
+def burned_back(src, out):
+    """out (0-1 float) with the white letters of src's burned labels put back: inside each label's text box (padded by
+    an eighth of its height; a third reached the collage gutter next to stuccohd's AFTER and stamped a white bar on it,
+    which dropped the OCR to 71), a pixel's share of the original rises with its whiteness (V 150 -> 205, low
+    saturation: labels.find's own white test), so the letters and their soft edges come back and the photo behind them
+    stays dim."""
+    import labels
+    out = out.copy()
+    h, w = src.shape[:2]
+    for hit in labels.find(src):
+        x, y, bw, bh = hit["text_box"]
+        p = max(2, round(bh / 8))
+        x0, y0, x1, y1 = max(0, x - p), max(0, y - p), min(w, x + bw + p), min(h, y + bh + p)
+        s = src[y0:y1, x0:x1].astype(np.float32)
+        v, lo = s.max(2), s.min(2)
+        sat = (v - lo) / np.maximum(v, 1) * 255
+        al = (np.clip((v - 150) / 55, 0, 1) * (sat < 60))[..., None]
+        out[y0:y1, x0:x1] = al * s / 255 + (1 - al) * out[y0:y1, x0:x1]
+    return out
 
 
 # name -> (bank set it comes from, template, {file: transform}); a missing transform copies the file as it is

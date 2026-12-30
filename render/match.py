@@ -142,7 +142,15 @@ def level(img, to=LEVEL_TO, cap=LEVEL_CAP):
     return lut_for([g] * 3) if g >= 1.06 else None
 
 
-DIM_TOP, DIM_GAP, DIM_RATIO = 200, 25, .80
+DIM_TOP, DIM_GAP = 200, 25
+# the most the after's median / 75th / 98th percentile may be of the before's (run 68; run 66 had .80 for all three).
+# One exposure slip darkens every tone by one ratio, but level()'s gamma lifts the mid-tones more than the highlights,
+# so after the lift the slip shows as a ramp: roll_dark (its burned AFTER kept white, as an app stamps it) measures
+# .86 / .81 / .74 in render space and escaped the flat .80. Every honest bank / roll / collage set with highlights
+# under .80 has its 75th at 1.04 or above (roof, roofhd, collage_grid_labels: a brighter wall, a duller sky). The honest
+# siding clips (sidingvid / sidingvid1080 / collage_vidside, .86 / .84 / .83) sit closest: the 75th's .83 keeps them out on
+# a second measure, not on the highlights alone.
+DIM_RATIO = np.array([.90, .83, .80])
 
 
 def _levels(img):
@@ -154,8 +162,8 @@ def dim_after(before, after):
     """The after shown darker than the before, after every lift we may give it (run 66): the money shot undersells the
     job and no grade can fix it (an underexposed after needs ~2x light; level / lift_pair stop at +35 %). An exposure
     slip darkens the whole tone range by one ratio, so it fires only when the after's median, 75th AND 98th percentile
-    all sit at most DIM_RATIO of the before's, its highlights under DIM_TOP and DIM_GAP levels under the before's. One
-    measure alone flags honest pairs: whole-frame luma calls fencehd dark (median 59 vs 132: more lawn, same highlights
+    sit at most DIM_RATIO (.90 / .83 / .80) of the before's, its highlights under DIM_TOP and DIM_GAP levels under the
+    before's. One measure alone flags honest pairs: whole-frame luma calls fencehd dark (median 59 vs 132: more lawn, same highlights
     253 / 250), highlights alone call the real siding pair dark (trim 178 vs 204 at the same mid-tones, 168 / 165).
     -> dict(before, after) of the two highlight levels, or None."""
     if before is None or after is None:

@@ -32,7 +32,7 @@ def test_underexposed_after_fires_even_after_its_lift():
     a = (scene(1).astype(np.float32) * .55).astype(np.uint8)       # ~1 stop under: needs ~1.8x, the lift stops at 1.35x
     d = match.dim_after(lifted(b), lifted(a))
     assert d and d["before"] - d["after"] >= match.DIM_GAP and d["after"] < match.DIM_TOP
-    assert all(r <= match.DIM_RATIO for r in d["ratio"])
+    assert all(r <= m for r, m in zip(d["ratio"], match.DIM_RATIO))
 
 
 def test_a_darker_framing_with_the_same_highlights_is_not_a_dark_after():
@@ -62,6 +62,13 @@ def test_a_night_before_is_not_judged():
     assert match.dim_after(night, (night // 2).astype(np.uint8)) is None
 
 
+def unlabelled(img):
+    """The photo with its burned BEFORE / AFTER cropped off, as render.py measures it (labels.clean_sources)."""
+    import labels
+    hits = labels.find(img)
+    return labels.apply(img, labels.plan(hits, img.shape[1], img.shape[0])) if hits else img
+
+
 def bank_pairs():
     for d in sorted(glob.glob(os.path.join(BANK, "*"))):
         b, a = glob.glob(os.path.join(d, "before.*")), glob.glob(os.path.join(d, "after.*"))
@@ -79,11 +86,45 @@ def test_no_honest_bank_after_is_called_dark_and_the_darkened_one_is():
         assert match.dim_after(lifted(B), lifted(A)) is None, name
         seen += 1
         if name == "stuccohd":
-            D = np.asarray(roll.darker(Image.fromarray(A)))
-            assert match.dim_after(lifted(B), lifted(D)), "roll 'dark' (stuccohd after at -55 %) must fire"
+            D = np.asarray(roll.darker(Image.fromarray(A)))       # its AFTER stays white (run 68): measure as render
+            assert match.dim_after(lifted(unlabelled(B)), lifted(unlabelled(D))), "roll 'dark' (stuccohd after at -55 %) must fire"
     assert seen >= 10
 
 
 def test_the_hint_is_ranked_right_after_not_lined_up_on_the_job_page():
     src = open(os.path.join(ROOT, "web", "lib", "hints.ts")).read()
     assert 'const FIRST = ["not_lined_up", "dark_after"];' in src
+
+
+needs_ocr = pytest.mark.skipif(not __import__("labels").available(), reason="no tesseract")
+
+
+@needs_ocr
+def test_roll_darker_keeps_a_burned_label_white_and_readable():
+    """Run 68: roll 'dark' darkened the burned AFTER to grey, labels.find missed it and the reel kept the photo's own
+    label. An app stamps the label on after the shot, so a dim after still carries white letters."""
+    import labels, roll
+    im = roll.burn(Image.fromarray(scene(3)), "AFTER")
+    hit = labels.find(np.asarray(im))
+    assert hit and hit[0]["text"].upper().startswith("AFTER")
+    D = np.asarray(roll.darker(im))
+    got = labels.find(D)
+    assert got and got[0]["text"].upper().startswith("AFTER")
+    assert max(abs(a - b) for a, b in zip(got[0]["text_box"], hit[0]["text_box"])) <= 4
+    x, y, w, h = hit[0]["text_box"]
+    letters = D[y:y + h, x:x + w].max(2)
+    assert np.percentile(letters, 99) > 240                         # the letters stay white ...
+    rest = np.asarray(im).astype(np.float32).mean(), D.astype(np.float32).mean()
+    assert rest[1] < .6 * rest[0]                                   # ... on a photo that is still a slip under
+
+
+@needs_ocr
+@pytest.mark.skipif(not os.path.isdir(os.path.join(BANK, "stuccohd")), reason="real bank not fetched")
+def test_the_real_stucco_after_keeps_its_label_findable_when_dark():
+    import color, labels, roll
+    A = color.load_photo(os.path.join(BANK, "stuccohd", "after.jpg"))
+    D = np.asarray(roll.darker(Image.fromarray(A)))
+    hit = labels.find(D)
+    assert [h["text"] for h in hit] == ["AFTER"] and hit[0]["text_box"] == labels.find(A)[0]["text_box"]
+    B = color.load_photo(os.path.join(BANK, "stuccohd", "before.jpg"))
+    assert match.dim_after(lifted(unlabelled(B)), lifted(unlabelled(D)))
