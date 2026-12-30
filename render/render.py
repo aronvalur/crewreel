@@ -975,7 +975,7 @@ def main():
               f"cells {col['pick'][0] + 1} -> {col['pick'][1] + 1} (reading order) are the before + after, the pair that "
               "lines up best; the other pair is not used")
     elif col:
-        print(f"collage: split {'side by side' if col['side'] == 'v' else 'stacked'} at {col['at']} px of "
+        print(f"collage: split {'side by side' if col['side'] == 'v' else 'stacked'}{' on a diagonal' if col.get('slant') else ''} at {col['at']} px of "
               f"{col['size'][0]}x{col['size'][1]}{' video' if col.get('video') else ''} -> before + after"
               + (f" + {col['panels'] - 2} process photo(s) from the middle" if col.get("panels", 2) > 2 and "action1" in srcs
                  and srcs["action1"].startswith(os.path.join(work, "collage")) else ""))

@@ -2,7 +2,7 @@
 import os, sys
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "render"))
@@ -289,3 +289,44 @@ def test_split_sources_of_a_butted_grid_with_no_divider(tmp_path):
     for n in ("before", "after"):
         w, h = Image.open(out[n]).size
         assert .9 < w / h < 1.1
+
+
+# ---- run 69: a diagonal before / after (a collage app's slanted template) ----
+
+def _diagonal(job, size=(1080, 1080), t=.62, b=.38, horiz=False, gutter=10):
+    W, H = size
+    B = Image.open(os.path.join(BANK, job, "before.jpg")).convert("RGB").resize(size)
+    A = Image.open(os.path.join(BANK, job, "after.jpg")).convert("RGB").resize(size)
+    p = [(W * t, 0), (W, 0), (W, H), (W * b, H)] if not horiz else [(0, H * t), (0, H), (W, H), (W, H * b)]
+    m = Image.new("L", size, 0)
+    ImageDraw.Draw(m).polygon(p, fill=255)
+    c = B.copy()
+    c.paste(A, (0, 0), m)
+    ImageDraw.Draw(c).line([p[0], p[3]], fill="white", width=gutter)
+    return np.asarray(c)
+
+
+@pytest.mark.skipif(not os.path.isdir(os.path.join(BANK, "drivehd")), reason="real bank not fetched")
+@pytest.mark.parametrize("job", ["drivehd", "sidinghd", "windowshd", "stuccohd"])
+@pytest.mark.parametrize("kw", [{}, dict(t=.7, b=.4), dict(horiz=True, size=(1080, 1350))])
+def test_a_diagonal_collage_gives_a_photo_from_each_side(job, kw):
+    """Was one photo, and the job was refused for a missing after. The two photos are the biggest straight rectangles
+    either side of the slanted gutter (left / top = before)."""
+    a = _diagonal(job, **kw)
+    sl = collage.slanted(a)
+    assert sl and sl[0] == ("h" if kw.get("horiz") else "v")
+    n = a.shape[0] if kw.get("horiz") else a.shape[1]
+    t, b = kw.get("t", .62), kw.get("b", .38)
+    assert abs(sl[1] - t * n) <= .02 * n and abs(sl[2] - b * n) <= .02 * n
+    side, ps = collage.panels(a)
+    assert side == sl[0] and len(ps) == 2
+    if side == "v":
+        assert ps[0].shape[1] <= b * n and ps[1].shape[1] <= (1 - t) * n
+    else:
+        assert ps[0].shape[0] <= b * n and ps[1].shape[0] <= (1 - t) * n
+
+
+@pytest.mark.skipif(not os.path.isdir(RAW), reason="real bank not fetched")
+def test_no_slanted_gutter_in_real_photos_or_straight_collages():
+    for k in list(REAL) + PLAIN:
+        assert collage.slanted(np.asarray(Image.open(os.path.join(RAW, k + ".jpg")).convert("RGB"))) is None, k

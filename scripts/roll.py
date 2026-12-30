@@ -349,6 +349,21 @@ def make():
             if f.startswith("action"):
                 shutil.copy(os.path.join(s, f), d)
         print("made", d, sorted(os.listdir(d)))
+    # run 69: a diagonal before / after (a collage app's slanted template, white gutter) as the only picture
+    d = os.path.join(BANK, "collage_diagonal")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    s = os.path.join(BANK, "drivehd")
+    B, A = (Image.open(os.path.join(s, n + ".jpg")).convert("RGB").resize((1080, 1350), Image.LANCZOS) for n in ("before", "after"))
+    m = Image.new("L", B.size, 0)
+    ImageDraw.Draw(m).polygon([(670, 0), (1080, 0), (1080, 1350), (410, 1350)], fill=255)
+    B.paste(A, (0, 0), m)
+    ImageDraw.Draw(B).line([(670, 0), (410, 1350)], fill="white", width=10)
+    B.save(os.path.join(d, "before.jpg"), quality=85)
+    for f in sorted(os.listdir(s)):
+        if f.startswith("action"):
+            shutil.copy(os.path.join(s, f), d)
+    print("made", d, sorted(os.listdir(d)))
     for name, (raw, tpl, steps) in COLLAGE.items():
         d = os.path.join(BANK, name)
         shutil.rmtree(d, ignore_errors=True)
@@ -363,13 +378,14 @@ def make():
 def register():
     rb.SETS["collage_insta"] = ("house-wash", {})
     rb.SETS["collage_three"] = ("house-wash", {})
+    rb.SETS["collage_diagonal"] = ("driveway", {})
     for name, (raw, tpl, steps) in COLLAGE.items():
         rb.SETS[name] = (tpl, {})
     for name, (src, tpl, *_r) in GRID.items():
         rb.SETS["collage_" + name] = (tpl, {})
     for name in VIDEO:
         rb.SETS[name] = ("house-wash", {})
-    rb.SURFACE.update({"collage_grid_rows": "walkway", "collage_grid_butted": "walkway"})
+    rb.SURFACE.update({"collage_grid_rows": "walkway", "collage_grid_butted": "walkway", "collage_diagonal": "walkway"})
     for name, (src, tpl, *_r) in V.items():
         rb.SETS["roll_" + name] = (tpl, {})
         if name in SURFACE:
@@ -381,5 +397,5 @@ if __name__ == "__main__":
     register()
     cmd = sys.argv[1]
     grids = ["collage_" + n for n in GRID] + list(VIDEO)
-    names = [n if n in COLLAGE or n in grids or n in ("collage_insta", "collage_three") else "roll_" + n.removeprefix("roll_") for n in sys.argv[2:]] or ["roll_" + n for n in V] + list(COLLAGE) + ["collage_insta", "collage_three"] + grids
+    names = [n if n in COLLAGE or n in grids or n in ("collage_insta", "collage_three", "collage_diagonal") else "roll_" + n.removeprefix("roll_") for n in sys.argv[2:]] or ["roll_" + n for n in V] + list(COLLAGE) + ["collage_insta", "collage_three", "collage_diagonal"] + grids
     {"make": make, "render": lambda: rb.render(names), "audit": lambda: rb.audit(names)}[cmd]()

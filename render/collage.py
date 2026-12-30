@@ -306,13 +306,84 @@ def _best(cells, prs):
     return sorted(prs, key=lambda p: -likeness(cells[p[0]], cells[p[1]]))
 
 
+SLANT_EDGE = 5.0       # a slanted gutter: one flat level along the whole line, its edges this far over the typical step
+SLANT_MIN = .1         # ... at least this slanted (top and bottom ends 10 % of the width apart); straight ones are divider()'s
+
+
+def slanted(a, pw=360):
+    """('v' | 'h', top, bottom) in px of a DIAGONAL collage's gutter — a straight flat line (white / black / colour)
+    from the top edge to the bottom edge (or left to right), both ends in the middle 60 % — or None. Run 69: collage apps'
+    diagonal before / after template went through as one photo, and the job was refused for a missing after. Only a
+    gutter counts: a butted diagonal seam reads 2.6-11.8 on the bank, ordinary photos up to 6.3 (no margin); the
+    gutter reads 9.4-23 and no photo or straight collage over 1.2."""
+    h, w = a.shape[:2]
+    s = pw / max(h, w)
+    sm = cv2.resize(a, (max(8, round(w * s)), max(8, round(h * s))), interpolation=cv2.INTER_AREA) if s < 1 else a
+    G = cv2.cvtColor(np.ascontiguousarray(sm), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    best = None
+    for axis, g in ((0, G), (1, G.T)):
+        H, W = g.shape
+        ys = np.arange(H)
+        lo, hi = int(.2 * W), int(.8 * W)
+        cands, typs = [], []
+        for xt in range(lo, hi):
+            xb = np.arange(lo, hi)
+            xb = xb[np.abs(xb - xt) >= SLANT_MIN * W]
+            if not len(xb):
+                continue
+            X = np.round(xt + (xb[:, None] - xt) * (ys[None, :] / max(1, H - 1))).astype(int)
+            at = lambda o: g[ys[None, :], np.clip(X + o, 0, W - 1)]
+            l0, lm, ln = at(-1), at(0), at(1)
+            typs.append(np.median(np.abs(at(2) - at(-2)), axis=1))
+            o3, u3 = at(3), at(-3)
+            # a thin gutter (6 px at 1600 = under 2 px here) is fully in only one of three neighbouring samples per row:
+            # its brightest (white gutter) or darkest (black) of them is the line
+            for line in (lm, np.maximum(np.maximum(l0, lm), ln), np.minimum(np.minimum(l0, lm), ln)):
+                flat = np.mean(np.abs(line - np.median(line, axis=1, keepdims=True)) <= 10, axis=1)
+                edge = np.minimum(np.median(np.abs(o3 - line), axis=1), np.median(np.abs(u3 - line), axis=1))
+                for i in np.flatnonzero(flat >= FULL):
+                    cands.append((float(edge[i]), xt, int(xb[i])))
+        if not cands:
+            continue
+        typ = max(1.0, float(np.median(np.concatenate(typs))))
+        e, xt, xb = max(cands)
+        if e / typ >= SLANT_EDGE and (not best or e / typ > best[0]):
+            best = (e / typ, axis, xt, xb)
+    if not best:
+        return None
+    _, axis, xt, xb = best
+    return ("v" if axis == 0 else "h"), int(round(xt / s)), int(round(xb / s))
+
+
+def split_slant(a, sl, margin=.02):
+    """(before, after) of a diagonal collage: the biggest full-height (full-width) rectangle on each side of the slanted
+    gutter (left / top = before), clear of the line by `margin`; None if either is under a quarter of the side."""
+    side, t, b = sl
+    h, w = a.shape[:2]
+    n = w if side == "v" else h
+    m = int(np.ceil(margin * n))
+    i0, j0 = min(t, b) - m, max(t, b) + m
+    if i0 < .25 * n or n - j0 < .25 * n:
+        return None
+    return (a[:, :i0], a[:, j0:]) if side == "v" else (a[:i0], a[j0:])
+
+
 def panels(a, most=4, info=None):
     """('v' | 'h', [pictures in reading order]) of a collage: two, or three / four in a row (before | during | after),
     or None. A 2 x 2 grid gives its best-lined-up pair (grid(); `info`, a dict, gets the grid's facts)."""
     d = divider(a)
     g = grid(a)
-    if not d and not g:
-        return None
+    if not g and (not d or d[1] == d[2]):
+        # no straight line, or only a bare seam (a diagonal gutter's photos can show one: a wall's corner): a slanted
+        # gutter wins (run 69; none on any bank photo or straight collage)
+        sl = slanted(a)
+        got = split_slant(a, sl) if sl else None
+        if got:
+            if info is not None:
+                info.update(slant=[sl[1], sl[2]])
+            return sl[0], list(got)
+        if not d:
+            return None
     if g:
         b, af = g["pairs"][0]
         if info is not None:
@@ -437,6 +508,7 @@ def split_sources(srcs, out_dir, image_ext=(".jpg", ".jpeg", ".png", ".webp", ".
         out[n] = os.path.join(out_dir, n + ".png")
         Image.fromarray(np.ascontiguousarray(h)).save(out[n])
     d = divider(pic)
-    at = d[1] if d else (pic.shape[1] if side == "v" else pic.shape[0]) // 2      # a butted grid: its middle
+    at = d[1] if d else sum(gi["slant"]) // 2 if "slant" in gi else (pic.shape[1] if side == "v" else pic.shape[0]) // 2
+    # (a diagonal: the gutter's middle; a butted grid: the picture's)
     return out, dict(side=side, at=at, size=(pic.shape[1], pic.shape[0]), panels=gi.get("cells", len(ps)),
                      **{k: v for k, v in gi.items() if k != "cells"})
