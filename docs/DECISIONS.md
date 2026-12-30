@@ -1056,3 +1056,12 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **A gutter's soft residue is shaved off each half** (collage._trim, every split): flat lines on a half's inner edge,
   up to 4 % + the one soft line after them. A scaled / chroma-subsampled gutter was read as a bare seam at one edge and
   the other half kept a 12 px white strip.
+
+- **Dark-after gate is a ramp, .90 / .83 / .80** (median / 75th / 98th of the before's; run 68, was .80 for all three).
+  An exposure slip darkens every tone by one ratio, but level()'s gamma lifts mid-tones more than highlights, so the
+  measured after is a ramp. Render-space levels of all 56 bank / roll / collage sets: honest sets with highlights
+  <= .80 have 75th >= 1.04 (roof / roofhd / roofone / roll_small / collage_grid_labels); honest siding clips
+  .86 / .84 / .82-.84 are the closest and fail on two measures. Risk accepted: an honest after .02 darker in the
+  75th and highlights than sidingpan would get a hint (a hint, never a refused reel).
+- **roll.darker keeps burned labels white** (run 68): a label is stamped after the shot, so the test of a dim after
+  must carry white letters. Pad an eighth of the text height, not more (gutter next to the letters).

@@ -1653,3 +1653,24 @@
 - Grade: A- (same as run 65). Two more ways a crew's first upload broke or was refused are fixed and measured on real
   jobs; honest limits written down (butted weak-seam grids, white-surface labels, flat / repetitive surfaces without
   labels). Not an A: still no customer footage, nothing online.
+
+
+## 2026-12-30 — run 68 (00:39 run, NO PUSH: patch saved to the Project; applied by run 69 with git am, docs by hand)
+- Self-review, 3 weakest: (1) roll_dark, the one test of an underexposed after, kept the photo's own burned AFTER in
+  the reel: run 66's fixture darkened the letters to grey and labels.find reads white / black only; (2) with the label
+  honest (white), the dark-after hint stopped firing: median .86 / 75th .81 / 98th .74 in render space vs a flat .80 gate;
+  (3) still no real customer picture (NEEDS_ARON #1; no Project uploads tonight).
+- Shipped (NEXT #2a):
+  - **roll.darker / burned_back**: the exposure slip, then the white letters of each burned label put back (text box
+    padded by an eighth of its height; a third reached stuccohd's collage gutter, stamped a white bar on the R and
+    dropped OCR to 71). roll_dark's AFTER is found again, at the same box as the original, and cropped.
+  - **match.DIM_RATIO = .90 / .83 / .80** (median / 75th / 98th), was .80 for all three: one exposure slip comes out of
+    level()'s gamma as a ramp (mids lifted more than highlights). Probed all 56 bank / roll / collage sets in render
+    space (temporary probe exit after the exposure step, not committed): only roll_dark fires. Closest honest: the siding
+    clips (sidingvid / sidingpan / collage_vidside .86 / .84 / .82-.84), kept out on two measures (75th and 98th).
+- Frames looked at: roll_dark contact sheet: no burned AFTER on any after card (only our chips), crew hint printed
+  ("dark after: highlights 155 vs 210").
+- Tests: test_dark_after 9 passed (+2). `roll.py audit dark` ok (hint fires, -14.1 LUFS, -2.4 dBTP). Full suite not run.
+  0 ElevenLabs credits.
+- Grade: A- (same as run 67). Small and finished: the only underexposed-after test is now honest and both its checks
+  (label cropped, hint fires) hold. Not an A: no customer footage, nothing online.
