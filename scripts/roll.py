@@ -107,6 +107,41 @@ def fbpost(im, dark=False, size=(1170, 2532)):
     return c
 
 
+def igpost(im, dark=False, size=(1170, 2532), n=2):
+    """The crew's own Instagram carousel post, screenshotted (run 69): app bar, avatar + handle, the photo as a 4:5
+    crop full width with the "1/2" counter pill on its top right corner, the like / comment / share / save row with the
+    carousel dots under the photo, likes and the caption."""
+    bg, fg, mut = ((0, 0, 0), (245, 245, 245), (168, 168, 168)) if dark else ((255, 255, 255), (0, 0, 0), (115, 115, 115))
+    W, H = size
+    c = Image.new("RGB", size, bg)
+    d = ImageDraw.Draw(c)
+    d.text((110, 52), "9:41", fill=fg, font=font(46))
+    d.text((40, 160), "Instagram", fill=fg, font=font(60))
+    m = Image.new("L", (90, 90), 0)
+    ImageDraw.Draw(m).ellipse((0, 0, 89, 89), fill=255)
+    c.paste(im.resize((90, 90)), (30, 290), m)
+    d.text((140, 310), "valur.exterior", fill=fg, font=font(36))
+    ph = round(W * 5 / 4)
+    k = max(W / im.width, ph / im.height)
+    r = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    x0, y0 = (r.width - W) // 2, (r.height - ph) // 2
+    p = r.crop((x0, y0, x0 + W, y0 + ph))
+    pd = ImageDraw.Draw(p, "RGBA")
+    pd.rounded_rectangle((W - 150, 30, W - 30, 92), 31, fill=(18, 18, 18, 190))     # the carousel counter
+    pd.text((W - 120, 40), f"1/{n}", fill=(255, 255, 255), font=font(36))
+    c.paste(p, (0, 410))
+    y = 410 + ph + 30
+    for i in range(3):
+        d.ellipse((40 + i * 110, y, 100 + i * 110, y + 60), outline=fg, width=5)
+    d.rectangle((W - 90, y, W - 40, y + 60), outline=fg, width=5)
+    for i in range(n):                                    # carousel dots
+        cx = W // 2 + (i - (n - 1) / 2) * 26
+        d.ellipse((cx - 7, y + 23, cx + 7, y + 37), fill=(0, 149, 246) if i == 0 else mut)
+    d.text((30, y + 100), "212 likes", fill=fg, font=font(36))
+    d.text((30, y + 160), "valur.exterior  Driveway back to new. Swipe for the after!", fill=fg, font=font(34))
+    return c
+
+
 def burn(im, word):
     """A contractor's composite: BEFORE / AFTER in big white letters, bottom left (like the bank's own originals)."""
     im = im.copy()
@@ -229,12 +264,13 @@ V = {
     "screenrec": ("sidingvid1080", "house-wash", "ba", None, {}),   # the clips, screen-recorded off the gallery
     "insta": ("drivehd", "driveway", "*", square, dict(quality=75)),
     "fbpost": ("sidinghd", "house-wash", "ba", lambda im: fbpost(im, False), dict(quality=85)),
+    "igpost": ("drivehd", "driveway", "ba", lambda im: igpost(im, True), dict(quality=85)),
 }
 # a past job's only picture is its before / after collage (render/collage.py splits it): bank originals, uploaded alone
 COLLAGE = {"collage_stucco": ("6f6af1e2-5e36-404f-8f1b-004016e20665", "house-wash", "stucco"),
            "collage_drive": ("3a3f2ce1-5d6a-499b-b900-43d53a7161f7", "driveway", "drive"),
            "collage_door": ("e179cbb3-aaf9-4804-acad-a10c9e28f0e7", "house-wash", None)}
-SURFACE = {"collage_stucco": "stucco", "collage_drive": "walkway", "shotdark": "walkway", "shotlight": "walkway", "burned": "walkway", "burnedwa": "walkway", "png": "fence", "dark": "stucco"}
+SURFACE = {"collage_stucco": "stucco", "collage_drive": "walkway", "shotdark": "walkway", "shotlight": "walkway", "burned": "walkway", "burnedwa": "walkway", "igpost": "walkway", "png": "fence", "dark": "stucco"}
 
 
 def make():

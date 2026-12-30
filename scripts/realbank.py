@@ -394,7 +394,7 @@ def dark_faults(name, path):
     return []
 
 
-LABELLED = ("roll_burned", "roll_burnedwa")     # roll sets with BEFORE / AFTER burned on (scripts/roll.py)
+LABELLED = ("roll_burned", "roll_burnedwa", "roll_igpost")     # roll sets with BEFORE / AFTER burned on (scripts/roll.py)
 
 
 def label_faults(name, path):

@@ -172,3 +172,25 @@ def test_white_label_on_light_concrete_is_found():
     assert any(h["kind"] == "label" and labels._similar(h["text"], "AFTER") for h in hits)
     assert hits[0]["box"][1] > im.height * .7
     assert labels.find(concrete(seed=4)) == []
+
+
+def carousel(at="tr", n="1/2"):
+    """A photo from an Instagram post screenshot: the carousel counter pill on it (dark rounded box, white digits)."""
+    im = Image.fromarray(photo(w=1170, h=1460, seed=5))
+    d = ImageDraw.Draw(im, "RGBA")
+    x0, y0 = (1170 - 150, 30) if at == "tr" else (30, 1460 - 100)
+    d.rounded_rectangle((x0, y0, x0 + 120, y0 + 62), 31, fill=(18, 18, 18, 190))
+    d.text((x0 + 30, y0 + 10), n, fill=(255, 255, 255), font=ImageFont.truetype(FONT, 36))
+    return np.asarray(im)
+
+
+@need
+def test_instagram_carousel_counter_is_cropped_off():
+    """Run 69: a screenshot of the crew's Instagram post keeps the "1/2" pill on the photo's top right corner; the feed
+    (4:5) cut and the end tiles showed it. Only there, and only as digit / digit."""
+    a = carousel()
+    hits = [h for h in labels.find(a) if labels.COUNTER.match(h["text"])]
+    assert hits and all(h["kind"] == "mark" for h in hits)
+    c = labels.plan(hits, a.shape[1], a.shape[0])
+    assert c and c["t"] * a.shape[0] >= 92 and c["l"] == c["r"] == c["b"] == 0
+    assert not [h for h in labels.find(carousel("bl")) if labels.COUNTER.match(h["text"])]

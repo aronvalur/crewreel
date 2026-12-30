@@ -11,6 +11,7 @@ the same shape shares one crop so the two cards still match and an aligned pair 
 """
 import csv
 import io
+import re
 import os
 import shutil
 import subprocess
@@ -28,6 +29,8 @@ EDGE = .3                  # a label sits in the outer 30 % of the picture (text
 MAX_LOSS = .22             # crop at most this much of the width or of the height
 BANNER_LOSS = .26          # ... or this much to take the bold shape a label is printed on with it (run 65)
 PAD = .015                 # clear the letters by this much of the side
+COUNTER = re.compile(r"^(\d{1,2})/(\d{1,2})\.?$")   # Instagram's carousel counter "1/2" (run 69)
+MIN_CONF_COUNTER = 40      # small white digits on a grey pill read at 45 (roll_igpost); only in the top-right corner
 WHITE_STRICT = 240         # third OCR copy: only paper-white letters (run 69, white labels on light surfaces)
 
 
@@ -85,6 +88,12 @@ def find(rgb):
             box = [round((x - 20) / s), round((y - 20) / s), round(ww / s), round(hh / s)]
             label = c >= MIN_CONF_LABEL and any(_similar(t, L) for L in LABEL_WORDS)
             mark = not label and c >= MIN_CONF_MARK and sum(ch.isalnum() for ch in t) >= 6
+            # an Instagram post screenshot keeps the carousel's "1/2" pill on the photo's top right corner
+            k = COUNTER.match(t)
+            if not (label or mark) and k and c >= MIN_CONF_COUNTER and 1 <= int(k[1]) <= int(k[2]) <= 20 \
+                    and box[0] >= .75 * w and box[1] + box[3] <= .15 * h:
+                mark = True
+                box = _pill(rgb, box)
             if not (label or mark):
                 continue
             x0, y0, x1, y1 = box[0], box[1], box[0] + box[2], box[1] + box[3]
@@ -92,6 +101,24 @@ def find(rgb):
                 continue
             hits.append(dict(text=t, kind="label" if label else "mark", box=banner(rgb, box), text_box=box))
     return hits
+
+
+def _pill(rgb, box):
+    """A carousel counter's box grown over its pill: the dark rounded rectangle around the digits, about a digit
+    height either side (measured: the darker-than-the-photo run around the text, capped at 3x the text height)."""
+    x, y, bw, bh = box
+    g = rgb.astype(np.float32).mean(axis=2)
+    h, w = g.shape
+    ref = np.median(g[max(0, y - 3 * bh):y + bh * 4, max(0, x - 3 * bh):w])
+    pad = bh
+    for p in range(bh // 2, 3 * bh):                        # walk out while the ring is still pill-dark
+        ring = np.r_[g[max(0, y - p), max(0, x - p):min(w, x + bw + p)], g[min(h - 1, y + bh + p), max(0, x - p):min(w, x + bw + p)]]
+        if np.median(ring) > .85 * ref and np.median(ring) > 60:
+            pad = p
+            break
+    else:
+        pad = 3 * bh
+    return [max(0, x - 2 * pad), max(0, y - pad), bw + 4 * pad, bh + 2 * pad]
 
 
 def banner(rgb, box, pw=800):
