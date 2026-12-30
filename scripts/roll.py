@@ -212,9 +212,18 @@ GRID = {"grid_rows": ("drivehd", "driveway", "rows", 10, False),
         "grid_butted": ("drivehd", "driveway", "cols", 0, False)}
 
 
+def _dt(word):
+    """ffmpeg drawtext: a collage app's label, white bold with a black outline, bottom left of its panel."""
+    return (f"drawtext=fontfile={FONT}:text={word}:fontsize=96:fontcolor=white:borderw=5:bordercolor=black:"
+            "x=w*0.05:y=h*0.80")
+
+
 VIDEO = {"collage_vidstack": "[0:v]scale=-2:960,crop=1080:960[t];[1:v]scale=-2:960,crop=1080:960[b];"
                             "color=white:s=1080x8:d=7[g];[t][g][b]vstack=3",
-         "collage_vidside": "[0:v]scale=960:540[l];[1:v]scale=960:540[r];[l][r]hstack"}
+         "collage_vidside": "[0:v]scale=960:540[l];[1:v]scale=960:540[r];[l][r]hstack",
+         # run 69: CapCut's before / after with its BEFORE / AFTER burned on each half (labels.clean_sources on clips)
+         "collage_vidlabels": "[0:v]scale=-2:960,crop=1080:960," + _dt("BEFORE") + "[t];[1:v]scale=-2:960,crop=1080:960,"
+                              + _dt("AFTER") + "[b];color=white:s=1080x8:d=7[g];[t][g][b]vstack=3"}
 
 
 def darker(im, k=.45):

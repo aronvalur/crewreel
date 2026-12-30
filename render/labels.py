@@ -204,18 +204,55 @@ def _load(path):
     return color.load_photo(path)
 
 
+VIDEO_EXT = (".mp4", ".mov", ".m4v", ".webm")
+
+
+def _still(path):
+    """A clip's picture that stays put (collage.video_still: the median of 7 frames) and the scale to source px. A
+    label an app burned on a clip sits still on every frame, so it survives the median; the scene behind it moves."""
+    import collage
+    st, info = collage.video_still(path, width=1280)
+    return st, (info["width"] / st.shape[1] if st is not None else 1.0), info
+
+
+def crop_clip(path, out, c, info):
+    """The clip cut by crop fractions c {l, t, r, b} (even sizes), sound, 10-bit and colour tags kept."""
+    W, H = info["width"], info["height"]
+    x0, y0 = int(round(c["l"] * W)) // 2 * 2, int(round(c["t"] * H)) // 2 * 2
+    w = (W - x0 - int(round(c["r"] * W))) // 2 * 2
+    h = (H - y0 - int(round(c["b"] * H))) // 2 * 2
+    tags = []
+    for flag, key in (("-color_primaries", "primaries"), ("-color_trc", "trc"), ("-colorspace", "matrix")):
+        if info.get(key):
+            tags += [flag, info[key]]
+    ten = "10" in (info.get("pix_fmt") or "")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", path, "-vf", f"crop={w}:{h}:{x0}:{y0}", "-c:v", "libx264",
+                    "-crf", "14", "-preset", "veryfast", "-pix_fmt", "yuv420p10le" if ten else "yuv420p", *tags,
+                    "-c:a", "copy", out], check=True)
+    return out
+
+
 def clean_sources(srcs, out_dir, image_ext):
-    """Crop burned-in labels off the photo uploads. srcs: {name: path}. Returns (new srcs, report {name: info}):
-    a cleaned copy (PNG, lossless) replaces each photo that had a clearable label; a photo whose label can't be
-    cleared within budget keeps it and gets info["kept"] (the crew hint says to upload the original)."""
+    """Crop burned-in labels off the photo uploads, and off a before / after CLIP (run 69: a CapCut before / after
+    video, split by collage.split_video, carries BEFORE / AFTER on each half). srcs: {name: path}. Returns (new srcs,
+    report {name: info}): a cleaned copy (PNG, lossless; a clip at crf 14) replaces each source that had a clearable
+    label; one whose label can't be cleared within budget keeps it and gets info["kept"] (the crew hint says to upload
+    the original). Boxes in the report are in the source's own px."""
     if not available():
         return srcs, {}
-    found, imgs = {}, {}
+    found, imgs, clip = {}, {}, {}
     for name, p in srcs.items():
-        if not p.lower().endswith(image_ext):
+        is_clip = name in ("before", "after") and p.lower().endswith(VIDEO_EXT)
+        if not p.lower().endswith(image_ext) and not is_clip:
             continue
         try:
-            a = _load(p)
+            if is_clip:
+                a, k, info = _still(p)
+                if a is None:
+                    continue
+                clip[name] = (k, info)
+            else:
+                a = _load(p)
         except Exception:
             continue
         hits = find(a)
@@ -226,11 +263,24 @@ def clean_sources(srcs, out_dir, image_ext):
     crops = {n: plan(found[n], imgs[n].shape[1], imgs[n].shape[0]) for n in found}
     # a photo pair of one shape (within 3 % aspect) shares the crop: the stacked cards stay the same size and an
     # aligned pair keeps its registration
-    pair = [n for n in ("before", "after") if n in srcs and srcs[n].lower().endswith(image_ext)]
+    pair = [n for n in ("before", "after") if n in srcs and (srcs[n].lower().endswith(image_ext) or n in clip)]
     if len(pair) == 2 and any(n in found for n in pair):
         dims = {}
         for n in pair:
-            dims[n] = imgs[n].shape[:2] if n in imgs else _load(srcs[n]).shape[:2]
+            if n in imgs:
+                dims[n] = imgs[n].shape[:2]
+            elif srcs[n].lower().endswith(VIDEO_EXT):
+                st = _still(srcs[n])[0]
+                if st is None:
+                    break
+                imgs[n], dims[n] = st, st.shape[:2]
+            else:
+                dims[n] = _load(srcs[n]).shape[:2]
+        if len(dims) < 2:
+            dims = None
+    else:
+        dims = None
+    if dims:
         ar = [dims[n][1] / dims[n][0] for n in pair]
         if abs(ar[0] / ar[1] - 1) < .03:
             u = union(crops.get("before"), crops.get("after")) if all(crops.get(n) or n not in found for n in pair) \
@@ -244,14 +294,19 @@ def clean_sources(srcs, out_dir, image_ext):
     from PIL import Image
     new, info = dict(srcs), {}
     for n, c in crops.items():
-        entry = dict(found=[dict(text=x["text"], kind=x["kind"], box=x["box"]) for x in found.get(n, [])])
+        k = clip[n][0] if n in clip else 1.0
+        entry = dict(found=[dict(text=x["text"], kind=x["kind"], box=[round(v * k) for v in x["box"]])
+                            for x in found.get(n, [])])
         if c is None:
             if n in found:
                 entry["kept"] = True
                 info[n] = entry
             continue
-        out = os.path.join(out_dir, n + ".png")
-        Image.fromarray(np.ascontiguousarray(apply(imgs[n], c))).save(out)
+        if n in clip:
+            out = crop_clip(srcs[n], os.path.join(out_dir, n + ".mp4"), c, clip[n][1])
+        else:
+            out = os.path.join(out_dir, n + ".png")
+            Image.fromarray(np.ascontiguousarray(apply(imgs[n], c))).save(out)
         new[n] = out
         entry["crop"] = c
         info[n] = entry

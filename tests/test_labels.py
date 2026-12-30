@@ -194,3 +194,23 @@ def test_instagram_carousel_counter_is_cropped_off():
     c = labels.plan(hits, a.shape[1], a.shape[0])
     assert c and c["t"] * a.shape[0] >= 92 and c["l"] == c["r"] == c["b"] == 0
     assert not [h for h in labels.find(carousel("bl")) if labels.COUNTER.match(h["text"])]
+
+
+@need
+def test_a_burned_label_is_cropped_off_a_clip(tmp_path):
+    """Run 69: a CapCut before / after video's halves carry BEFORE / AFTER; labels only read photos, so the reel showed
+    the app's label beside our chip. The median still finds it (it stays put, the scene moves) and the clip is cut."""
+    import subprocess, ingest
+    font = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    if not os.path.exists(font):
+        pytest.skip("no DejaVu font")
+    p = str(tmp_path / "after.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=960x540:r=15", "-vf",
+                    f"drawtext=fontfile={font}:text=AFTER:fontsize=80:fontcolor=white:borderw=4:bordercolor=black:"
+                    "x=w*0.05:y=h*0.80", "-t", "2", "-pix_fmt", "yuv420p", p], check=True)
+    new, info = labels.clean_sources({"after": p}, str(tmp_path / "clean"), (".jpg", ".png"))
+    assert info["after"]["crop"]["b"] > .15 and new["after"].endswith(".mp4")
+    i = ingest.probe(new["after"])
+    assert i["width"] == 960 and i["height"] < 540 * .85 and i["duration"] > 1.5
+    x, y, w, h = info["after"]["found"][0]["box"]                 # in the clip's own px
+    assert y > 540 * .7 and x < 960 * .2
