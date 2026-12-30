@@ -165,6 +165,65 @@ def _roles(cells):
     return out
 
 
+GRID_REL = 1.8         # a butted grid's cross seam: in BOTH halves, at the same line, this far over its neighbours
+GRID_SEAM = 3.0        # ... and this far over the half's typical line (when the first cut was found)
+GRID_BAND = .02        # ... within 2 % of the half's middle: a collage app's cells are equal
+
+
+def _seam_rel(h, axis, pw=480):
+    """Per line the `axis` way of picture h (0: columns, 1: rows), at pw px: (median step / the picture's typical
+    line, the same / the 95th percentile of the lines near it)."""
+    H, W = h.shape[:2]
+    s = pw / max(H, W)
+    sm = cv2.resize(h, (max(8, round(W * s)), max(8, round(H * s))), interpolation=cv2.INTER_AREA) if s < 1 else h
+    seam, _ = _profile(cv2.cvtColor(np.ascontiguousarray(sm), cv2.COLOR_RGB2GRAY).astype(np.float32), axis)
+    seam = seam / max(1.0, float(np.median(seam)))
+    rel = np.array([seam[k] / max(1e-3, np.percentile(np.r_[seam[max(0, k - 40):max(0, k - 3)], seam[k + 4:k + 40]], 95))
+                    for k in range(len(seam))])
+    return seam, rel
+
+
+def _shared_cut(halves, axis, need=GRID_SEAM):
+    """(line px in the halves, its seam, its rel) of the seam both halves show at the SAME line near their middle, or
+    None. Run 69: two butted cells of a grid meet on a seam too weak for divider() (5 of 11 bank jobs in the columns
+    layout); one picture's halves rarely share a full-length edge at their exact middle (real 2-panel collages and
+    plain photos: rel <= 1.36; the bank's butted grids 2.0 and up)."""
+    ps = [_seam_rel(h, axis) for h in halves]
+    n = min(len(p[0]) for p in ps)
+    c = n / 2
+    best = None
+    for k in range(max(1, int(c - GRID_BAND * n) - 1), min(n - 1, int(c + GRID_BAND * n) + 2)):
+        v, r = min(p[0][k] for p in ps), min(p[1][k] for p in ps)
+        if v >= need and r >= GRID_REL and (not best or v > best[1]):
+            best = (k, v, r)
+    if not best:
+        return None
+    full = halves[0].shape[1] if axis == 0 else halves[0].shape[0]
+    return round((best[0] + 1) * full / n), round(float(best[1]), 1), round(float(best[2]), 2)
+
+
+def _halves_at(h, axis, at, n):
+    """(first, second) of picture h cut the `axis` way at `at` px (a sliver either side shaved, as split() does)."""
+    m = max(2, int(np.ceil(.006 * n)))
+    i0, j0 = int(at) - m, int(at) + m
+    return (h[:i0], h[j0:]) if axis == 1 else (h[:, :i0], h[:, j0:])
+
+
+def _butted(a):
+    """(first-cut axis, [two halves], cross line) of a 2 x 2 whose cells all butt with weak seams (no divider at all):
+    both middle lines must be shared seams. Else None."""
+    H, W = a.shape[:2]
+    for ax in (1, 0):                                     # stacked first (the convention), then side by side
+        n = H if ax == 1 else W
+        halves = _halves_at(a, ax, n // 2, n)
+        other = 1 - ax
+        cross = _shared_cut(halves, other, need=1.5)
+        back = _shared_cut(_halves_at(a, other, (W if other == 0 else H) // 2, W if other == 0 else H), ax, need=1.5)
+        if cross and back and cross[1] + back[1] >= 4:
+            return ax, halves, cross
+    return None
+
+
 def grid(a):
     """A 2 x 2 collage (two before / afters in one picture) -> dict(cells [TL, TR, BL, BR], pairs [(before, after)
     cell indices, best first], by "rows" | "cols", how "labels" | "likeness" | "one pair" | "convention"), or None.
@@ -173,12 +232,16 @@ def grid(a):
     say; (2) else the pairing whose cells show the same spot (likeness) by a clear margin, or failing that its single
     most alike pair; (3) else the stacked convention, top = before (6 of the bank's 9 real collages are stacked)."""
     d = divider(a)
-    if not d:
+    butted = None if d else _butted(a)
+    if not d and not butted:
         return None
-    ax = 0 if d[0] == "v" else 1
-    halves = split(a)
-    if not halves:
-        return None
+    if d:
+        ax = 0 if d[0] == "v" else 1
+        halves = split(a)
+        if not halves:
+            return None
+    else:
+        ax, halves, _ = butted
     other = 1 - ax
     n = a.shape[0] if other == 1 else a.shape[1]
     # where the cross gutter runs: the whole picture's line the other way, else either half's
@@ -189,6 +252,10 @@ def grid(a):
         if all(got) and abs(got[0][0] - got[1][0]) <= GRID_AGREE * n:
             parts = [g[1] for g in got]
             break
+    if not parts:                     # run 69: the cross seam too weak for divider(), but the same line in both halves
+        sc = _shared_cut(halves, other) if d else butted[2]
+        if sc:
+            parts = [_halves_at(h, other, sc[0], n) for h in halves]
     if not parts:
         return None
     if ax == 0:      # first cut is vertical: halves = left / right columns, each split top / bottom
@@ -243,9 +310,9 @@ def panels(a, most=4, info=None):
     """('v' | 'h', [pictures in reading order]) of a collage: two, or three / four in a row (before | during | after),
     or None. A 2 x 2 grid gives its best-lined-up pair (grid(); `info`, a dict, gets the grid's facts)."""
     d = divider(a)
-    if not d:
-        return None
     g = grid(a)
+    if not d and not g:
+        return None
     if g:
         b, af = g["pairs"][0]
         if info is not None:
@@ -369,5 +436,7 @@ def split_sources(srcs, out_dir, image_ext=(".jpg", ".jpeg", ".png", ".webp", ".
     for n, h in named:
         out[n] = os.path.join(out_dir, n + ".png")
         Image.fromarray(np.ascontiguousarray(h)).save(out[n])
-    return out, dict(side=side, at=divider(pic)[1], size=(pic.shape[1], pic.shape[0]), panels=gi.get("cells", len(ps)),
+    d = divider(pic)
+    at = d[1] if d else (pic.shape[1] if side == "v" else pic.shape[0]) // 2      # a butted grid: its middle
+    return out, dict(side=side, at=at, size=(pic.shape[1], pic.shape[0]), panels=gi.get("cells", len(ps)),
                      **{k: v for k, v in gi.items() if k != "cells"})

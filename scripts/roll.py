@@ -172,7 +172,9 @@ def two_spots(src):
 # burn labels). rows = [b1 a1 / b2 a2], cols = [b1 b2 / a1 a2]
 GRID = {"grid_rows": ("drivehd", "driveway", "rows", 10, False),
         "grid_cols": ("windowshd", "windows", "cols", 0, False),
-        "grid_labels": ("roofhd", "roof", "rows", 12, True)}
+        "grid_labels": ("roofhd", "roof", "rows", 12, True),
+        # run 69: butted cells with weak seams, no divider anywhere (collage._butted)
+        "grid_butted": ("drivehd", "driveway", "cols", 0, False)}
 
 
 VIDEO = {"collage_vidstack": "[0:v]scale=-2:960,crop=1080:960[t];[1:v]scale=-2:960,crop=1080:960[b];"
@@ -322,7 +324,7 @@ def register():
         rb.SETS["collage_" + name] = (tpl, {})
     for name in VIDEO:
         rb.SETS[name] = ("house-wash", {})
-    rb.SURFACE.update({"collage_grid_rows": "walkway"})
+    rb.SURFACE.update({"collage_grid_rows": "walkway", "collage_grid_butted": "walkway"})
     for name, (src, tpl, *_r) in V.items():
         rb.SETS["roll_" + name] = (tpl, {})
         if name in SURFACE:

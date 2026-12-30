@@ -248,3 +248,44 @@ def test_an_ordinary_video_is_not_cut(tmp_path):
     _ff("-f", "lavfi", "-i", "testsrc2=s=960x540:r=15", "-t", "1", "-pix_fmt", "yuv420p", other)
     out, info = collage.split_sources({"before": p, "after": other}, str(tmp_path / "d"))
     assert info is None                                               # a real pair of clips: never touched
+
+
+# ---- run 69: a butted 2 x 2 (no gutter) whose cells meet on weak seams ----
+
+@pytest.mark.skipif(not os.path.isdir(os.path.join(BANK, "drivehd")), reason="real bank not fetched")
+@pytest.mark.parametrize("job", ["drivehd", "roofhd", "deckhd", "stuccohd", "pool", "deck2", "roof", "windowshd"])
+def test_real_jobs_in_a_butted_grid_give_one_photo_per_slot(job):
+    """Run 67 left these as two wide halves (each two photos side by side): the cross seam was too weak for divider().
+    Both halves show it at the SAME line, at their middle (collage._shared_cut); drivehd's grid has no divider at all."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import roll
+    b1, a1, b2, a2 = roll.two_spots(job)
+    g = collage.grid(np.asarray(roll.grid4([b1, b2, a1, a2], 0, side=1400)))
+    assert g and g["by"] == "cols", g and (g["by"], g["how"])
+    for c in g["cells"]:
+        assert .9 < c.shape[1] / c.shape[0] < 1.1
+
+
+@pytest.mark.skipif(not os.path.isdir(RAW), reason="real bank not fetched")
+def test_no_shared_middle_seam_in_real_collages_or_plain_photos():
+    for k in list(REAL) + PLAIN:
+        a = np.asarray(Image.open(os.path.join(RAW, k + ".jpg")).convert("RGB"))
+        assert collage._butted(a) is None, k
+        h = collage.split(a)
+        if h:
+            assert collage._shared_cut(h, 0) is None and collage._shared_cut(h, 1) is None, k
+
+
+@pytest.mark.skipif(not os.path.isdir(os.path.join(BANK, "drivehd")), reason="real bank not fetched")
+def test_split_sources_of_a_butted_grid_with_no_divider(tmp_path):
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import roll
+    b1, a1, b2, a2 = roll.two_spots("drivehd")
+    p = str(tmp_path / "grid.jpg")
+    roll.grid4([b1, b2, a1, a2], 0, side=1400).save(p, quality=90)
+    assert collage.divider(np.asarray(Image.open(p).convert("RGB"))) is None
+    out, info = collage.split_sources({"before": p}, str(tmp_path / "c"))
+    assert info and info["grid"] == "cols" and info["panels"] == 4 and info["at"] == 700
+    for n in ("before", "after"):
+        w, h = Image.open(out[n]).size
+        assert .9 < w / h < 1.1
