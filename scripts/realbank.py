@@ -394,6 +394,19 @@ def dark_faults(name, path):
     return []
 
 
+LABELLED = ("roll_burned", "roll_burnedwa")     # roll sets with BEFORE / AFTER burned on (scripts/roll.py)
+
+
+def label_faults(name, path):
+    """Run 69: the camera-roll sets with burned BEFORE / AFTER labels get both cropped off (a missed one shows in the
+    reel next to our own chip)."""
+    if name not in LABELLED or not os.path.exists(path):
+        return []
+    rep = json.load(open(path))
+    return [f"burned label left on the {n}" for n in ("before", "after")
+            if not ((rep.get(n) or {}).get("labels") or {}).get("crop")]
+
+
 def audit(names):
     """Every rendered bank reel against the pay-off bar: one line each, exit 1 if any fails (run after render)."""
     out, bad = os.path.join(CC, "out"), 0
@@ -403,7 +416,8 @@ def audit(names):
             continue
         pay = json.load(open(f)).get("payoff")
         snd = sound(os.path.join(out, name + ".mp4"))
-        faults = payoff_faults(pay) + sound_faults(snd) + dark_faults(name, os.path.join(out, name + ".footage.json"))
+        faults = payoff_faults(pay) + sound_faults(snd) + dark_faults(name, os.path.join(out, name + ".footage.json")) \
+            + label_faults(name, os.path.join(out, name + ".footage.json"))
         a, b = (pay or {}).get("after") or {}, (pay or {}).get("before") or {}
         print(f"{'FAIL' if faults else 'ok  '} {name:14s} after {a.get('secs', 0):4.1f} s keep {a.get('keep', 0):.0%} "
               f"share {a.get('share', 0):.0%} luma {a.get('luma', 0):3.0f} | before keep {b.get('keep', 0):.0%} luma {b.get('luma', 0):3.0f}"

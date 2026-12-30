@@ -193,6 +193,8 @@ V = {
     "small": ("roofhd", "roof", "*", lambda im: fit(im, 720), dict(quality=80)),
     "dark": ("stuccohd", "house-wash", "a", darker, {}),
     "burned": ("drivehd", "driveway", "ba", None, {}),
+    # run 69: the same labels on a WhatsApp-size copy: white AFTER on clean concrete was missed at 1600 / 2000 px
+    "burnedwa": ("drivehd", "driveway", "ba", lambda im: fit(im, 1600), dict(quality=70)),
     "sideways": ("deckhd", "deck", "*", None, {}),
     "png": ("fencehd", "house-wash", "ba", None, {}),
     "screenrec": ("sidingvid1080", "house-wash", "ba", None, {}),   # the clips, screen-recorded off the gallery
@@ -203,7 +205,7 @@ V = {
 COLLAGE = {"collage_stucco": ("6f6af1e2-5e36-404f-8f1b-004016e20665", "house-wash", "stucco"),
            "collage_drive": ("3a3f2ce1-5d6a-499b-b900-43d53a7161f7", "driveway", "drive"),
            "collage_door": ("e179cbb3-aaf9-4804-acad-a10c9e28f0e7", "house-wash", None)}
-SURFACE = {"collage_stucco": "stucco", "collage_drive": "walkway", "shotdark": "walkway", "shotlight": "walkway", "burned": "walkway", "png": "fence", "dark": "stucco"}
+SURFACE = {"collage_stucco": "stucco", "collage_drive": "walkway", "shotdark": "walkway", "shotlight": "walkway", "burned": "walkway", "burnedwa": "walkway", "png": "fence", "dark": "stucco"}
 
 
 def make():
@@ -221,8 +223,8 @@ def make():
                 shutil.copy(os.path.join(s, f), d)
                 continue
             im = Image.open(os.path.join(s, f)).convert("RGB")
-            if name == "burned":
-                burn(im, stem.upper()).save(os.path.join(d, f), quality=88)
+            if name.startswith("burned"):
+                burn(tf(im) if tf else im, stem.upper()).save(os.path.join(d, stem + ".jpg"), quality=save.get("quality", 88))
             elif name == "sideways":          # stored on its side with an EXIF turn, as an iPhone held sideways does
                 ex = Image.Exif()
                 ex[0x0112] = 6

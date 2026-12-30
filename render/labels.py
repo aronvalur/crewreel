@@ -28,6 +28,7 @@ EDGE = .3                  # a label sits in the outer 30 % of the picture (text
 MAX_LOSS = .22             # crop at most this much of the width or of the height
 BANNER_LOSS = .26          # ... or this much to take the bold shape a label is printed on with it (run 65)
 PAD = .015                 # clear the letters by this much of the side
+WHITE_STRICT = 240         # third OCR copy: only paper-white letters (run 69, white labels on light surfaces)
 
 
 def available():
@@ -68,7 +69,15 @@ def find(rgb):
     s = max(1.0, 1400 / max(h, w))
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
     hits = []
-    for m in ((hsv[..., 2] > 205) & (hsv[..., 1] < 50), hsv[..., 2] < 40):
+    masks = [lambda: (hsv[..., 2] > 205) & (hsv[..., 1] < 50), lambda: hsv[..., 2] < 40,
+             # run 69: white letters on a light surface (clean concrete, pale siding): at > 205 the surface's own bright
+             # grain joins the letters and nothing reads; only the label's paper white is > 240. Read only when the two
+             # usual copies found no label (one more OCR pass, ~1 s)
+             lambda: None if any(x["kind"] == "label" for x in hits) else (hsv[..., 2] > WHITE_STRICT) & (hsv[..., 1] < 35)]
+    for mk in masks:
+        m = mk()
+        if m is None:
+            continue
         bw = np.where(m, 0, 255).astype(np.uint8)
         bw = cv2.resize(bw, None, fx=s, fy=s, interpolation=cv2.INTER_NEAREST)
         bw = cv2.copyMakeBorder(bw, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255)

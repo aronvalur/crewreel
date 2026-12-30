@@ -149,3 +149,26 @@ def test_a_label_takes_its_banner_with_it():
     plain = np.clip(rng.normal(150, 25, (800, 600, 3)), 0, 255).astype(np.uint8)
     cv2.rectangle(plain, (30, 750), (200, 770), (255, 255, 255), -1)
     assert labels.banner(plain, text) == text
+
+
+def concrete(w=1600, h=1060, seed=3):
+    """Clean light concrete, as an after shows it: pale grey with bright grain (patches of it over 205)."""
+    import cv2
+    rng = np.random.default_rng(seed)
+    g = cv2.GaussianBlur(rng.normal(0, 1, (h, w)), (0, 0), 2.5)
+    g = np.clip(192 + g / g.std() * 14, 0, 236)
+    return np.repeat(g[..., None], 3, axis=2).astype(np.uint8)
+
+
+@need
+def test_white_label_on_light_concrete_is_found():
+    """Run 69: a stroked white AFTER on clean concrete (bank drivehd at 1600 / 2000 px) read as nothing — at > 205 the
+    concrete's grain joins the letters. The paper-white pass finds it; the bare surface still finds nothing."""
+    im = Image.fromarray(concrete())
+    px = im.height // 9
+    ImageDraw.Draw(im).text((60, im.height * .82), "AFTER", font=ImageFont.truetype(FONT, px), fill=(255, 255, 255),
+                            stroke_width=px // 18, stroke_fill=(0, 0, 0))
+    hits = labels.find(np.asarray(im))
+    assert any(h["kind"] == "label" and labels._similar(h["text"], "AFTER") for h in hits)
+    assert hits[0]["box"][1] > im.height * .7
+    assert labels.find(concrete(seed=4)) == []
