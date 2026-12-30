@@ -1710,3 +1710,10 @@
 - Tests: full suite 776 passed, 1 skipped (web built) at 9d7c56a; afterwards test_labels 17 + test_collage 54 green
   (+1 / +23 since run 67: concrete label, carousel counter, clip label; butted grids x8, no shared seam in real photos,
   split_sources of a butted grid, diagonals x12, no slant in real photos). 0 ElevenLabs credits.
+- Camera-roll sweep on the final code: `roll.py make / render / audit` on all 27 roll + collage sets: all ok (payoff,
+  -14.1..-14.3 LUFS, -2.1..-2.5 dBTP, dark-after hint only on roll_dark, burned labels cropped on roll_burned /
+  roll_burnedwa / roll_igpost / collage_vidlabels).
+- Grade: A- (same as runs 67 / 68). Five ways a crew's first upload came out wrong or was refused are fixed, each
+  measured on the bank's real jobs with zero new false hits, and each now a standing sweep set; one was a refused job
+  (diagonal collage), two put a foreign label on the payoff shot. Not an A: still no customer footage, nothing online,
+  and the camera-roll work is reaching its long tail (NEXT #2's remaining items are rarer inputs).
