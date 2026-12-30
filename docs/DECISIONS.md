@@ -1065,3 +1065,28 @@ Every run reads this file and follows it. Reverse a decision only with a written
   75th and highlights than sidingpan would get a hint (a hint, never a refused reel).
 - **roll.darker keeps burned labels white** (run 68): a label is stamped after the shot, so the test of a dim after
   must carry white letters. Pad an eighth of the text height, not more (gutter next to the letters).
+
+## Run 69 (2026-12-30): camera roll, round 3
+- **labels.find reads a third, paper-white copy (V > 240, S < 35) only when the usual two found no label.** White
+  stroked letters on clean concrete / pale siding: at > 205 the surface's bright grain joins the letters. Measured: 4 of 40
+  bank labels missed at 1080-4000 px, now 0; 117 bank photos give the same hits as before. Cost: one more OCR pass
+  (~1 s) on photos without a label.
+- **Instagram's carousel counter ("1/2") is a mark**: digit / digit, conf >= 40 (it reads at 45), only in the top-right
+  corner (x >= .75, bottom <= .15 of the height), grown over its dark pill. Cropped like a label.
+- **Burned labels are cropped off before / after CLIPS too** (labels.clean_sources reads the clip's median still,
+  collage.video_still, 7 frames; the clip is re-encoded at crf 14, sound and colour tags kept). Only before / after, not
+  process clips. Report boxes are in the source's own px. A kept label on a clip can't be window-cleared (no photo to
+  load): the crew hint fires instead.
+- **A butted 2 x 2 (no gutter) is a grid when both halves show the same line at their middle** (collage._shared_cut:
+  within 2 % of the middle, rel >= 1.8 over the nearby lines' 95th percentile, seam >= 3x the half's typical line;
+  _butted when there is no divider at all: both middle lines, rel >= 1.8). Measured: bank butted grids rel 2.0-57; real
+  2-panel collages <= 1.0 and plain photos <= 1.36. Known miss: roof / roofhd columns at 1080 px q70 (rel 1.5).
+- **Diagonal collages: only a slanted GUTTER counts** (collage.slanted, flat line + edges >= 5x typical, ends >= 10 %
+  apart, in the middle 60 %). A butted diagonal seam can't be told from a photo's own edges (2.6-11.8 vs up to 6.3). The
+  photos are the biggest full-height (full-width) rectangles either side, 2 % clear of the line. A slanted gutter beats a
+  bare straight seam (a wall corner in one of its photos). Gutters under ~.5 % of the width are not seen.
+- **roll sweep sets added**: roll_burnedwa, roll_igpost, collage_grid_butted, collage_vidlabels, collage_diagonal;
+  `audit` fails if a burned-label roll set keeps a label (realbank.LABELLED).
+- **WhatsApp 16:9 at phone size (old NEXT #2g) is already covered** by roll_whatsapp (sidinghd is 16:9, sent at 1600 px).
+- **Heads on windowsport / windowshd after tiles** (old NEXT #3c): the washer's cap touches the photo's own top edge
+  (person box y .001); no crop can give him headroom. Closed as source-limited.

@@ -5,7 +5,8 @@
    real_bank` (probes every rendered reel's text exits on its real params). **For anything that touches loading, ingest,
    labels or the pair: also the camera-roll sweep** (`roll.py make`, `roll.py render`, `roll.py audit`: WhatsApp, gallery
    screenshots dark / light, screen recording, mixed orientation, tiny, PNG, EXIF-sideways, underexposed, burned text,
-   Instagram square, collages as the only picture, 2 x 2 grids, before / after videos). Compare hook frames at full size, not only on contact sheets. Before
+   Instagram square, collages as the only picture, 2 x 2 grids (also butted), before / after videos (also labelled),
+   diagonal collages, Instagram / Facebook post screenshots, WhatsApp-size burned labels). Compare hook frames at full size, not only on contact sheets. Before
    building a "fix", check the log. Fresh container: `pip install --break-system-packages -r requirements.txt pytest-xdist`,
    then `realbank.py fetch` (~4 min; drive / stucco now cut at their measured dividers).
 1. Real footage (NEEDS_ARON #1): **every run, check the Project "Software" uploads** (Projects tool, project_info
@@ -13,17 +14,16 @@
    before / after collage** (since run 65 a collage alone makes a reel); render them with the job's template into
    footage_cc/real/ (gitignored, never published). Judge: `collage:` / `labels` lines, `registered:` line, in-place clean at
    phone size, light match, `card:` line, `crew in the after`, where the hook, the AFTER peek and the method plate sit.
-2. **Camera roll, round 3** (run 65: screenshots / screen recordings / 2-4 panel collages / label banners; run 67: 2 x 2
-   grids (collage.grid) and before / after VIDEOS (collage.split_video)): (a) dark-after hint (run 66, match.dim_after): a dark after whose sky / white
-   trim stays bright escapes it, and the closest honest set (sidingpan .83) is .03 from the gate; judge on a real dim
-   after when one exists; roll_dark's fixture darkens the burned AFTER label too (labels.py misses grey letters): make
-   roll.darker keep the label white, then re-check; (b) a butted 2 x 2 whose
-   spots meet with a weak seam isn't seen as a grid (5 / 11 bank jobs in the columns layout): goes through as two wide
-   halves; a grid-aware seam test (the same line, to the pixel, in both halves) — judge it against the 9 real 2-panel
-   collages, a roofline sits at one height in both halves of a same-spot collage; (c) labels on a white surface (white
-   text, thin black stroke) aren't read (labels.find); (d) diagonal-split collages; 2 x 3 grids; a video's 3-panel strip;
-   (e) ingest.notch on before / afters, judged on the whole bank incl. registration; (f) an Instagram post screenshot
-   (square photo, carousel dots); (g) a WhatsApp 16:9 photo at phone size.
+2. **Camera roll, round 4** (run 65: screenshots / screen recordings / 2-4 panel collages / label banners; run 67: 2 x 2
+   grids, before / after VIDEOS; run 68: dark-after ramp gate; run 69: white labels on light surfaces, Instagram carousel
+   counter, labels on clips, butted grids, diagonal collages): (a) dark-after hint: the honest siding clips sit .02 from
+   the gate on two measures; a dark after whose sky / white trim stays bright still escapes; judge on a real dim after;
+   (b) thin diagonal gutters (< .5 % of the width, 6 px at 1600) and butted diagonals are not seen; (c) butted grid
+   cross seams at rel 1.5 (roof columns at 1080 q70) are missed: a rel that ignores JPEG ringing next to the line;
+   (d) 2 x 3 grids, a video's 3-panel strip, a diagonal VIDEO; (e) ingest.notch on before / afters, judged on the whole
+   bank incl. registration; (f) TikTok / Reels-saved clips with a moving username watermark (labels read stills only);
+   (g) a slider screenshot (before | after with a round handle) splits fine, but its halves are two halves of one scene:
+   a 'same picture, two halves' reel (one wide wipe) would be truer.
 3. **Heads, round 3** (run 63: M.headroom / still.view(heads) / focus.headroom / people_cut legs; run 64: the hook's
    before push on every template + the AFTER peek card): (a) deck / windows hooks with an in-place teaser still push at
    fy .5: pass the headroom'd fy into teaser() / panePass; the stacked hook's peek (P.peekWide) has no head rule; (b)

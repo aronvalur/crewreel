@@ -1674,3 +1674,39 @@
   0 ElevenLabs credits.
 - Grade: A- (same as run 67). Small and finished: the only underexposed-after test is now honest and both its checks
   (label cropped, hint fires) hold. Not an A: no customer footage, nothing online.
+
+## 2026-12-30 — run 69 (01:13 "nightly build"; push works)
+- No uploads in the Project. Run 68 (00:39, no push) saved its patch at 01:24; applied at ~01:45 (code by git am, docs by
+  hand in 35a4449). It touched roll.darker / match.DIM_RATIO; I stayed in labels.py / collage.py.
+- Self-review (fresh container, realbank fetch + roll make; drivehd, windowshd, collage_door, roll_whatsapp rendered):
+  the bank reels look finished; the honest weakest things are still about what a crew's first upload looks like:
+  (1) **a white stroked AFTER on clean concrete was not read** at WhatsApp / 2000 px sizes (probe: 4 of 40 bank labels
+  missed) -> the photo's own label next to our chip on the payoff; (2) a butted 2 x 2 left as two wide halves (NEXT
+  #2b); (3) the bank's process photos are stock: nothing to change without real footage.
+- Shipped (all measured on the bank, each with a standing roll set + audit):
+  - **White labels on light surfaces** (labels.find third pass, V > 240): 4 / 40 missed -> 0 / 40; same hits on all 117
+    bank photos. roll_burnedwa; `audit` fails if a burned roll set keeps a label.
+  - **Butted 2 x 2 grids** (collage._shared_cut / _butted): 7 of 11 bank jobs in the columns layout (and drivehd with no
+    divider at all) went through as two wide halves (the before = two photos side by side); now all 22 butted layouts
+    give one photo per slot, pairs decided as before; 0 of 136 photos / straight collages flagged. collage_grid_butted.
+  - **Instagram post screenshot**: the carousel counter pill ("1/2", top right of the photo) is cropped like a label.
+    The 9:16 window happened to leave it out; the 4:5 feed cut and the end card show the whole width. roll_igpost.
+  - **Labels on clips**: a CapCut before / after video's BEFORE / AFTER is read on the clip's median still and the clip
+    cropped (crf 14, sound and colour kept). collage_vidlabels: both labels gone, and the pair then registers and is
+    cleaned in place. No hits on the bank's 12 real clips.
+  - **Diagonal collages** (collage.slanted / split_slant): a slanted gutter -> the biggest straight rectangle each side.
+    Was one photo and a refused job ("the before is not a before / after collage"). 21 / 21 bank diagonals incl. stacked;
+    0 hits on 136 photos / straight collages. collage_diagonal. Not seen: gutters under ~.5 % of the width, butted
+    diagonals (can't be told from a photo's own edges).
+- Frames looked at: roll_burnedwa after card at full size (only our AFTER chip); collage_grid_butted sheet (single photos,
+  no seam); roll_igpost 9:16 + feed sheets (no pill); collage_vidlabels (no burned labels, in-place clean);
+  collage_diagonal (no gutter in either photo); windowsport end card (after tile's cap = source edge, closed).
+- Self-check notes: (a) ~25 min: picked labels over the queued grid item because a missed label sits on the payoff
+  shot, the one frame that sells; (b) ~1 h: three fixes in, all camera roll; asked whether to switch to reel visuals:
+  the bank reels' frames hold up and their remaining nits are source-limited (windowsport cap), so kept to inputs that
+  break a first reel outright; (c) ~1 h 40: diagonal collages chosen over 2 x 3 grids because a diagonal was a REFUSED
+  job, a 2 x 3 is rare. Process note: a background probe that ran `git stash` raced my own stash; never stash in a
+  background job again.
+- Tests: full suite 776 passed, 1 skipped (web built) at 9d7c56a; afterwards test_labels 17 + test_collage 54 green
+  (+1 / +23 since run 67: concrete label, carousel counter, clip label; butted grids x8, no shared seam in real photos,
+  split_sources of a butted grid, diagonals x12, no slant in real photos). 0 ElevenLabs credits.
