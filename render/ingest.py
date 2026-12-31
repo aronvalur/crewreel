@@ -496,14 +496,52 @@ def photo_conc(a, cx, cy, share=DETAIL_SHARE):
     return float(m[y0:y0 + int(share * hh), x0:x0 + int(share * ww)].sum() / m.sum() / (share * share))
 
 
-def photo_detail(src, out, share=DETAIL_SHARE, min_h=DETAIL_MIN_H):
+# Run 71: how many of a photo's pixels carry real detail. src_px counts pixels, so a photo that was blown up (saved big
+# again after a forward, digital zoom, an upscaled screenshot) or missed focus passed as sharp and got close-ups of mush:
+# the bank's *hd sets are 4-8x cubic upscales of web photos and roofhd's "Up close" showed blurred shingles. Measure: shrink
+# the photo to a smaller long side and blow it back up; while that loses almost nothing (< REAL_TAU of what shrinking to
+# REAL_BASE px loses) the photo has no detail at that scale. Content-normalised (a plain wall and a busy hedge both
+# count against their own 160 px loss), unlike the Laplacian ratio run 60 tried (it ranked an upscaled roof sharper than
+# web originals). Bank: every *hd photo -> .12-.35 (its source's size); web originals and downscales stay 1.0 (the first
+# step down already loses >= .10: separation 2x+ either side of REAL_TAU). JPEG blocking only adds detail = errs sharp.
+REAL_TAU = .05
+REAL_BASE = 160
+REAL_STEPS = (.75, .56, .42, .32, .24, .18, .13)
+
+
+def real_share(rgb):
+    """0..1: the share of the photo's long side that holds real detail (1 = sharp to the pixel). rgb uint8 (h, w, 3)
+    or grey (h, w)."""
+    g = (cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY) if rgb.ndim == 3 else rgb).astype(np.float32)
+    h, w = g.shape
+    n0 = max(h, w)
+    if n0 < 3 * REAL_BASE:
+        return 1.0
+
+    def loss(n):
+        k = n / n0
+        d = cv2.resize(g, (max(4, round(w * k)), max(4, round(h * k))), interpolation=cv2.INTER_AREA)
+        return float(np.mean((g - cv2.resize(d, (w, h), interpolation=cv2.INTER_CUBIC)) ** 2))
+
+    base = loss(REAL_BASE)
+    if base < 1e-3:                       # a flat picture: nothing to measure
+        return 1.0
+    share = 1.0
+    for f in REAL_STEPS:
+        if f * n0 < 2 * REAL_BASE or loss(f * n0) >= REAL_TAU * base:
+            break
+        share = f
+    return share
+
+
+def photo_detail(src, out, share=DETAIL_SHARE, min_h=DETAIL_MIN_H, real=True):
     """A tighter crop (same aspect) of a process photo around its subject, saved to out -> (cx, cy) of its centre in the
     photo, or None: too small, someone is in it, or nothing in it to go closer to (DETAIL_CONC)."""
     from PIL import Image
     a = color.load_photo(src)
     h, w = a.shape[:2]
     ch, cw = int(h * share), int(w * share)
-    if ch < min_h:
+    if ch < min_h or (real and ch * real_share(a) < min_h):   # run 71: pixels that hold detail (NEXT #4d)
         return None
     try:
         import people
@@ -622,9 +660,10 @@ def ingest_image(src, out, fixed_x=None, fit=False):
         card_src = os.path.splitext(out)[0] + "_cardsrc.png"
         Image.fromarray(np.ascontiguousarray(src)).save(card_src)
         d0, d1 = card_drift(w, h, foc)
+        sp = fr.src_px(w)
         return dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None,
-                    framed=fr.meta(), card_crop=[round(v, 4) for v in fr.crop], src_px=fr.src_px(w),
-                    card_src=card_src, card_drift=[[round(v, 5) for v in d0], [round(v, 5) for v in d1]])
+                    framed=fr.meta(), card_crop=[round(v, 4) for v in fr.crop], src_px=sp,
+                    real_px=round(sp * real_share(a), 3), card_src=card_src, card_drift=[[round(v, 5) for v in d0], [round(v, 5) for v in d1]])
     if fit and fixed_x is None:                             # a process photo filling the screen: a slow move over it
         cx, prof = photo_subject(a)
         tip = photo_tip(a)
@@ -635,7 +674,8 @@ def ingest_image(src, out, fixed_x=None, fit=False):
         card_src = os.path.splitext(out)[0] + "_cardsrc.png"
         Image.fromarray(np.ascontiguousarray(src)).save(card_src)
         return dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None, tip=tip,
-                    src_px=round(min(w / W, h / H), 3), card_src=card_src, card_full=True,
+                    src_px=round(min(w / W, h / H), 3), real_px=round(min(w / W, h / H) * real_share(a), 3),
+                    card_src=card_src, card_full=True,
                     card_drift=[[round(v, 5) for v in c0], [round(v, 5) for v in c1]],
                     activity=dict(profile=prof, cx=round(cx, 3), cy=.5, strength=0.0, still=True))
     wide = save_wide(a, out) if w > h * WIDE_MIN else None
@@ -651,12 +691,14 @@ def ingest_image(src, out, fixed_x=None, fit=False):
     ox = int(np.clip(cx - W / 2, 0, a.shape[1] - W))
     oy = (a.shape[0] - H) // 2
     Image.fromarray(np.ascontiguousarray(a[oy:oy + H, ox:ox + W])).save(out)
+    rs = real_share(im[y0:y1, x0:x1])           # the bar-cropped original (a is resized by now)
     meta = dict(kind="image", src_size=[w, h], crop=[int(x0), int(y0), int(x1), int(y1)], pan=None,
-                src_px=round(min(w / W, h / H), 3))
+                src_px=round(min(w / W, h / H), 3), real_px=round(min(w / W, h / H) * rs, 3))
     if wide:
         meta.update(wide=wide[0], wide_size=wide[1])
-    # close-ups of photos: the same framing at up to 2x, from the full-resolution original
-    k = min(2.0, 1 / s) if s < 1 else 1.0
+    # close-ups of photos: the same framing at up to 2x, from the full-resolution original; only as far as it holds
+    # real detail (run 71: a blown-up photo's extra pixels are mush)
+    k = min(2.0, rs / s) if s < rs else 1.0
     if k >= 1.25:
         kw, kh = int(round(W * k / 2)) * 2, int(round(H * k / 2)) * 2
         orig = im[y0:y1, x0:x1]
@@ -769,6 +811,10 @@ def quality_warnings(meta, sample):
     if meta.get("src_px") is not None and meta["src_px"] < .55:
         w.append(dict(code="low_res", message="This clip is low resolution and will look soft. "
                       "Film in 1080p or 4K."))
+    elif meta.get("real_px") is not None and meta["real_px"] < .55:
+        w.append(dict(code="soft_photo", message="This photo is soft (out of focus, zoomed in, or a resized copy) "
+                      "and will look blurry on a phone. Send the original from the camera: tap the surface to focus, "
+                      "and don't zoom."))
     luma = float(np.mean([cv2.cvtColor(f, cv2.COLOR_RGB2GRAY).mean() for f in sample]))
     if luma < 45:
         w.append(dict(code="too_dark", message="This clip is very dark. Film in daylight or turn on more light."))

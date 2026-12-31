@@ -1286,7 +1286,8 @@ def main():
     # close-ups that would show nothing: a punch-in on blank clean surface (unaligned, no detail found) or on a
     # low-res upload (mush at 1.6x) becomes a calm result hold (templates: M.close)
     weak = not al["ok"] and not crew_only and max([p["score"] for p in params.get("focus") or []] or [0]) < 3
-    soft = (report.get("after") or {}).get("src_px", 1) < .55
+    ra = report.get("after") or {}
+    soft = min(ra.get("src_px", 1), ra.get("real_px", 1)) < .55   # run 71: a blown-up / out-of-focus after holds wide too
     if stack_pair(report, al["ok"], weak=weak and not reg):
         params["stacked"] = True
         sharp = not stack_pair(report, al["ok"])          # stacked only because the after's slice is blank
@@ -1390,7 +1391,7 @@ def main():
         # the crew's hint says what the reel did and how to get the full-screen reveal next time (the generic
         # "will look soft" no longer describes the result)
         for name in ("before", "after"):
-            report[name]["warnings"] = [w for w in report[name].get("warnings", []) if w["code"] not in ("low_res", "landscape")]
+            report[name]["warnings"] = [w for w in report[name].get("warnings", []) if w["code"] not in ("low_res", "soft_photo", "landscape")]
         report["after"]["warnings"].append(dict(code="stacked", message=(
             "The before and after were taken from the same spot, so the reel cleans the picture in place. They were "
             "sideways and low resolution, so it plays as a card; film both upright with the Film button and it fills "
@@ -1406,7 +1407,7 @@ def main():
     if weak or soft or stacked or crew_only:
         params["closeScale"] = .35
         params.setdefault("closeLabel", "The result")      # a calm wide hold isn't "up close"
-        print("close-ups: held wide (" + ("no detail to show" if weak else "low-res after" if soft else "stacked" if stacked
+        print("close-ups: held wide (" + ("no detail to show" if weak else ("low-res after" if ra.get("src_px", 1) < .55 else "soft after: few real pixels") if soft else "stacked" if stacked
                                           else "only the crew up close") + ")")
     # before|after photos: 4:3 for the Google Business post, 4:5 for a feed photo post; same frames + framings as the card
     if b and a and args.frame == "reel":

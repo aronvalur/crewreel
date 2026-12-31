@@ -18,6 +18,7 @@ def job_photo(path, w=2880, h=2160, cx=.42, cy=.3):
     g = rng.integers(60, 200, (h // 12, w // 4 // 12)).astype(np.uint8)
     a[:, w - w // 4:] = cv2.resize(g, (w // 4, h), interpolation=cv2.INTER_NEAREST)[..., None]
     cv2.circle(a, (int(cx * w), int(cy * h)), h // 7, (200, 130, 40), -1)          # BGR blue
+    a += rng.normal(0, 6, (h, w, 1)).astype(np.float32)     # sensor grain: a phone photo is sharp to the pixel (run 71)
     cv2.imwrite(str(path), np.clip(a, 0, 255).astype(np.uint8))
     return cx
 
@@ -121,8 +122,11 @@ def test_a_set_up_photo_with_nothing_to_go_closer_to_is_held(tmp_path):
     assert ingest.photo_detail(str(tmp_path / "tool.jpg"), str(tmp_path / "d2.jpg")) is not None
     bank = os.path.join(ROOT, "footage_cc", "bank")
     if os.path.exists(os.path.join(bank, "sidingone", "action1.jpg")):
-        assert ingest.photo_detail(os.path.join(bank, "sidingone", "action1.jpg"), str(tmp_path / "d3.jpg")) is None
-        assert ingest.photo_detail(os.path.join(bank, "driveone", "action1.jpg"), str(tmp_path / "d4.jpg")) is not None
+        # the bank's 12 MP photos are upscales (run 71: held for that alone); real=False judges the subject gate on them
+        bp = lambda n: os.path.join(bank, n, "action1.jpg")
+        assert ingest.photo_detail(bp("sidingone"), str(tmp_path / "d3.jpg"), real=False) is None
+        assert ingest.photo_detail(bp("driveone"), str(tmp_path / "d4.jpg"), real=False) is not None
+        assert ingest.photo_detail(bp("driveone"), str(tmp_path / "d5.jpg")) is None
 
 
 def test_driveway_plate_reads_over_the_wide_and_leaves_on_the_detail_cut():
