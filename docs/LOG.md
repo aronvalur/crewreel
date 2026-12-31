@@ -1717,3 +1717,10 @@
   measured on the bank's real jobs with zero new false hits, and each now a standing sweep set; one was a refused job
   (diagonal collage), two put a foreign label on the payoff shot. Not an A: still no customer footage, nothing online,
   and the camera-roll work is reaching its long tail (NEXT #2's remaining items are rarer inputs).
+
+## 2026-12-31 — run 70 (00:39 "daily build", NO PUSH: patch run70-2026-12-31.patch, applied by run 71 via git am)
+- Shipped: stacked cards keep heads (M.wideHead, crewAt.*Wide heads >= .25, CARD_HEADROOM .06): the real windows hook's
+  before card no longer cuts the washer at the hairline; in-place teaser (deck / windows) crop keeps heads of both
+  pictures; P.peekWide through focus.headroom (bank windows y .50 -> .48).
+- Tests: test_headroom +4; targeted suites 286 passed, 1 skipped (goldens unchanged). Full suite / roll sweep not run. 0 credits.
+- Grade: A- (same). Small, measured; still no customer footage, nothing online.

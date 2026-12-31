@@ -24,11 +24,13 @@
    bank incl. registration; (f) TikTok / Reels-saved clips with a moving username watermark (labels read stills only);
    (g) a slider screenshot (before | after with a round handle) splits fine, but its halves are two halves of one scene:
    a 'same picture, two halves' reel (one wide wipe) would be truer.
-3. **Heads, round 3** (run 63: M.headroom / still.view(heads) / focus.headroom / people_cut legs; run 64: the hook's
-   before push on every template + the AFTER peek card): (a) deck / windows hooks with an in-place teaser still push at
-   fy .5: pass the headroom'd fy into teaser() / panePass; the stacked hook's peek (P.peekWide) has no head rule; (b)
-   LEGS_Y .6 + "a box as long again below" rests on one man (windowsport); (c) the end tile of windowsport still trims his
-   cap; (d) people.tall_look for people.rows and people.mask, judged on the whole bank.
+3. **Heads, round 4** (run 63: M.headroom / still.view(heads) / focus.headroom / people_cut legs; run 64: hook push + AFTER
+   peek; run 70: in-place teaser crop, P.peekWide, every stacked card via M.wideHead + crewAt.*Wide heads >= .25):
+   (a) LEGS_Y .6 + "a box as long again below" rests on one man (windowsport); (b) people.tall_look for people.rows and
+   people.mask, judged on the whole bank; (c) CARD_HEAD_SCORE .25 rests on one backlit washer: probe the roll sets and a
+   crowd-free bank sweep for false finds near a photo's top; (d) the registered (in-place) card (regWipe box) has no head
+   rule; (e) the end card's proof tiles from a wide picture without endTile (endcard.js) show full height: check they
+   need none.
 4. **Process photo close, round 4** (run 63: a set-up photo with no tool is held, photo_conc < DETAIL_CONC 1.1): (a) the
    gate rests on 8 distinct photos; (b) judge on a real 12 MP photo; (c) roofone's crop is 1667 px (held), deckone has a
    leg in it (held); (d) a sharpness guard that works.

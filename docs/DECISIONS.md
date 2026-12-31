@@ -1090,3 +1090,15 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **WhatsApp 16:9 at phone size (old NEXT #2g) is already covered** by roll_whatsapp (sidinghd is 16:9, sent at 1600 px).
 - **Heads on windowsport / windowshd after tiles** (old NEXT #3c): the washer's cap touches the photo's own top edge
   (person box y .001); no crop can give him headroom. Closed as source-limited.
+
+## Run 70 (2026-12-31; 00:39 run, NO PUSH: patch saved to the Project, applied by run 71): heads, round 3
+- **In-place hook teaser keeps heads (old NEXT #3a)**: deck / windows with an aligned pair drew the hook's before at fy .5
+  so the teaser (the after over it, same crop) would line up. Now the crop goes through M.headroom for the before and
+  then the after (headroom only moves up, so the chain keeps both heads), and the teaser takes that fy: deck's
+  bandY(c, z, f) is the compositor's crop formula (was .5 + (c - .5) z, true only at f .5); windows' panePass already took
+  fx / fy. Vertical deck boards: the band is in x, so it keeps f .5.
+- **Stacked peek on the wide after (P.peekWide)** runs through focus.headroom at +PEEK_PUSH (render.peek_wide_headroom).
+- **Stacked cards keep heads**: M.wideHead (motion.js) frames every stacked card on P.crewAt.beforeWide / afterWide (now
+  for every unregistered stacked reel; `heads` = finds >= CARD_HEAD_SCORE .25). CARD_HEADROOM .06 (full bleed keeps .025):
+  a weak find's box starts ~.02 under the hair.
+- Not fixed: windows' AFTER card cuts his cap: his head is at the photo's top (box y .005), source-limited.
