@@ -181,6 +181,9 @@ def test_photo_pair_end_to_end(tmp_path):
         d = tmp_path / name; d.mkdir()
         b = cv2.resize(wall(), size, interpolation=cv2.INTER_CUBIC)
         a = cv2.resize(step_aside(wall(dirt=False)), size, interpolation=cv2.INTER_CUBIC)
+        if name == "sharp":       # run 71: a cubic upscale is soft (ingest.real_share); a real 12 MP photo has grain
+            g = np.random.default_rng(7).normal(0, 7, (size[1], size[0], 1))
+            b, a = (np.clip(x.astype(np.float32) + g, 0, 255).astype(np.uint8) for x in (b, a))
         cv2.imwrite(str(d / "before.jpg"), b[..., ::-1]); cv2.imwrite(str(d / "after.jpg"), a[..., ::-1])
         out = subprocess.run([sys.executable, f"{ROOT}/render/render.py", f"{ROOT}/templates/house-wash", str(d), str(tmp_path / f"{name}.mp4"),
                               "--seconds", "1.5"], capture_output=True, text=True, cwd=ROOT)

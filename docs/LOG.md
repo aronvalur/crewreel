@@ -1745,3 +1745,12 @@
   shot looks like, and the earlier attempt (run 60) had failed for a known reason I could test against; (b) ~1 h 50:
   extended it to the stacked decision only after comparing roof (stacked) with roofhd (full bleed) on screen; (c) burned
   the Openverse quota hunting a native 12 MP job photo (15 queries in a burst): one query per run from now on.
+- Tests: test_real_px +7; targeted suites (stacked, noprocess, payoff, worker, ingest, detail, partial_process,
+  screenshot, collage, labels, dark_after, registered, headroom, pipeline) 232 passed, 1 failed -> fixed: the "sharp"
+  pair in test_photo_pair_end_to_end was itself a cubic upscale (now has grain; passes). Full suite and camera-roll sweep
+  NOT run (out of time; next run: run both, the roll sets go through ingest). `realbank.py audit` on the 11 re-rendered
+  sets (roofhd windowshd sidinghd longtake drivehd stuccohd fencehd deckhd sidingpan windows driveone): all ok, -14.1..-14.2
+  LUFS, -2.3..-2.5 dBTP. sidingone / windowsport / deckport were still rendering at the end. 0 ElevenLabs credits.
+- Grade: A- (same as runs 67-70) but the most visible change in a while: the bank's soft reels no longer punch in on
+  mush or fill the screen with a 4x blow-up, and the same rule protects a crew's first zoomed / resized photo. Not an A:
+  still no customer footage, nothing online, full suite not run.
