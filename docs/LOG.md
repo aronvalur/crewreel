@@ -1724,3 +1724,24 @@
   pictures; P.peekWide through focus.headroom (bank windows y .50 -> .48).
 - Tests: test_headroom +4; targeted suites 286 passed, 1 skipped (goldens unchanged). Full suite / roll sweep not run. 0 credits.
 - Grade: A- (same). Small, measured; still no customer footage, nothing online.
+
+## 2026-12-31 — run 71 (01:13 "nightly build"; push works)
+- No uploads in the Project. Applied run 70's patch (00:39, no push) by git am (ab2aad2, c327c4f; docs by hand f2b9dff).
+- Self-review (fresh container, realbank fetch; drivehd, roofhd, windowshd, deckhd, sidinghd rendered, frames at full
+  size): (1) **roofhd's "Up close" = 2 s of blurred shingles**, and its full-bleed after a soft grey patch: the bank's
+  12 MP photos are 4-8x upscales and the pipeline trusted pixel count; a crew's zoomed / resized / out-of-focus photo
+  would get the same; (2) roof reels show the stock surface-cleaner photo as "Rinse" (bank-limited, not product);
+  (3) end cards / hooks hold up at full size.
+- Shipped:
+  - **ingest.real_share** (pixels that hold detail; shrink-and-restore loss vs a 160 px shrink): bank *hd .13-.32,
+    originals .75-1.0. meta real_px. Close-ups held wide on a soft after; photo close needs 1700 real px (NEXT #4d);
+    detail_k capped; crew hint soft_photo. tests/test_real_px.py +7; photo_pan fixture gets sensor grain.
+  - **render.px** in the stacked decision: a blown-up landscape pair gets stacked cards like a low-res one. roofhd's
+    reveal now shows the streaked roof above the clean roof, chimney and all (was a grey blur at full bleed); 16.8 ->
+    14.8 s without the mushy close.
+- Frames looked at: roofhd before (10.6-13.2 s: result -> end card, no close) and after the stacking change (0.6 s hook
+  card, 10.5 s stacked reveal) at 540 px; contact sheets of every re-rendered set.
+- Self-check notes: (a) ~40 min: chose this over NEXT #2's camera-roll long tail because it changed what the payoff
+  shot looks like, and the earlier attempt (run 60) had failed for a known reason I could test against; (b) ~1 h 50:
+  extended it to the stacked decision only after comparing roof (stacked) with roofhd (full bleed) on screen; (c) burned
+  the Openverse quota hunting a native 12 MP job photo (15 queries in a burst): one query per run from now on.

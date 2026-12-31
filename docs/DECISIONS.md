@@ -1102,3 +1102,30 @@ Every run reads this file and follows it. Reverse a decision only with a written
   for every unregistered stacked reel; `heads` = finds >= CARD_HEAD_SCORE .25). CARD_HEADROOM .06 (full bleed keeps .025):
   a weak find's box starts ~.02 under the hair.
 - Not fixed: windows' AFTER card cuts his cap: his head is at the photo's top (box y .005), source-limited.
+
+## Run 71 (2026-12-31, 01:13 run, push works): pixels that hold detail
+- **ingest.real_share(photo)**: the share of a photo's long side that holds real detail. Shrink to a smaller long side,
+  blow back up, mean squared loss; compared with the loss of a 160 px shrink (REAL_BASE) it is content-normalised.
+  Steps .75 / .56 / .42 / .32 / .24 / .18 / .13 of the long side; the smallest step still losing < REAL_TAU .05 of the
+  160 px loss is the share. Why it works where run 60's Laplacian ratio failed: it asks "is there anything at this
+  scale" relative to the photo's own content, not "how sharp in absolute terms". Bank: every *hd photo .13-.32 (= its web
+  source's size: roofhd .18 x 4032 = 726 vs 851), web originals .75-1.0, separation 2x+ either side of .05; synthetic 1/f
+  photo 1.0, its JPEG q80 1.0, a 6x upscale .17, a sigma-5 blur <= .32. 0.2 s on 12 MP. Photos only (clips untouched).
+- **meta real_px = src_px x real_share** for every photo path (full bleed, framed card, process photo). **render.px(r) =
+  min(src_px, real_px)** decides: stacked cards (stack_pair, STACK_PX .8), the stacked hook (STACK_HOOK_PX), close-ups
+  held wide (< .55). Thresholds unchanged: they were proxies for "soft on screen", now measured honestly.
+- **Consequence for the bank**: the *hd sets are 4-8x cubic upscales (realbank.phone), so they now take the low-res
+  paths their originals take (stacked, no close-ups, no photo close). That is what their pixels deserve; it also means
+  NO bank set exercises a truly sharp 12 MP photo any more. Unit fixtures (test_real_px natural(), photo_pan's grain)
+  cover the sharp side; a native >= 3000 px CC job photo is NEXT. photo_detail(real=False) lets tests judge the subject
+  gate on bank photos.
+- **photo_detail needs DETAIL_MIN_H real px** (closes NEXT #4d "a sharpness guard that works").
+- **Crew hint soft_photo** ("This photo is soft (out of focus, zoomed in, or a resized copy)..."), only when src_px
+  passes (one hint per cause); the stacked hint names softness instead of resolution when that was the cause.
+- **Stacked full bleed for soft pairs** was judged on roofhd: the 9:16 slice at ~4x upscale showed a grey blur of
+  shingles; stacked cards show the streaked roof above the clean one. Risk for real phones: a 12 MP landscape photo
+  needs share < .51 to stack; iPhone output is sharpened, expected 1.0 / .75 (unverified on a real file: NEXT #1).
+- **Openverse throttles bursts** (15 anonymous searches -> 12 h block, run 71). Searches: one query per run, never in a
+  loop; no API registration (an account = Aron).
+- Registered card head rule (old NEXT #3d): the card shows the whole picture, only the 1.12 push crops ~5 % at the top,
+  and boardLayers assumes a centred zoom. Not worth a second crop formula; closed.
