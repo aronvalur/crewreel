@@ -629,6 +629,14 @@ def passes_alpha(p):
 _FRONTS = {}
 PEEK_ASPECT = 340 / 480        # motion.js PEEK (w / h)
 PEEK_PUSH = .04                # motion.js peek: the card's zoom grows by this over the hook
+
+
+def peek_wide_headroom(pw, boxes, vw):
+    """The stacked hook's AFTER peek on the wide after (P.peekWide) moved up off a head (run 70, NEXT #3a): checked at
+    the card's tightest zoom (+PEEK_PUSH). vw = the card's width at zoom 1 as a share of the wide picture (it shows its
+    full height); boxes = people on the wide after ([x0, y0, x1, y1] fractions). Same rule as the 9:16 peek (run 64)."""
+    zk = pw["zoom"] + PEEK_PUSH
+    return focus.headroom(pw, boxes, vw / zk, 1 / zk)
 END_TILE_ASPECT, END_TILE_ZOOM = 444 / 560, 1.12   # endcard.js: one tile of the side-by-side proof (half of BOX), its zoom
 GROUND = ("driveway", "deck")   # templates whose subject is the ground: end-card framing aims at the surface
 RUN_WET = .16   # how much a run of water darkens the dirty surface it runs over (it wets the grime, it doesn't clean it)
@@ -1311,6 +1319,13 @@ def main():
                 pk = focus.card_framing(wa, 1.0, view_w=vw, view_h=1.0, shade=True, ground=gnd)
                 params["peekWide"] = dict(fx=pk["fx"], fy=pk["fy"], zoom=1.0)
                 print(f"stacked: peek on the wide after at x={pk['fx']:.2f}")
+            if params.get("peekWide") and vw < 1:
+                # its top never slices a head either: framed on edges / the 9:16 proof, it had no head rule
+                crew = [list(c[1:]) for c in people.standing(people.people(wa, min_score=people.TALL_SCORE), wa.shape)]
+                moved = peek_wide_headroom(params["peekWide"], crew, vw)
+                if moved is not params["peekWide"]:
+                    params["peekWide"] = moved
+                    print(f"stacked: peek moved up off a head, y={moved['fy']:.2f}")
         except Exception as e:                        # the peek falls back to the 9:16 after
             print("stacked: peek framing skipped,", e)
         # the end card's side-by-side tiles are slices of the wide pictures too: centred where the 9:16 window sat they

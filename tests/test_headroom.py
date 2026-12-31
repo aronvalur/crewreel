@@ -188,3 +188,69 @@ def test_peek_card_keeps_the_head():
     vh = 9 / 16 / PEEK_ASPECT / zk
     assert moved is not pf and abs(moved["fy"] - vh / 2) < 2e-3      # the card's top on the picture's top
     assert focus.headroom(pf, [[.3, .5, .6, .9]], 1 / zk, vh) is pf  # head well inside: untouched
+
+
+TEASE_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [tpl, params, ts] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + process.cwd() + '/templates/' + tpl + '/index.html');
+  const r = await p.evaluate(ts => ts.map(k => { seek(k);
+    const ls = window.__plan.layers.filter(l => (l.src === 'before' || l.src === 'after') && !l.box);
+    return { tease: TEASE, hook: T.hook, layers: ls.map(l => ({ src: l.src, zoom: l.zoom, fy: l.fy, vmask: l.vmask, mask: l.mask })) }; }), ts);
+  console.log(JSON.stringify(r)); await b.close();
+})();"""
+
+DECK_SEAMS = {"axis": "h", "cuts": [0, .14, .27, .4, .52, .64, .76, .88, 1]}
+WIN_PANES = {"xs": [0, .5, 1], "ys": [0, .5, 1], "xhw": [0, .01, 0], "yhw": [0, .01, 0]}
+
+
+def tease_layers(tpl, params, ts):
+    return json.loads(subprocess.run(["node", "-e", TEASE_JS, json.dumps([tpl, params, ts])], capture_output=True,
+                                     text=True, check=True, cwd=ROOT).stdout)
+
+
+def test_in_place_teaser_keeps_heads_of_both_pictures():
+    """Run 70 (NEXT #3a): deck / windows hooks with an in-place teaser (aligned pair: a board / pane comes clean in the
+    before's crop) still pushed at fy .5 over a head at the top. The crop now keeps the heads of BOTH pictures (the
+    after is drawn in the same crop), and the teaser's layer and its board band move with it, so the clean board
+    still lands on the board."""
+    for tpl, extra in (("deck", {"boards": DECK_SEAMS}), ("windows", {"panes": WIN_PANES})):
+        base = dict(aligned=True, focus=[{"fx": .5, "fy": .5}], **extra)
+        plain = tease_layers(tpl, base, [1.4, 2.0])
+        assert plain[0]["tease"] is not None, tpl
+        for crew in ({"after": WASHER_AFTER}, {"before": WASHER_AFTER}):
+            got = tease_layers(tpl, dict(base, crewAt=crew), [1.4, 2.0])
+            for g, g0 in zip(got, plain):
+                bef = [l for l in g["layers"] if l["src"] == "before"][0]
+                aft = [l for l in g["layers"] if l["src"] == "after"]
+                assert abs(top(bef)) < 1e-3, (tpl, crew, bef)        # head at the picture's top: crop top on it
+                assert aft and all(a["fy"] == bef["fy"] and a["zoom"] == bef["zoom"] for a in aft), (tpl, aft)
+                assert bef["zoom"] == [l for l in g0["layers"] if l["src"] == "before"][0]["zoom"]
+                if tpl == "deck":
+                    # the band = the teased board's cuts through the same crop the compositor uses
+                    z, i = bef["zoom"], g["tease"]
+                    o = min(max(bef["fy"] - .5 / z, 0), 1 - 1 / z)
+                    y0, y1 = aft[0]["vmask"]
+                    assert abs(y0 + .002 - (DECK_SEAMS["cuts"][i] - o) * z) < 1e-6
+                    assert abs(y1 - .002 - (DECK_SEAMS["cuts"][i + 1] - o) * z) < 1e-6
+    # nobody near the top: the teaser hook is exactly the old one
+    for tpl, extra in (("deck", {"boards": DECK_SEAMS}), ("windows", {"panes": WIN_PANES})):
+        base = dict(aligned=True, focus=[{"fx": .5, "fy": .5}], **extra)
+        assert tease_layers(tpl, dict(base, crewAt={"after": [[.3, .7, .5, .99]]}), [1.4]) == tease_layers(tpl, base, [1.4])
+
+
+def test_stacked_peek_on_the_wide_after_keeps_the_head():
+    """Run 70 (NEXT #3a): the stacked hook's peek (P.peekWide, framed on the wide after) had no head rule."""
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "render"))
+    from render import peek_wide_headroom, PEEK_PUSH
+    pw = {"fx": .45, "fy": .5, "zoom": 1.25}
+    zk = 1.25 + PEEK_PUSH
+    moved = peek_wide_headroom(pw, [[.38, .02, .5, .7]], .4)          # cap near the wide after's top, in the card's width
+    assert abs(moved["fy"] - (1 / zk / 2)) < 2e-3 and moved["fx"] == .45 and moved["zoom"] == 1.25
+    assert peek_wide_headroom(pw, [[.38, .4, .5, .9]], .4) is pw       # head well inside: untouched
+    assert peek_wide_headroom(pw, [[.9, .0, .98, .6]], .4) is pw       # outside the card's width: untouched
+    assert peek_wide_headroom(pw, [], .4) is pw

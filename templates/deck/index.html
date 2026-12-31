@@ -80,7 +80,8 @@ const SLOPE = SEAMS ? (P.boards.slope || 0) : 0;
 const VERT = SEAMS && P.boards.axis === "v";
 const N = CUTS.length - 1, W0 = T.action + .4, BD = .6, STAG = (1.51 - BD) / (N - 1);
 const W1 = W0 + (N - 1) * STAG + BD;
-const bandY = (c, z) => .5 + (c - .5) * z;   // a cut in footage space -> screen, under the layer's push-in
+// a cut in footage space -> screen, under the layer's push-in toward f (same crop as the compositor; f .5 = centred)
+const bandY = (c, z, f = .5) => (c - M.clamp(f - .5 / z, 0, 1 - 1 / z)) * z;
 const pushAt = t => 1.02 + .05 * inOutSine(prog(t, W1, T.reveal));
 // how far (px) the wipe front has gone past screen point (px, py): > 0 = that spot is already clean
 function cleanBy(t, px, py) {
@@ -126,10 +127,12 @@ const TEASE = P.aligned && SEAMS ? (() => {
   for (let i = 1; i < N; i++) if (Math.abs((CUTS[i] + CUTS[i + 1]) / 2 - c) < Math.abs((CUTS[best] + CUTS[best + 1]) / 2 - c)) best = i;
   return best;
 })() : null;
-function teaser(t, ct, zoom, x = -.08 + 1.16 * inOutCubic(prog(t, TZ.at, TZ.at + TZ.dur))) {
+// fy: the hook's framing (moved up off a head, run 70); the band follows it (horizontal boards only: vertical cuts are x)
+function teaser(t, ct, zoom, x = -.08 + 1.16 * inOutCubic(prog(t, TZ.at, TZ.at + TZ.dur)), fy = .5) {
   if (TEASE === null) return [];
   if (x <= -.08) return [];
-  const y0 = bandY(CUTS[TEASE], zoom), y1 = bandY(CUTS[TEASE + 1], zoom), base = { src: "after", t: ct, zoom, fy: .5 };
+  const bf = VERT ? .5 : fy;
+  const y0 = bandY(CUTS[TEASE], zoom, bf), y1 = bandY(CUTS[TEASE + 1], zoom, bf), base = { src: "after", t: ct, zoom, fy };
   return [VERT
     ? { ...base, mask: [y0 - .002, y1 + .002], feather: 6, mslope: SLOPE, vmask: [-1, x], vfeather: 40, seams: "x" }
     : { ...base, mask: [-1, x], feather: 40, vmask: [y0 - .002, y1 + .002], vfeather: 6, slope: SLOPE, seams: true }];
@@ -203,9 +206,11 @@ window.seek = function (t) {
   let wipeX = null;
   if (t < T.hook) {
     const z = 1.04 + .08 * inOutSine(t / T.hook);
-    // slow push into the spots; heads stay in (run 64) unless an in-place teaser is drawn at fy .5 over it
-    L.push(TEASE === null ? M.headroom(P, "before", { src: "before", t, zoom: z, fy: .5 }) : { src: "before", t, zoom: z, fy: .5 });
-    L.push(...teaser(t, t, z));
+    // slow push into the spots; heads stay in (run 64). With an in-place teaser the after is drawn over the before in
+    // the same crop, so the crop keeps the heads of both pictures (run 70; headroom only moves up, so chaining holds both)
+    const hv = M.headroom(P, "before", { src: "before", t, zoom: z, fy: .5 });
+    L.push(TEASE === null ? hv : M.headroom(P, "after", hv));
+    L.push(...teaser(t, t, z, undefined, L[L.length - 1].fy));
     L.push(...PK);
   } else if (t < T.action) {
     const { src, s } = M.shotAt(PR, t);
