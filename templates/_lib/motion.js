@@ -361,6 +361,29 @@ window.M = (() => {
   const STACK_PUSH = { at0: 1.035, rate: .011, after: 1.45, max: 1.12 };
   const stackPush = (t, t0, after) => clamp(STACK_PUSH.at0 + STACK_PUSH.rate * (after ? STACK_PUSH.after : 1) * (t - t0),
                                             1, STACK_PUSH.max);
+  // A card's fy that keeps every head in its width inside the card's top (run 70; same rule as M.headroom, for a card):
+  // the card cover-fits the wide picture (box aspect B vs the photo's A, render.into_box) at zoom, around (fx, fy .5).
+  // P.crewAt.beforeWide / afterWide = the people on each wide picture (renderer, stacked reels). Real windows: the
+  // 4:3 photo in a 968 x 580 card shows 80 % of its height at fy .5 and the hook's before card cut the washer at the
+  // hairline, with room above him in the photo. Only moves up; .5 when nobody is near the top.
+  // more air than full bleed (HEADROOM): a card is a framed picture, a head touching its rounded top reads as cut, and a
+  // weak (backlit) find's box starts ~.02 below the hair (real windows before: box .137, hair .12)
+  const CARD_HEADROOM = .06;
+  const wideHead = (P, name, box, zoom, fx) => {
+    const C = (P.crewAt || {})[name + 'Wide'];
+    const B0 = C && (C.heads || C.boxes);
+    if (!B0 || !B0.length) return .5;
+    const A = C.aspect, B = box[2] / box[3], z = Math.max(zoom || 1, 1);
+    const vw = (A > B ? B / A : 1) / z, vh = (A > B ? 1 : A / B) / z;
+    if (vh >= 1) return .5;
+    const x0 = clamp((fx === undefined ? .5 : fx) - vw / 2, 0, 1 - vw), x1 = x0 + vw;
+    let fy = .5;
+    for (const [bx0, by0, bx1] of B0) {
+      if (Math.min(bx1, x1) - Math.max(bx0, x0) < .3 * (bx1 - bx0)) continue;
+      if (by0 - CARD_HEADROOM < clamp(fy - vh / 2, 0, 1 - vh)) fy = Math.max(vh / 2, by0 - CARD_HEADROOM + vh / 2);
+    }
+    return +fy.toFixed(4);
+  };
   const stack = (P, t, t0, tc, ft, fx, text) => {
     if (REG) {                                              // in-place clean: one card, one push, both visits in it
       const zoom = stackPush(t, t0, false);
@@ -369,14 +392,17 @@ window.M = (() => {
     }
     const g = stackBoxes(P, t, tc, text), F = fx || {}, layers = [];
     const zb = stackPush(t, t0, false), za = stackPush(t, Math.max(t0, tc), true);   // the after starts on its cut
+    const fys = {};
     const card = (src, box, f, zoom) => {
+      const fy = fys[src.split('@')[0]] = wideHead(P, src.split('@')[0], box, zoom, f);
       layers.push({ color: '#000000', alpha: .45, box: [box[0], box[1] + 24, box[2], box[3]], radius: STACK.r + 6, boxFeather: 60 });
-      layers.push({ src, t: ft, box, radius: STACK.r, zoom, fx: f === undefined ? .5 : f, fy: .5, feather: 1.5 });
+      layers.push({ src, t: ft, box, radius: STACK.r, zoom, fx: f === undefined ? .5 : f, fy, feather: 1.5 });
     };
     layers.push({ src: t < tc ? 'before' : 'after', t: ft, zoom: 1.12, blur: 64, tone: { luma: 34, sat: 1.35, fall: .4, lift: P.accent } });
     card('before@wide', g.before, F.before, zb);
     if (g.k > 0 && g.after[1] < 1920) card('after@wide', g.after, F.after, za);
-    return { layers, before: g.before, after: g.after, gap: g.gap, k: g.k, zoom: za, zoomB: zb };
+    return { layers, before: g.before, after: g.after, gap: g.gap, k: g.k, zoom: za, zoomB: zb,
+             fyB: fys.before === undefined ? .5 : fys.before, fyA: wideHead(P, 'after', g.after, za, F.after) };
   };
   // Stacked hook (P.stackHook: stacked and the sources are very low-res, so a full-bleed hook is a ~4-5x blow-up —
   // the first frame a viewer judges). The before opens as the same card the reveal uses, in the same spot (the
@@ -389,7 +415,7 @@ window.M = (() => {
     const zoom = stackPush(t, end, false), fx = (P.wideFx || {}).before;   // the reveal's push, already moving
     return [{ src: 'before', t: ft, zoom: 1.12, blur: 64, tone: { luma: 34, sat: 1.35, fall: .4, lift: P.accent } },
             { color: '#000000', alpha: .45, box: [box[0], box[1] + 24, box[2], box[3]], radius: STACK.r + 6, boxFeather: 60 },
-            { src: 'before@wide', t: ft, box, radius: STACK.r, zoom, fx: fx === undefined ? .5 : fx, fy: .5, feather: 1.5 }];
+            { src: 'before@wide', t: ft, box, radius: STACK.r, zoom, fx: fx === undefined ? .5 : fx, fy: wideHead(P, 'before', box, zoom, fx), feather: 1.5 }];
   };
   // chips inside each card's top-left corner; AFTER rides in with its card
   const stackChips = (st, tagB, tagA, k) => {
@@ -425,9 +451,9 @@ window.M = (() => {
     EndCard.from(last.after, STACK.r, { after: 'after@wide', before: 'before@wide', fxA: E.after === undefined ? fa : E.after,
                                         fxB: E.before === undefined ? fb : E.before, tileA: (P.endTile || {}).after,
                                         tileB: (P.endTile || {}).before });   // zoom + fy of a tile framed in its 9:16 window
-    const L = EndCard.layers(t, start, { src: 'after@wide', t: ft, zoom: last.zoom, fx: fa, fy: .5 });
+    const L = EndCard.layers(t, start, { src: 'after@wide', t: ft, zoom: last.zoom, fx: fa, fy: last.fyA === undefined ? .5 : last.fyA });
     const k = 1 - EndCard.entrance(t, start);
-    if (k > .002 && !REG) L.push({ src: 'before@wide', t: ft, box: last.before, radius: STACK.r, zoom: last.zoomB || last.zoom, fx: fb, fy: .5,
+    if (k > .002 && !REG) L.push({ src: 'before@wide', t: ft, box: last.before, radius: STACK.r, zoom: last.zoomB || last.zoom, fx: fb, fy: last.fyB === undefined ? .5 : last.fyB,
                            feather: 1.5, alpha: k });
     return L;
   };
@@ -543,7 +569,7 @@ window.M = (() => {
       const G = stackGeo(P, true), bw = G.w, bh = G.h, bx = G.x, by = STACK.mid - G.h / 2;
       const A = C.beforeWide.aspect, B = bw / bh, fx = (P.wideFx || {}).before === undefined ? .5 : P.wideFx.before;
       const vw = A > B ? B / A : 1, vh = A > B ? 1 : A / B;           // the share of the photo the card shows
-      const ox = clamp(fx - vw / 2, 0, 1 - vw), oy = (1 - vh) / 2;
+      const fy = wideHead(P, 'before', [bx, by, bw, bh], 1, fx), ox = clamp(fx - vw / 2, 0, 1 - vw), oy = clamp(fy - vh / 2, 0, 1 - vh);
       return C.beforeWide.boxes.map(([x0, y0, x1, y1]) => [bx + clamp((x0 - ox) / vw) * bw, by + clamp((y0 - oy) / vh) * bh,
                                                             bx + clamp((x1 - ox) / vw) * bw, by + clamp((y1 - oy) / vh) * bh]);
     }

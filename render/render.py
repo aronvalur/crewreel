@@ -628,6 +628,8 @@ def passes_alpha(p):
 
 _FRONTS = {}
 PEEK_ASPECT = 340 / 480        # motion.js PEEK (w / h)
+CARD_HEAD_SCORE = .25          # people on a stacked card's wide picture whose heads the card keeps in (run 70; bank: only the
+                               # windows washer, backlit .27, and one low box on drivehd's before, too low to move a card)
 PEEK_PUSH = .04                # motion.js peek: the card's zoom grows by this over the hook
 
 
@@ -1367,18 +1369,24 @@ def main():
         if reg or min(report["before"]["src_px"], report["after"]["src_px"]) < STACK_HOOK_PX:
             params["stackHook"] = True
             print("stacked: the hook opens on the before card too (full bleed would be soft)")
-            if not reg:
-                # the crew on the wide before (0..1 of the photo) + its aspect: the AFTER peek overlaps the before card
-                # and takes the side of it they aren't on (real windows, stacked: it covered the washer, run 59)
+        if not reg:
+            # the crew on each wide picture (0..1 of the photo) + its aspect: the cards keep their heads in (run 70: the
+            # real windows hook's before card cut the washer at the hairline, the photo has room above him), and the
+            # AFTER peek overlaps the before card and takes the side of it they aren't on (real windows, run 59)
+            for n in ("before", "after"):
                 try:
-                    wb = wide_first_frame(report["before"])
-                    crew = people.standing(people.people(wb, min_score=people.TALL_SCORE), wb.shape)
-                    if crew:
-                        params.setdefault("crewAt", {})["beforeWide"] = dict(
-                            boxes=[list(c[1:]) for c in crew], aspect=round(wb.shape[1] / wb.shape[0], 4))
-                        print("stacked: crew on the before card at", ", ".join(f"x {c[1]:.2f}-{c[3]:.2f}" for c in crew))
+                    wi = wide_first_frame(report[n])
+                    found = people.people(wi, min_score=CARD_HEAD_SCORE)
+                    crew = people.standing([f for f in found if f[0] >= people.TALL_SCORE], wi.shape)
+                    # heads: a weaker find still counts (a backlit washer on the real windows before scores .27): it
+                    # can only move a card up a little, never sideways
+                    heads = [list(f[1:]) for f in found]
+                    if heads:
+                        params.setdefault("crewAt", {})[n + "Wide"] = dict(
+                            boxes=[list(c[1:]) for c in crew], heads=heads, aspect=round(wi.shape[1] / wi.shape[0], 4))
+                        print(f"stacked: crew on the {n} card at", ", ".join(f"x {c[0]:.2f}-{c[2]:.2f} top {c[1]:.2f}" for c in heads))
                 except Exception as e:
-                    print("stacked: crew on the before card skipped,", e)
+                    print(f"stacked: crew on the {n} card skipped,", e)
         # the crew's hint says what the reel did and how to get the full-screen reveal next time (the generic
         # "will look soft" no longer describes the result)
         for name in ("before", "after"):

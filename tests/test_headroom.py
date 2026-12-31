@@ -254,3 +254,52 @@ def test_stacked_peek_on_the_wide_after_keeps_the_head():
     assert peek_wide_headroom(pw, [[.38, .4, .5, .9]], .4) is pw       # head well inside: untouched
     assert peek_wide_headroom(pw, [[.9, .0, .98, .6]], .4) is pw       # outside the card's width: untouched
     assert peek_wide_headroom(pw, [], .4) is pw
+
+
+CARD_JS = """
+const { chromium } = require('playwright');
+(async () => {
+  const [params, ts] = JSON.parse(process.argv.at(-1));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+  await p.addInitScript(x => { window.PARAMS = x; }, params);
+  await p.goto('file://' + process.cwd() + '/templates/windows/index.html');
+  const r = await p.evaluate(ts => ts.map(k => { seek(k);
+    return window.__plan.layers.filter(l => l.box && String(l.src || '').endsWith('@wide')).map(l => ({ src: l.src, box: l.box, zoom: l.zoom, fx: l.fx, fy: l.fy })); }), ts);
+  console.log(JSON.stringify(r)); await b.close();
+})();"""
+
+WASHER_BEFORE_WIDE = {"boxes": [], "heads": [[.44, .12, .54, .58]], "aspect": 1.3333}    # real windows before (4:3), backlit
+
+
+def card_top(l, aspect):
+    B = l["box"][2] / l["box"][3]
+    vh = (1 if aspect > B else aspect / B) / max(l["zoom"], 1)
+    return min(max(l["fy"] - vh / 2, 0), 1 - vh)
+
+
+def test_stacked_cards_keep_heads():
+    """Run 70: the stacked hook's before card (4:3 photo in a 968 x 580 card = 80 % of its height at fy .5) cut the real
+    windows washer at the hairline; the photo has room above him. Every stacked card (hook, reveal before / after, the
+    end card's join) now keeps a head in its width HEADROOM inside its top."""
+    base = {"aligned": False, "stacked": True, "stackHook": True, "noProcess": True}
+    plain = json.loads(subprocess.run(["node", "-e", CARD_JS, json.dumps([base, [.5, 1.5, 6, 9]])], capture_output=True,
+                                      text=True, check=True, cwd=ROOT).stdout)
+    got = json.loads(subprocess.run(["node", "-e", CARD_JS, json.dumps([dict(base, crewAt={
+        "beforeWide": WASHER_BEFORE_WIDE, "afterWide": {"boxes": [[.31, .01, .5, .85]], "aspect": 1.3333}}), [.5, 1.5, 6, 9]])],
+        capture_output=True, text=True, check=True, cwd=ROOT).stdout)
+    seen = set()
+    for frame, frame0 in zip(got, plain):
+        assert len(frame) == len(frame0)
+        for l, l0 in zip(frame, frame0):
+            assert l0["fy"] == .5 and l["zoom"] == l0["zoom"] and l["box"] == l0["box"]
+            name = l["src"].split("@")[0]
+            if name == "before":
+                assert abs(card_top(l, 1.3333) - (.12 - .06)) < 2e-3, l       # his head .06 inside the top
+            else:
+                assert abs(card_top(l, 1.3333)) < 1e-3, l                      # head at the photo's top: card top on it
+            seen.add(name)
+    assert seen == {"before", "after"}
+    # nobody: unchanged
+    assert json.loads(subprocess.run(["node", "-e", CARD_JS, json.dumps([dict(base, crewAt={"beforeWide": {
+        "boxes": [], "heads": [[.44, .6, .54, .9]], "aspect": 1.3333}}), [.5, 1.5, 6, 9]])], capture_output=True, text=True,
+        check=True, cwd=ROOT).stdout) == plain
