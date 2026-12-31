@@ -186,6 +186,13 @@ def window_tile(pf, x, shape, vw, aspect=None):
     return round(fx, 3), dict(zoom=round(zw, 3), fy=round(float(np.clip(pf["fy"], .5 / zw, 1 - .5 / zw)), 3))
 
 
+def px(r):
+    """Screen pixels of real detail per canvas pixel (run 71): src_px counts pixels, real_px only those holding detail
+    (ingest.real_share: a blown-up / out-of-focus photo has many of the first and few of the second)."""
+    r = r or {}
+    return min(r.get("src_px", 1), r.get("real_px", 1))
+
+
 def stack_pair(report, aligned, weak=False):
     """Stacked before/after cards instead of full-bleed (templates: P.stacked): only when the visits don't line
     up (an aligned pair keeps its in-place wipe, the better reveal), both are landscape with a native-aspect copy
@@ -201,7 +208,7 @@ def stack_pair(report, aligned, weak=False):
     b, a = report.get("before") or {}, report.get("after") or {}
     if not all(r.get("wide_size") and (r.get("wide") or "wide_pre" in r) for r in (b, a)):
         return False
-    return weak or min(b.get("src_px", 1), a.get("src_px", 1)) < STACK_PX
+    return weak or min(px(b), px(a)) < STACK_PX
 
 
 LOCK_SECONDS = 6.5     # no template reads a before / after past ~5.5 s of clip time
@@ -1287,7 +1294,7 @@ def main():
     # low-res upload (mush at 1.6x) becomes a calm result hold (templates: M.close)
     weak = not al["ok"] and not crew_only and max([p["score"] for p in params.get("focus") or []] or [0]) < 3
     ra = report.get("after") or {}
-    soft = min(ra.get("src_px", 1), ra.get("real_px", 1)) < .55   # run 71: a blown-up / out-of-focus after holds wide too
+    soft = px(ra) < .55             # run 71: a blown-up / out-of-focus after (few real pixels) holds wide too
     if stack_pair(report, al["ok"], weak=weak and not reg):
         params["stacked"] = True
         sharp = not stack_pair(report, al["ok"])          # stacked only because the after's slice is blank
@@ -1367,7 +1374,7 @@ def main():
             except Exception as e:                    # tiles fall back to where the 9:16 window sat
                 print("stacked: end tile framing skipped,", e)
         # very low-res: the full-bleed hook would be a 4-5x blow-up too -> the hook opens on the before card
-        if reg or min(report["before"]["src_px"], report["after"]["src_px"]) < STACK_HOOK_PX:
+        if reg or min(px(report["before"]), px(report["after"])) < STACK_HOOK_PX:
             params["stackHook"] = True
             print("stacked: the hook opens on the before card too (full bleed would be soft)")
         if not reg:
@@ -1396,13 +1403,16 @@ def main():
             "The before and after were taken from the same spot, so the reel cleans the picture in place. They were "
             "sideways and low resolution, so it plays as a card; film both upright with the Film button and it fills "
             "the screen.") if reg else (
-            "The before and after were sideways and low resolution, so the reel shows them as two cards, one above "
-            "the other, to keep them sharp. For the full-screen reveal, film both upright with the Film button.") if not sharp else (
+            "The before and after were sideways and " + ("low resolution" if min(report["before"].get("src_px", 1),
+            report["after"].get("src_px", 1)) < STACK_PX else "soft (out of focus, zoomed or resized)") + ", so the reel "
+            "shows them as two cards, one above the other, to keep them sharp. For the full-screen reveal, film both "
+            "upright with the Film button.") if not sharp else (
             "The after is mostly plain clean surface, so the reel shows the before and after as two cards, one above "
             "the other, so the change is on screen at once. For the full-screen reveal, take both from the same spot.")))
         print(("stacked: the after's 9:16 slice is plain surface (no detail) -> both whole, stacked" if sharp else
                "stacked: before/after are landscape and soft at full bleed") + " (src_px "
-              f"{report['before']['src_px']:.2f} / {report['after']['src_px']:.2f}) -> stacked cards from the originals")
+              f"{report['before']['src_px']:.2f} / {report['after']['src_px']:.2f}, real {px(report['before']):.2f} / "
+              f"{px(report['after']):.2f}) -> stacked cards from the originals")
     stacked = params.get("stacked")                    # the stacked cards are the result shot; no punch-in after them
     if weak or soft or stacked or crew_only:
         params["closeScale"] = .35
