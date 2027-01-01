@@ -1804,3 +1804,18 @@
   I first built (sidingpo) didn't show it (still_window happened to land near the middle); kept it as a guard and said so
   rather than picking a set that flatters the fix; (c) ~1 h 10: stopped short of loosening align's scale cap for a crew
   that ignored the guide; fixed what they're told instead.
+  - **Dark-after hint on stacked pairs** (326ead8): the camera-roll sweep (28 roll / collage sets on the final ingest)
+    had one FAIL: roll_dark lost its dark-after hint. Cause: run 71 made stuccohd stacked; the lift came from the whole
+    after, dim_after read the 9:16 slice. Stacked pairs are now judged on the two lifted whole pictures (what the reel
+    shows, and what test_dark_after already measured). roll_dark fires again (157 vs 202); small / png / sideways /
+    collage_stucco stay quiet. Lesson: run 71 skipped the sweep; it would have caught this a night earlier.
+  - **job.filmed on the change-a-shot page** (83952aa).
+- Tests: full suite 799 passed, 3 skipped (web built) early in the run; afterwards test_footprint 7, test_film_flow 2,
+  test_web_api + lineup + worker 43, test_real_px 13, stacked + dark_after + noprocess 39, footprint / stacked /
+  registered / video_pair / screenshot / pipeline / worker / ingest / headroom 157 — all green. Camera-roll sweep: all 29
+  sets rendered and audited on the final ingest (28 ok, roll_dark FAIL -> fixed, re-audited ok). Bank sets re-rendered on
+  the final code (stuccohd fencehd roofhd sidingvid4k drivehd windowshd sidingpo): `realbank.py audit` all ok, -14.1..-14.2
+  LUFS, -2.3..-2.5 dBTP, no dark-after hint on any honest set. 0 ElevenLabs credits.
+- Grade: A- (same as runs 67-72), but the first run to film a job through the app's own camera, and it found three
+  ways the crew's own path told them something wrong or threw away a lined-up reveal. Not an A: still no customer
+  footage, nothing online, and the fake camera plays stills (a real hand, real light and real HEVC are still untested).
