@@ -8,6 +8,7 @@ import SlotInput from "../slot";
 import Words from "../words";
 import Preview from "../preview";
 import type { Look } from "@/lib/look";
+import { guideOf } from "@/lib/lineup";
 
 // the job-name example follows the job (was "Driveway, Kópavogur" on every template)
 const JOB_NOUN: Record<string, string> = { driveway: "Driveway", "house-wash": "House wash", roof: "Roof", windows: "Windows", deck: "Deck" };
@@ -69,7 +70,9 @@ export default function NewReel({ look }: { look: Look }) {
       await sendAll(id, tpl.slots.filter(s => files[s.name]).map(s => ({ slot: s.name, file: files[s.name]! })), setProgress, setNote);
       const r = await fetch("/api/jobs", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ draft: id, template: tpl.id, title, fields: text, feed, surface: surface?.id }),
+        body: JSON.stringify({ draft: id, template: tpl.id, title, fields: text, feed, surface: surface?.id,
+          // takes filmed on the before's ghost: what the guide said at record time (the reel's tip says it back)
+          filmed: Object.fromEntries(tpl.slots.map(s => [s.name, guideOf(files[s.name]?.name)]).filter(([, g]) => g)) }),
       });
       const body = await r.json().catch(() => ({}));
       if (r.status !== 201) throw new Error(body.error || "Couldn't start the render. Try again.");

@@ -12,7 +12,10 @@ export const LW = 54, LH = 96;                 // analysis size (9:16), ~5k pixe
 // dx/dy: live content offset, fractions of the frame; zoom: how much the live view had to be magnified to match
 // (> 1: the scene looks smaller live than in the before = standing further back)
 export type Lineup = { score: number; dx: number; dy: number; zoom: number };
-export type Hint = { text: string; ok: boolean };
+// code: what the crew was told when they pressed record, kept with the take (the renderer's hint says it back, run 73)
+export type Hint = { text: string; ok: boolean; code: GuideCode };
+export const GUIDE_CODES = ["ok", "find", "closer", "back", "left", "right", "higher", "lower"] as const;
+export type GuideCode = typeof GUIDE_CODES[number];
 
 type Orient = { c: Float32Array; s: Float32Array; w: Float32Array };
 
@@ -89,13 +92,13 @@ function shift(A: Orient, B: Orient, maxX: number, maxY: number): Lineup {
 
 /** What to tell the crew. Content too far right means the phone points too far left: aim right. */
 export function hint(l: Lineup | null): Hint {
-  if (!l || l.score < .18) return { text: "Find the spot you filmed the before from", ok: false };
-  if (l.zoom > 1.05) return { text: "Step a little closer", ok: false };
-  if (l.zoom < .95) return { text: "Step back a little", ok: false };
+  if (!l || l.score < .18) return { text: "Find the spot you filmed the before from", ok: false, code: "find" };
+  if (l.zoom > 1.05) return { text: "Step a little closer", ok: false, code: "closer" };
+  if (l.zoom < .95) return { text: "Step back a little", ok: false, code: "back" };
   const ax = Math.abs(l.dx), ay = Math.abs(l.dy);
-  if (ax < .035 && ay < .035) return { text: "Lined up — hold it there", ok: true };
-  if (ax >= ay) return { text: l.dx > 0 ? "Aim a little right" : "Aim a little left", ok: false };
-  return { text: l.dy > 0 ? "Aim a little lower" : "Aim a little higher", ok: false };
+  if (ax < .035 && ay < .035) return { text: "Lined up — hold it there", ok: true, code: "ok" };
+  if (ax >= ay) return l.dx > 0 ? { text: "Aim a little right", ok: false, code: "right" } : { text: "Aim a little left", ok: false, code: "left" };
+  return l.dy > 0 ? { text: "Aim a little lower", ok: false, code: "lower" } : { text: "Aim a little higher", ok: false, code: "higher" };
 }
 
 /** Grey LW x LH pixels of an image/video drawn cover-fit (like the camera view's object-fit: cover). */
@@ -113,4 +116,13 @@ export function settle(shown: Hint | null, pending: Hint | null, next: Hint): { 
   if (!shown || next.text === shown.text) return { shown: shown || next, pending: null };
   if (pending && pending.text === next.text) return { shown: next, pending: null };
   return { shown, pending: next };
+}
+
+/** The guide's state at record time travels in the take's file name ("after-1700000000000.guide-back.mp4"): the clip
+ *  is kept on the phone between visits (lib/keep.ts stores the File), so the name is the one place it survives. */
+export const guideName = (slot: string, ext: string, code?: GuideCode | null) =>
+  `${slot}-${Date.now()}${code ? `.guide-${code}` : ""}.${ext}`;
+export function guideOf(name?: string): GuideCode | null {
+  const m = /\.guide-([a-z]+)\./.exec(name || "");
+  return m && (GUIDE_CODES as readonly string[]).includes(m[1]) ? (m[1] as GuideCode) : null;
 }

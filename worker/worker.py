@@ -235,7 +235,7 @@ def render(job):
             r = subprocess.run([*cmd[:4], feed, *cmd[5:], "--frame", "feed"], stdout=flog, stderr=flog)
         if r.returncode != 0 and os.path.exists(feed):
             os.remove(feed)
-    hints = hints_for(out)
+    hints = hints_for(out, job.get("filmed"))
     publish(new, d)
     return update(status="done", stage=None, tries=0, hints=hints, finishedAt=now(), version=(read(jf, job).get("version") or 0) + 1)
 
@@ -296,13 +296,34 @@ def photo_words(code, message):
     return message
 
 
-def hints_for(out):
+# The after was filmed WITH the Film button and still didn't line up: "use the Film button next time" was advice they had
+# already followed (run 73, fake-camera walkthrough: the guide said "Step back a little", the crew pressed record anyway).
+# Say back what the guide said, or, when it said lined up, that the pictures still differed too much.
+GUIDE_SAID = {"back": "Step back a little", "closer": "Step a little closer", "left": "Aim a little left",
+              "right": "Aim a little right", "higher": "Aim a little higher", "lower": "Aim a little lower",
+              "find": "Find the spot you filmed the before from"}
+
+
+def guided_words(code):
+    if code == "ok":
+        return ("The after was lined up in the camera, but it still didn't match the before closely enough for the "
+                "split-screen reveal (someone or something moved, or the light changed a lot), so the reel cuts from "
+                "one to the other. Next time, film the after with the same things in the picture as the before.")
+    said = GUIDE_SAID.get(code, GUIDE_SAID["find"])
+    return (f"When you started filming the after, the camera said \"{said}\", so it didn't line up with the before and "
+            "the reel cuts from one to the other. Next time, move until the guide turns green, then press record: "
+            "the reel gets the split-screen reveal.")
+
+
+def hints_for(out, filmed=None):
     report = read(os.path.splitext(out)[0] + ".footage.json", {}) or {}
     hints = {}
     for slot, r in report.items():
         ws = r.get("warnings") or []
         if r.get("kind") == "image":
             ws = [dict(w, message=photo_words(w.get("code"), w.get("message", ""))) for w in ws]
+        elif slot == "after" and (filmed or {}).get("after"):
+            ws = [dict(w, message=guided_words(filmed["after"])) if w.get("code") == "not_lined_up" else w for w in ws]
         if ws:
             hints[slot] = ws
     return hints
@@ -326,7 +347,7 @@ def remote_step(gh):
         busy = True
         cur = read(jf, j)
         if state == "done":
-            cur.update(status="done", stage=None, remote=None, hints=hints_for(os.path.join(d, "reel.mp4")), finishedAt=now(),
+            cur.update(status="done", stage=None, remote=None, hints=hints_for(os.path.join(d, "reel.mp4"), cur.get("filmed")), finishedAt=now(),
                        version=(cur.get("version") or 0) + 1)
         else:
             cur.update(status="failed", stage=None, remote=None, finishedAt=now(),

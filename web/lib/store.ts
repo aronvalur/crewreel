@@ -25,6 +25,7 @@ export type Job = {
   startedAt?: string;
   finishedAt?: string;
   hints?: Record<string, Hint[]>;     // slot -> re-shoot hints from ingest
+  filmed?: Record<string, string>;    // slot -> what the guided camera said when that take was started (lib/lineup GuideCode)
   feed?: boolean;                     // also render a 4:5 feed version (feed.mp4)
   version?: number;                   // finished versions so far (worker); > 0 = there is a reel to show, whatever the status
   edits?: number;                     // times the contractor changed it (lib/edit.ts)

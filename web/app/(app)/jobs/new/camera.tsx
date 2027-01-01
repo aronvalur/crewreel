@@ -7,7 +7,7 @@
 //   (lib/lineup.ts) and turns green once the view matches
 import { useEffect, useRef, useState } from "react";
 import type { Slot } from "@/lib/templates";
-import { LW, LH, grey, hint, lineup, settle, type Hint } from "@/lib/lineup";
+import { LW, LH, grey, guideName, hint, lineup, settle, type GuideCode, type Hint } from "@/lib/lineup";
 
 type Props = { slot: Slot; ghost?: File; onDone: (f: File) => void; onClose: () => void };
 
@@ -51,6 +51,7 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
   const [take, setTake] = useState<File | null>(null);
   const [takeUrl, setTakeUrl] = useState<string | null>(null);
   const [aim, setAim] = useState<Hint | null>(null);
+  const aimAtStart = useRef<GuideCode | null>(null);   // what the guide said when record was pressed (null: no guide)
   // long enough that the template never has to slow the clip down, plus a little to trim
   const target = Math.max(4, Math.ceil((slot.min || 3) + 1.5));
 
@@ -127,12 +128,13 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
     let r: MediaRecorder;
     try { r = new MediaRecorder(stream.current, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 12_000_000 }); }
     catch { return setError("This browser can't record video. Choose a clip from your phone instead."); }
+    aimAtStart.current = ghostUrl && ghostOn ? (aim?.code ?? "find") : null;
     const parts: Blob[] = [];
     r.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
     r.onstop = () => {
       const type = r.mimeType || mime || "video/webm";
       const ext = type.includes("mp4") ? "mp4" : "webm";
-      const f = new File(parts, `${slot.name}-${Date.now()}.${ext}`, { type: type.split(";")[0] });
+      const f = new File(parts, guideName(slot.name, ext, aimAtStart.current), { type: type.split(";")[0] });
       setTake(f); setTakeUrl(URL.createObjectURL(f));
     };
     r.start(500);

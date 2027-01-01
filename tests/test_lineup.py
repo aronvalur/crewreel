@@ -70,8 +70,8 @@ def test_says_step_closer_or_back():
     cx, cy = int((50 + LW / 2) / 1.15), int((70 + LH / 2) / 1.15)
     back = small[cy - LH // 2:cy - LH // 2 + LH, cx - LW // 2:cx - LW // 2 + LW]
     out = run([(closer, before), (back, before)])
-    assert out[0]["hint"]["text"] == "Step back a little"
-    assert out[1]["hint"]["text"] == "Step a little closer"
+    assert out[0]["hint"]["text"] == "Step back a little" and out[0]["hint"]["code"] == "back"
+    assert out[1]["hint"]["text"] == "Step a little closer" and out[1]["hint"]["code"] == "closer"
 
 
 def test_unrelated_view_asks_to_find_the_spot():
@@ -93,3 +93,16 @@ def test_hint_needs_to_repeat_before_it_changes():
     r = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", js],
                        capture_output=True, text=True, check=True, cwd=ROOT)
     assert json.loads(r.stdout) == [0, 0, 0, 0, 1, 1, 1, 1]      # one-off flips never show
+
+
+def test_the_guide_travels_in_the_take_name():
+    """What the guide said at record time is kept in the File name (the File is what lib/keep.ts stores)."""
+    js = f"""
+    import {{ guideName, guideOf }} from '{ROOT}/web/lib/lineup.ts';
+    console.log(JSON.stringify([guideOf(guideName('after', 'mp4', 'back')), guideOf(guideName('after', 'webm', 'ok')),
+      guideOf(guideName('before', 'mp4', null)), guideOf('after-1.guide-evil.mp4'), guideOf('IMG_0001.MOV'),
+      guideName('after', 'mp4', 'back').endsWith('.guide-back.mp4')]));
+    """
+    r = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", js],
+                       capture_output=True, text=True, check=True, cwd=ROOT)
+    assert json.loads(r.stdout) == ["back", "ok", None, None, None, True]

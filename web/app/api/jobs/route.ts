@@ -7,6 +7,7 @@ import { templateById } from "@/lib/templates";
 import { cleanParams } from "@/lib/edit";
 import { PHOTO_EXT, VIDEO_EXT } from "@/lib/upload";
 import { usage, blocked, limitMessage } from "@/lib/plan";
+import { GUIDE_CODES } from "@/lib/lineup";
 
 export const runtime = "nodejs";
 
@@ -50,6 +51,11 @@ export async function POST(req: Request) {
   const title = String(body.title || "").trim().slice(0, 60) || tpl.title;
   // half-sent clips the crew gave up on (resumable uploads) don't travel with the job
   for (const n of present) if (n.endsWith(".part")) await fs.rm(path.join(jobDir(job.id), "in", n), { force: true });
-  await saveJob({ ...job, createdAt: new Date().toISOString(), template: tpl.id, title, status: "queued", params, files, feed: body.feed === true });
+  // what the guided camera said when each take was started (only slots that were sent, only known codes)
+  const filmed: Record<string, string> = {};
+  for (const [k, v] of Object.entries((body.filmed || {}) as Record<string, unknown>))
+    if (files[k] && (GUIDE_CODES as readonly string[]).includes(String(v))) filmed[k] = String(v);
+  await saveJob({ ...job, createdAt: new Date().toISOString(), template: tpl.id, title, status: "queued", params, files, feed: body.feed === true,
+    ...(Object.keys(filmed).length ? { filmed } : {}) });
   return NextResponse.json({ id: job.id }, { status: 201 });
 }

@@ -99,6 +99,7 @@ def test_a_lined_up_take_is_uploaded_and_placed(server, site):
     jid = out["url"].rstrip("/").split("/")[-1]
     job = json.loads((data / "jobs" / jid / "job.json").read_text())
     assert job["status"] == "queued" and job["template"] == "house-wash"
+    assert job["filmed"] == {"after": "ok"}                              # what the guide said at record time
     after = data / "jobs" / jid / "in" / job["files"]["after"]
     assert after.suffix in (".mp4", ".webm") and after.stat().st_size > 1000
     info = ingest.probe(str(after))

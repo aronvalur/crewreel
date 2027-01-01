@@ -205,3 +205,21 @@ def test_photo_hints_speak_of_photos(tmp_path):
     assert h["action1"][0]["message"].startswith("Taken sideways") and "whole photo" in h["action1"][0]["message"]
     assert "taken from the same spot" in h["after"][1]["message"]
     assert h["action2"] == [clip_low]                                     # a real clip keeps the clip advice
+
+
+def test_a_guided_after_that_missed_gets_told_what_the_guide_said(tmp_path):
+    """The after was filmed with the Film button: 'use the Film button next time' was advice already followed."""
+    sys.path.insert(0, f"{ROOT}/worker")
+    import worker
+    apart = dict(code="not_lined_up", message="The after wasn't filmed from the same spot ... Film the after with the "
+                                               "Film button next time ...")
+    (tmp_path / "reel.footage.json").write_text(json.dumps({"after": {"kind": "video", "warnings": [apart]},
+                                                            "before": {"kind": "video", "warnings": []}}))
+    out = str(tmp_path / "reel.mp4")
+    back = worker.hints_for(out, {"after": "back"})["after"][0]
+    assert back["code"] == "not_lined_up" and '"Step back a little"' in back["message"]
+    assert "Film button" not in back["message"] and "turns green" in back["message"]
+    ok = worker.hints_for(out, {"after": "ok"})["after"][0]["message"]
+    assert "lined up in the camera" in ok and "Film button" not in ok
+    assert worker.hints_for(out, {"before": "ok"})["after"] == [apart]   # after not filmed on the guide: unchanged
+    assert worker.hints_for(out)["after"] == [apart]
