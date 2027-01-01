@@ -126,3 +126,11 @@ export function guideOf(name?: string): GuideCode | null {
   const m = /\.guide-([a-z]+)\./.exec(name || "");
   return m && (GUIDE_CODES as readonly string[]).includes(m[1]) ? (m[1] as GuideCode) : null;
 }
+
+/** job.filmed from a request body: known codes only, for the slots given (server side, jobs API). */
+export function cleanFilmed(raw: unknown, slots: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries((raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>))
+    if (slots.includes(k) && (GUIDE_CODES as readonly string[]).includes(String(v))) out[k] = String(v);
+  return out;
+}

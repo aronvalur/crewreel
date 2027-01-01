@@ -8,6 +8,7 @@ import SlotInput, { type Current } from "../../slot";
 import Words from "../../words";
 import Preview from "../../preview";
 import type { Look } from "@/lib/look";
+import { guideOf } from "@/lib/lineup";
 
 // Change a finished (or failed) reel: only what's different is sent, the other clips are already here.
 export default function EditForm({ id, tplId, title: title0, params, feed: feed0, current, failed, look }: {
@@ -47,7 +48,8 @@ export default function EditForm({ id, tplId, title: title0, params, feed: feed0
       }
       const r = await fetch(`/api/jobs/${id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ draft: shots.length ? draft.current : undefined, remove: out, title, fields: text, surface, feed }),
+        body: JSON.stringify({ draft: shots.length ? draft.current : undefined, remove: out, title, fields: text, surface, feed,
+          filmed: Object.fromEntries(shots.map(s => [s.name, guideOf(files[s.name]?.name)]).filter(([, g]) => g)) }),
       });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(b.error || "Couldn't start the render. Try again.");

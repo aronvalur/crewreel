@@ -1141,3 +1141,29 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - detail_scale (portrait clip re-decoded sharper for close-ups) uses px(): an upscaled 4K clip has nothing to gain.
 - Openverse: still throttled at 00:50 from the fetch's own requests (133 s, then 186 s after one retry): NEXT #2
   skipped this run. Run fetch AFTER the one search, not before.
+
+## Run 73 (2027-01-01, 01:13 run, push works): the crew's own path, walked with a fake camera
+- **End-to-end walkthroughs are part of self-review now**: `next start` + Playwright on an iPhone 13 page, Chromium's
+  fake capture device fed a y4m of a bank photo (`--use-file-for-fake-video-capture`), the worker run once on the job.
+  It found three things no renderer test could: photo uploads got clip advice, a lined-up Film-button after next to a
+  camera-roll before photo came out "not lined up", and a crew that used the guide was told to use the guide. A
+  persistent profile (launchPersistentContext) replays the three visits of a real job (kept clips came back each time).
+  Standing test: tests/test_film_flow.py (web build needed).
+- **Photo hints speak of photos** (worker.photo_words, by footage kind; same codes so the job page groups them as
+  before). Wording decided: a small photo -> "send the original from the phone's photos, not one forwarded through a
+  chat app" (WhatsApp shrinks to 1600 px, the commonest cause).
+- **ingest.footprint_window**: one landscape picture + one portrait (9:16) view -> the landscape window goes where the
+  portrait view was taken (orientation agreement over shift x scale SCALES, >= 85 % of the view inside the picture,
+  FOOT_MIN .2; same-spot synthetic .96, a step closer .82, another wall of the SAME siding .62 (the guide can't tell
+  those apart either; align judges afterwards), another kind of wall -.4). Runs only when pair_window returns None
+  (pair_window needs both landscape). A 3:4 portrait PHOTO is still "landscape" to _still (> 9:16) and goes through
+  pair_window as before. CREWREEL_NO_FOOTPRINT=1 turns it off.
+- **The guide's state travels with the take** in its file name (`after-<ms>.guide-back.mp4`, lib/lineup guideName /
+  guideOf): the File is what lib/keep.ts stores between visits, so no second store to keep in sync. job.filmed = {slot:
+  code}; the API keeps only known codes for slots that were sent. The renderer doesn't read it (yet): only the crew
+  hint does (worker.guided_words). The change-a-shot page doesn't send it (its hint stays generic).
+- **Not changed: the align gate's 10 % scale cap** for clips. A guided after filmed ~14 % closer (the guide said "Step
+  back a little", pressed anyway) is refused (sc .86, shift .135). Loosening the one gate that keeps a split reveal from
+  slicing two different views is not worth it for a crew that ignored the tip; the hint now tells them exactly that.
+- Openverse search was still throttled at 01:20 (429, ~13 h left): NEXT #2 skipped again. Don't send the "one query"
+  until the block has lapsed (check the `detail` of one 429 response: it says when).

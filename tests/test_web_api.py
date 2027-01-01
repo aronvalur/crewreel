@@ -694,3 +694,27 @@ def test_words_preview_is_the_template_itself(server, tmp_path):
     assert r["errs"] == [] and r["n"] == 3 and r["wide"] == 390
     assert "Black streaks?" in r["stock"][0][0] and "Soft wash" in r["stock"][1][0] and "Ridge to gutter." in r["stock"][2][0], r
     assert "Moss?" in r["mine"][0] and "<img" in r["mine"][0]              # shown as text, never run
+
+
+def test_what_the_guide_said_is_kept_per_take(server):
+    """Run 73: job.filmed (the guided camera's state when each take was started) — known codes, sent slots only; a
+    re-shot take brings its own, a replaced / removed one takes its record with it."""
+    base, data = server
+    jid = draft(base)
+    for slot, name in (("before", "a.mp4"), ("action1", "b.mp4"), ("after", "c.mp4")):
+        assert put(base, jid, slot, name, b"x" * 50)[0] == 200
+    code, _ = call(base, "POST", "/api/jobs", {"draft": jid, "template": "driveway",
+                                               "filmed": {"after": "back", "action1": "evil", "nope": "ok", "before": 3}})
+    assert code == 201
+    f = data / "jobs" / jid / "job.json"
+    assert json.loads(f.read_text())["filmed"] == {"after": "back"}
+    f.write_text(json.dumps({**json.loads(f.read_text()), "status": "done", "version": 1}))
+    d2 = call(base, "POST", "/api/drafts", {"for": jid})[1]["id"]
+    assert put(base, d2, "after", "new.mp4", b"y" * 50)[0] == 200
+    assert call(base, "PATCH", f"/api/jobs/{jid}", {"draft": d2, "filmed": {"after": "ok", "before": "left"}})[0] == 200
+    assert json.loads(f.read_text())["filmed"] == {"after": "ok"}               # the before wasn't re-shot
+    f.write_text(json.dumps({**json.loads(f.read_text()), "status": "done"}))
+    d3 = call(base, "POST", "/api/drafts", {"for": jid})[1]["id"]
+    assert put(base, d3, "after", "c.jpg", b"z" * 50)[0] == 200                 # replaced by a camera-roll photo
+    assert call(base, "PATCH", f"/api/jobs/{jid}", {"draft": d3})[0] == 200
+    assert json.loads(f.read_text())["filmed"] == {}

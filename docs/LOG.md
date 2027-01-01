@@ -1770,3 +1770,37 @@
   an honest 1080p render): that is what set CLIP_SOFT .32. Targeted suites green after the fix. Roll sweep not run. 0 credits.
 - Grade: A- (same). A real but narrow fix: the same "don't punch in on mush" rule now protects a crew's re-saved or
   zoomed clip. Not an A: still no customer footage, nothing online.
+
+## 2027-01-01 — run 73 (01:13 "nightly build"; push works)
+- No uploads in the Project. Openverse search still throttled (429, ~13 h left at 01:20): NEXT #2 skipped. Run 72's patch
+  (00:39, no push) applied by hand at ~02:20 (170a63d).
+- Self-review, done differently this time: instead of rendering bank sets (runs 67-72 did, and their frames hold up), I
+  **walked the crew's own path**: `next start` + Playwright on an iPhone 13 page + Chromium's fake camera fed from bank
+  photos, then `worker.py --once`, then the job page and the reel. Full suite first on bbf5a9e + my first commit:
+  **799 passed, 3 skipped** (web built). Weakest things found: (1) a camera-roll before PHOTO + an after FILMED on its
+  ghost ("Lined up — hold it there") came out **"not lined up, use the Film button"**; (2) a crew that DID use the Film
+  button and pressed record on "Step back a little" was told to use the Film button; (3) photo uploads (the form's own
+  suggestion) got clip advice ("This clip is low resolution ... Film in 1080p or 4K").
+- Shipped:
+  - **worker.photo_words** (d69cdc5): photo hints speak of photos; untitled jobs no longer say their style twice.
+  - **ingest.footprint_window** (e3ee828): a landscape + a portrait picture -> the landscape window goes where the portrait
+    view was taken. Job above: before window .38 -> .50, align ok=False -> ok=True .92, no "not lined up" hint. Roll set
+    roll_guided (sidingpo before photo + a shaky 9:16 after clip; there the old window .45 already aligned at zoom 1.15,
+    now 1.095) with an audit check. tests/test_footprint.py +7.
+  - **tests/test_film_flow.py** (f5c870d): the Film button end to end with a fake camera (tip direction, record, use,
+    upload, window placed).
+  - **job.filmed + worker.guided_words** (c6aa483): the take carries the guide's state at record time in its file name;
+    a guided after that missed is told what the guide said ("... the camera said "Step back a little" ... move until the
+    guide turns green, then press record").
+- Also checked, no change needed: clips kept on the phone come back on each of three visits (before on arrival, Step 1
+  mid-job, after at the end); the fake mic's beep never reaches the reel (nat_clip keeps 0 % of a tone); handheld sway
+  ±2.5 % reads "Lined up" 23 / 24 times, ±5.5 % says left / right as it swings; a before + after both filmed with sway
+  align .94 and stabilise locks both; a guided after 14 % too close is refused by the 10 % scale cap (kept, DECISIONS).
+- Frames looked at: the driveway job's reel (8 frames: hook, method card, AFTER, end card) and job page / reels list /
+  quote page at phone size; windows job before / after the footprint fix; roll_guided contact sheet (in-place rinse);
+  the three-visit house-wash job (hook, Soft wash plate, BEFORE / AFTER cut, end card).
+- Self-check notes: (a) ~20 min: NEXT #2 blocked; chose the crew's flow over the camera-roll long tail because no run had
+  ever filmed through the app's own camera; (b) ~55 min: the footprint bug was real on the windows pair but the roll set
+  I first built (sidingpo) didn't show it (still_window happened to land near the middle); kept it as a guard and said so
+  rather than picking a set that flatters the fix; (c) ~1 h 10: stopped short of loosening align's scale cap for a crew
+  that ignored the guide; fixed what they're told instead.

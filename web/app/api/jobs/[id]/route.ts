@@ -5,6 +5,7 @@ import { getJob, jobDir, saveJob, type Job } from "@/lib/store";
 import { templateById } from "@/lib/templates";
 import { canEdit, cleanParams, editsLeft, MAX_EDITS } from "@/lib/edit";
 import { PHOTO_EXT, VIDEO_EXT } from "@/lib/upload";
+import { cleanFilmed } from "@/lib/lineup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,8 +76,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
     files[s] = n;
   }
   if (draft) await fs.rm(jobDir(draft.id), { recursive: true, force: true });
+  // a re-shot take brings what the guide said when it was filmed; a replaced or removed one takes its record with it
+  const filmed = { ...(job.filmed || {}) };
+  for (const sl of [...remove, ...Object.keys(fresh)]) delete filmed[sl];
+  Object.assign(filmed, cleanFilmed(body.filmed, Object.keys(fresh)));
   const had = job.status === "done" ? 1 : 0;            // a job that never rendered has no version to count from
-  await saveJob({ ...job, title, params: words, files, feed, status: "queued", queuedAt: new Date().toISOString(),
+  await saveJob({ ...job, title, params: words, files, feed, filmed, status: "queued", queuedAt: new Date().toISOString(),
     stage: undefined, error: undefined, bad: undefined, remote: undefined, tries: 0,
     version: job.version || had, edits: MAX_EDITS - editsLeft(job) + (job.status === "done" ? 1 : 0) });
   return NextResponse.json({ id: job.id, rendering: true });
