@@ -1219,19 +1219,26 @@ def main():
         print("focus:", ", ".join(f"({p['fx']:.2f},{p['fy']:.2f}) {p['score']:.0f}" for p in params["focus"]) or "none")
         pp = params["proof"]
         print("proof:", f"({pp['fx']:.2f},{pp['fy']:.2f}) {pp['score']:.0f}" if pp else "none (close-up point)")
+    shown = {}                                          # native-aspect frames, when the reel shows them (stacked cards)
     if not al["ok"] and not reg and not os.environ.get("CREWREEL_NO_MATCH"):
         # can't be matched to each other: each is brought up to a normal exposure on its own (match.level)
         for name, path in (("before", b), ("after", a)):
             if path:
                 r = report.get(name) or {}
-                luts[name] = match.level(wide_first_frame(r) if r.get("wide_size") and (r.get("wide") or "wide_pre" in r)
-                                         else first_frame(path))
+                if r.get("wide_size") and (r.get("wide") or "wide_pre" in r):
+                    shown[name] = wide_first_frame(r)
+                luts[name] = match.level(shown[name] if name in shown else first_frame(path))
         print("exposure: " + ", ".join(f"{n} {'lifted' if luts.get(n) is not None else 'as shot'}" for n in ("before", "after")))
         if b:
             fb = match.apply(fb, luts.get("before"))
         if a:
             fr = match.apply(fr, luts.get("after"))
-    dim = match.dim_after(fb, fr) if b and a and "after" in report else None
+    # judged on what the reel shows: stacked cards show the whole pictures, and the lift was measured on those (run 73:
+    # since stuccohd went stacked in run 71, the lift from the whole after, applied to its 9:16 slice, hid roll_dark)
+    if len(shown) == 2 and stack_pair(report, al["ok"]):
+        dim = match.dim_after(match.apply(shown["before"], luts.get("before")), match.apply(shown["after"], luts.get("after")))
+    else:
+        dim = match.dim_after(fb, fr) if b and a and "after" in report else None
     if dim:
         # the one picture the reel sells is darker than the dirty one, past what a grade may lift (run 66, roll "dark")
         print(f"dark after: highlights {dim['after']} vs the before's {dim['before']} (after every lift) -> crew hint")

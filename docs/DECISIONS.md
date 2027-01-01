@@ -1161,7 +1161,7 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - **The guide's state travels with the take** in its file name (`after-<ms>.guide-back.mp4`, lib/lineup guideName /
   guideOf): the File is what lib/keep.ts stores between visits, so no second store to keep in sync. job.filmed = {slot:
   code}; the API keeps only known codes for slots that were sent. The renderer doesn't read it (yet): only the crew
-  hint does (worker.guided_words). The change-a-shot page doesn't send it (its hint stays generic).
+  hint does (worker.guided_words). The change-a-shot page sends it too (a re-shot take brings its own; a replaced / removed one drops it).
 - **Not changed: the align gate's 10 % scale cap** for clips. A guided after filmed ~14 % closer (the guide said "Step
   back a little", pressed anyway) is refused (sc .86, shift .135). Loosening the one gate that keeps a split reveal from
   slicing two different views is not worth it for a crew that ignored the tip; the hint now tells them exactly that.

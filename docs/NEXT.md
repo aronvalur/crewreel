@@ -24,7 +24,7 @@
    one sharp process photo. Wikimedia Commons' one big pressure-washing photo is industrial (pressure vessels): no use.
 3. **The guided camera, round 2** (run 73 walked it with a fake camera): (a) job.filmed is read only by the crew hint:
    the renderer could trust a guided 'ok' after (e.g. let align try harder / a homography first) — only with a real
-   handheld pair to judge; (b) the change-a-shot page (jobs/[id]/edit) doesn't send `filmed`; (c) handheld drift measured run 73
+   handheld pair to judge; (b) done run 73 (change-a-shot keeps `filmed`); (c) handheld drift measured run 73
    (±2.5 % sway: 23 / 24 reads "Lined up"; ±5.5 %: left / right as it swings); a before + after both filmed with
    that drift (brighter after) align ok .94, stabilise locks both (zoom 1.06); (d) the guide's zoom tolerance (.95-1.05) vs the renderer's 10 % scale cap: a take the guide calls 'ok' should never
    be refused for scale; measure the guide's real zoom error on a y4m stepped 3 / 6 / 9 % closer; (e) the Film button
