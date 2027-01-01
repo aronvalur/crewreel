@@ -178,3 +178,30 @@ def test_new_version_replaces_every_output_and_a_failed_one_replaces_nothing(tmp
     worker.publish(str(new), str(d))
     assert (d / "reel.mp4").read_text() == "new" and (d / "photo.jpg").read_text() == "new"
     assert not (d / "feed.mp4").exists() and not new.exists()   # the old feed cut doesn't match the new reel
+
+
+def test_photo_hints_speak_of_photos(tmp_path):
+    """Photos from a past job got clip advice ("This clip is low resolution ... Film in 1080p or 4K")."""
+    sys.path.insert(0, f"{ROOT}/worker")
+    import worker
+    clip_low = dict(code="low_res", message="This clip is low resolution and will look soft. Film in 1080p or 4K.")
+    side = dict(code="landscape", message="Filmed sideways: the reel shows the whole shot as a card so it stays sharp. "
+                                          "Hold the phone upright next time to fill the screen.")
+    apart = dict(code="not_lined_up", message="The after wasn't filmed from the same spot as the before ...")
+    (tmp_path / "reel.footage.json").write_text(json.dumps({
+        "before": {"kind": "image", "warnings": [clip_low]},
+        "action1": {"kind": "image", "warnings": [side]},
+        "after": {"kind": "image", "warnings": [clip_low, apart]},
+        "action2": {"kind": "video", "warnings": [clip_low]},
+        "action3": {"kind": "image", "warnings": []},
+    }))
+    h = worker.hints_for(str(tmp_path / "reel.mp4"))
+    assert set(h) == {"before", "action1", "after", "action2"}
+    for slot in ("before", "action1", "after"):
+        for w in h[slot]:
+            assert "clip" not in w["message"].lower() and "filmed" not in w["message"].lower(), w
+    assert h["before"][0]["code"] == "low_res" and "original" in h["before"][0]["message"]
+    assert h["before"][0]["message"] == h["after"][0]["message"]          # still one card on the job page
+    assert h["action1"][0]["message"].startswith("Taken sideways") and "whole photo" in h["action1"][0]["message"]
+    assert "taken from the same spot" in h["after"][1]["message"]
+    assert h["action2"] == [clip_low]                                     # a real clip keeps the clip advice

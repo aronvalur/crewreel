@@ -534,7 +534,7 @@ def test_reshoot_hints_are_grouped_and_the_line_up_tip_leads(server):
     html = urllib.request.urlopen(base + "/jobs/" + jid).read().decode().split("self.__next_f")[0]   # page, not RSC data
     assert html.count("low resolution") == 1 and html.count("same spot as the before") == 1
     assert html.index("same spot as the before") < html.index("low resolution")
-    assert "Every clip" in html                       # driveway: before, cleaning, after all warned
+    assert "Every shot" in html                       # driveway: before, cleaning, after all warned
     listing = urllib.request.urlopen(base + "/").read().decode()
     assert "2 tips for next time" in listing                  # distinct tips, not one per clip
 

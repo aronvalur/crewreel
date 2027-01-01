@@ -49,7 +49,8 @@ export default async function Home() {
               <div className="meta">
                 <h3>{j.title}</h3>
                 <p className="muted small">
-                  {templateById(j.template)?.title} · {new Date(j.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                  {/* an untitled job is named after its style: say it once */}
+                  {[templateById(j.template)?.title].filter(t => t && t !== j.title).map(t => `${t} · `)}{new Date(j.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                 </p>
                 {hasReel(j) && <p className="muted small">{["queued", "rendering"].includes(j.status) ? "Making a new version" : statusText(j)}</p>}
               </div>

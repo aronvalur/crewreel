@@ -22,7 +22,7 @@ export function groupHints(hints: Record<string, Hint[]> | undefined, slots: { n
     .sort((a, b) => rank(a.code) - rank(b.code) || a.i - b.i)
     .map(g => ({
       code: g.code, message: g.message,
-      who: g.slots.length === slots.length && slots.length > 1 ? "Every clip" : list(g.slots.map(label)),
+      who: g.slots.length === slots.length && slots.length > 1 ? "Every shot" : list(g.slots.map(label)),
     }));
 }
 

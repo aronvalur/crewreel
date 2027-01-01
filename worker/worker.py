@@ -270,9 +270,42 @@ def make_poster(out, template, dest):
                     "-vf", "scale=540:-2", "-q:v", "3", dest])
 
 
+# Ingest words its re-shoot tips for clips. A crew sending photos from a past job (the form's own suggestion) was told
+# "This clip is low resolution ... Film in 1080p or 4K" about a WhatsApp-shrunk photo: wrong noun, wrong fix.
+PHOTO_HINTS = {
+    "low_res": "This photo is small (a shrunk copy, a screenshot or a very old phone) and will look soft. "
+               "Send the original from the phone's photos, not one forwarded through a chat app.",
+    "too_dark": "This photo is very dark. Take it in daylight or turn on more light.",
+    "overexposed": "This photo is washed out. Tap the surface on screen before you take it to set the exposure.",
+}
+PHOTO_NOT_LINED_UP = ("The after wasn't taken from the same spot as the before, so the reel cuts from one to the other. "
+                      "Next time, stand where you took the before and frame it the same way, or use the Film button: "
+                      "it shows the before as a see-through guide and tells you when it's lined up. Then the reel "
+                      "cleans the picture on screen.")
+
+
+def photo_words(code, message):
+    """A clip's tip reworded for a photo (same code, so the job page groups and ranks it as before)."""
+    if code in PHOTO_HINTS:
+        return PHOTO_HINTS[code]
+    if code == "not_lined_up":
+        return PHOTO_NOT_LINED_UP
+    if code == "landscape":
+        return (message.replace("Filmed sideways", "Taken sideways").replace("the whole shot", "the whole photo")
+                .replace("keep the whole shot", "keep the whole photo"))
+    return message
+
+
 def hints_for(out):
     report = read(os.path.splitext(out)[0] + ".footage.json", {}) or {}
-    return {slot: r.get("warnings", []) for slot, r in report.items() if r.get("warnings")}
+    hints = {}
+    for slot, r in report.items():
+        ws = r.get("warnings") or []
+        if r.get("kind") == "image":
+            ws = [dict(w, message=photo_words(w.get("code"), w.get("message", ""))) for w in ws]
+        if ws:
+            hints[slot] = ws
+    return hints
 
 
 # ---- remote mode: the web box ships jobs to GitHub Actions (worker/remote.py) ----

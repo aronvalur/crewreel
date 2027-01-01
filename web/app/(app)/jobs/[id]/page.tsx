@@ -82,7 +82,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       <div className="stack">
         <div>
           <h1>{job.title}</h1>
-          <p className="muted" style={{ marginTop: 6 }}>{tpl?.title}{!again && " · ready to post"}</p>
+          <p className="muted" style={{ marginTop: 6 }}>{[tpl?.title !== job.title && tpl?.title, !again && "Ready to post"].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="row">
           <a className="btn" href={`/api/files/${job.id}/reel.mp4${v}&download`}>Download reel</a>
