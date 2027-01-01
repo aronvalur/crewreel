@@ -1129,3 +1129,15 @@ Every run reads this file and follows it. Reverse a decision only with a written
   loop; no API registration (an account = Aron).
 - Registered card head rule (old NEXT #3d): the card shows the whole picture, only the 1.12 push crops ~5 % at the top,
   and boardLayers assumes a centred zoom. Not worth a second crop formula; closed.
+
+## Run 72 (2027-01-01, 00:39, no push)
+- **Clips get real_px too** (ingest.clip_share): real_share read on 3 full-size frames (.2 / .5 / .8 of the used part,
+  after the bar crop and the colour chain), the SHARPEST counts: one whip-blurred frame must not make an honest clip
+  soft (test). Bank: sidingvid4k .18 (a ~700 px photo filmed at 3840), sidingvid1080 .32-.42, sidingvid 720p .56,
+  Houston 640 1.0. Synthetic 1080p / 4K x264 at crf 18-28: 1.0. Cost: 3 single-frame decodes per clip (~1-2 s at 4K).
+- sidingvid4k before: registered full bleed of a 9:16 slice at ~5x real blow-up + 4 s of "Up close" punch-ins of mush
+  (20 s reel). After: registered card cleaned in place, stacked, close-ups held wide, 17 s. Same rule as roofhd (run 71).
+- Crew hint soft_clip ("This clip is soft ...") instead of the photo wording; dropped like soft_photo when stacked.
+- detail_scale (portrait clip re-decoded sharper for close-ups) uses px(): an upscaled 4K clip has nothing to gain.
+- Openverse: still throttled at 00:50 from the fetch's own requests (133 s, then 186 s after one retry): NEXT #2
+  skipped this run. Run fetch AFTER the one search, not before.

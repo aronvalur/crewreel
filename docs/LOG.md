@@ -1754,3 +1754,19 @@
 - Grade: A- (same as runs 67-70) but the most visible change in a while: the bank's soft reels no longer punch in on
   mush or fill the screen with a 4x blow-up, and the same rule protects a crew's first zoomed / resized photo. Not an A:
   still no customer footage, nothing online, full suite not run.
+
+## 2027-01-01 — run 72 (00:39 "daily build", NO PUSH: patch run72-2027-01-01.patch, applied by hand by run 73)
+- No uploads in the Project. Openverse search skipped (throttled by the fetch's own downloads; NEXT #2 now says search first).
+- Self-review (fresh container, realbank fetch, full suite on main bbf5a9e: **772 passed, 29 skipped**, web not built):
+  (1) **clips still counted pixels**: bank sidingvid4k (a ~700 px photo filmed at 3840) measured real share .18 but
+  played as a registered full-bleed reveal at ~5x blow-up with 4 s of "Up close" punch-ins of mush (20 s reel);
+  (2) real_share for photos rests on no real phone file (NEXT #1); (3) roof "Rinse" stock photo (bank-limited).
+- Shipped: **ingest.clip_share** (sharpest of 3 full-size frames; only a clear loss <= .32 counts, because x264 smooths
+  honest 1080p texture to .42-.56, e.g. the placeholder pavers) -> real_px on every clip; render.px() treats a missing
+  real_px as src_px; detail_scale uses px(); crew hint soft_clip. sidingvid4k now: card cleaned in place, stacked,
+  close-ups held wide, end card on screen, 17 s. Honest clips (720p siding, Houston, placeholders) unchanged (1.0).
+- Frames looked at: sidingvid4k before / after contact sheets (1 fps, 16 frames each).
+- Tests: test_real_px +6. First try used the photo gate (.55) and failed 3 tests on the placeholder footage (soft_clip on
+  an honest 1080p render): that is what set CLIP_SOFT .32. Targeted suites green after the fix. Roll sweep not run. 0 credits.
+- Grade: A- (same). A real but narrow fix: the same "don't punch in on mush" rule now protects a crew's re-saved or
+  zoomed clip. Not an A: still no customer footage, nothing online.

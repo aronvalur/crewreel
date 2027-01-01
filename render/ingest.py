@@ -711,6 +711,39 @@ def ingest_image(src, out, fixed_x=None, fit=False):
     return meta
 
 
+CLIP_SHARE_AT = (.2, .5, .8)     # where in the (used part of the) clip real_share is read: the sharpest of 3 counts
+# Video encoders smooth low-contrast texture (concrete, siding) at any resolution: an honest 1080p clip at crf 20 reads
+# .42-.56 (the placeholder pavers), the same as a 3x upscale. Only a clear loss (<= .32: 3x+ blown up, or out of
+# focus) counts; above it a clip is taken as whole. Bank: sidingvid4k .18 counts, sidingvid 720p .56 doesn't.
+CLIP_SOFT = .32
+
+
+def clip_share(src, pre, duration, max_seconds=None):
+    """real_share of a clip (run 72, NEXT #5a): read on 3 full-size frames (after the bar crop), the sharpest wins, so
+    one frame of motion blur doesn't make an honest clip soft. A 720p export re-saved at 4K, digital zoom, or a clip
+    that is out of focus reads low (bank sidingvid4k: a ~700 px photo filmed at 3840 -> .18). Above CLIP_SOFT -> 1.0."""
+    d = min(duration or 0, max_seconds or 1e9) or 1.0
+    best = 0.0
+    for f in CLIP_SHARE_AT:
+        cmd = ["ffmpeg", "-loglevel", "error", "-ss", f"{d * f:.3f}", "-i", src, "-frames:v", "1"]
+        if pre:
+            cmd += ["-vf", ",".join(color.last(list(pre)))]
+        cmd += ["-f", "image2pipe", "-vcodec", "png", "-"]
+        b = subprocess.run(cmd, capture_output=True).stdout
+        a = cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_GRAYSCALE) if b else None
+        if a is not None:
+            best = max(best, real_share(a))
+        if best >= 1.0:
+            break
+    best = best or 1.0
+    return best if best <= CLIP_SOFT else 1.0
+
+
+def _real(meta, share):
+    meta["real_px"] = round(meta["src_px"] * share, 3)
+    return meta
+
+
 def ingest_video(src, out, max_seconds=None, fixed_x=None, fit=False):
     """fixed_x: for a landscape clip, hold the 9:16 window still with its centre at this fraction of the (bar-
     cropped) width instead of following the action (before/after: see `pair_window`)."""
@@ -736,6 +769,7 @@ def ingest_video(src, out, max_seconds=None, fixed_x=None, fit=False):
     meta = dict(kind="video", hdr=info["hdr"], trc=info["trc"], rotation=info["rotation"], src_px=round(src_px, 3),
                 src_size=[info["width"], info["height"]], crop=[cx0, cy0, cw, ch] if cropped else None,
                 duration=info["duration"])
+    share = clip_share(src, pre, info["duration"], max_seconds)
     if aspect <= W / H * 1.03:
         # portrait (or close): plain cover-scale
         frames = decode(src, pre + [f"scale={W}:{H}:force_original_aspect_ratio=increase", f"crop={W}:{H}"],
@@ -743,7 +777,7 @@ def ingest_video(src, out, max_seconds=None, fixed_x=None, fit=False):
         meta["pan"] = None
         meta["vf_pre"] = pre        # lets the renderer re-decode the original sharper for close-ups
         meta["frames"] = encode(frames, out)
-        return meta
+        return _real(meta, share)
     if fit and fixed_x is None and should_frame(cw, ch):
         # low-res / very wide process shot: the whole clip as a card (see Framer)
         lo_c = [np.ascontiguousarray(f[by0:by1, bx0:bx1]) for f in lo[::max(1, len(lo) // 16)]]
@@ -752,7 +786,7 @@ def ingest_video(src, out, max_seconds=None, fixed_x=None, fit=False):
         dh = int(round(dw * ch / cw / 2)) * 2
         meta.update(pan=None, framed=fr.meta(), card_crop=[round(v, 4) for v in fr.crop], src_px=fr.src_px(cw))
         meta["frames"] = encode((fr(f) for f in decode(src, pre, dw, dh, limit=max_seconds)), out)
-        return meta
+        return _real(meta, share)
     # landscape: scale to full height, follow the action horizontally
     if aspect > WIDE_MIN:              # the whole frame, re-decoded from the original if a stacked reveal wants it
         meta.update(wide_pre=pre, wide_size=wide_size(cw, ch))
@@ -775,7 +809,7 @@ def ingest_video(src, out, max_seconds=None, fixed_x=None, fit=False):
     meta["pan"] = [round(float(x * scale), 1) for x in track_lo[::5]]
     meta["held"] = fixed_x is not None
     meta["frames"] = encode(gen(), out)
-    return meta
+    return _real(meta, share)
 
 
 BINS = 24
@@ -811,6 +845,9 @@ def quality_warnings(meta, sample):
     if meta.get("src_px") is not None and meta["src_px"] < .55:
         w.append(dict(code="low_res", message="This clip is low resolution and will look soft. "
                       "Film in 1080p or 4K."))
+    elif meta.get("real_px") is not None and meta["real_px"] < .55 and meta.get("kind") == "video":
+        w.append(dict(code="soft_clip", message="This clip is soft (out of focus, zoomed in, or a lower-resolution "
+                      "copy) and will look blurry on a phone. Send the original from the camera, filmed without zoom."))
     elif meta.get("real_px") is not None and meta["real_px"] < .55:
         w.append(dict(code="soft_photo", message="This photo is soft (out of focus, zoomed in, or a resized copy) "
                       "and will look blurry on a phone. Send the original from the camera: tap the surface to focus, "

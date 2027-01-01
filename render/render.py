@@ -154,7 +154,7 @@ def detail_scale(r):
         return float(r["detail_k"])
     if os.environ.get("CREWREEL_NO_DETAIL") or not r or r.get("kind") != "video" or r.get("pan") or "vf_pre" not in r:
         return 1.0
-    k = min(2.0, float(r.get("src_px", 1)))
+    k = min(2.0, float(px(r)))          # run 72: a 4K clip blown up from 720p has nothing sharper to re-decode
     return k if k >= 1.25 else 1.0
 
 
@@ -190,7 +190,7 @@ def px(r):
     """Screen pixels of real detail per canvas pixel (run 71): src_px counts pixels, real_px only those holding detail
     (ingest.real_share: a blown-up / out-of-focus photo has many of the first and few of the second)."""
     r = r or {}
-    return min(r.get("src_px", 1), r.get("real_px", 1))
+    return min(r.get("src_px", 1), r.get("real_px", r.get("src_px", 1)))   # no real_px measured: pixels are all we know
 
 
 def stack_pair(report, aligned, weak=False):
@@ -1402,7 +1402,7 @@ def main():
         # the crew's hint says what the reel did and how to get the full-screen reveal next time (the generic
         # "will look soft" no longer describes the result)
         for name in ("before", "after"):
-            report[name]["warnings"] = [w for w in report[name].get("warnings", []) if w["code"] not in ("low_res", "soft_photo", "landscape")]
+            report[name]["warnings"] = [w for w in report[name].get("warnings", []) if w["code"] not in ("low_res", "soft_photo", "soft_clip", "landscape")]
         report["after"]["warnings"].append(dict(code="stacked", message=(
             "The before and after were taken from the same spot, so the reel cleans the picture in place. They were "
             "sideways and low resolution, so it plays as a card; film both upright with the Film button and it fills "
