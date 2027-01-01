@@ -407,6 +407,18 @@ def label_faults(name, path):
             if not ((rep.get(n) or {}).get("labels") or {}).get("crop")]
 
 
+GUIDED = ("roll_guided",)          # an after filmed on the before photo's ghost (scripts/roll.py guided)
+
+
+def guided_faults(name, path):
+    """A camera-roll before photo + an after filmed lined up with the Film button must come out lined up (run 73)."""
+    if name not in GUIDED or not os.path.exists(path):
+        return []
+    rep = json.load(open(path))
+    return ["filmed-on-the-ghost after came out 'not lined up'"
+            for w in (rep.get("after") or {}).get("warnings", []) if w.get("code") == "not_lined_up"]
+
+
 def audit(names):
     """Every rendered bank reel against the pay-off bar: one line each, exit 1 if any fails (run after render)."""
     out, bad = os.path.join(CC, "out"), 0
@@ -417,7 +429,8 @@ def audit(names):
         pay = json.load(open(f)).get("payoff")
         snd = sound(os.path.join(out, name + ".mp4"))
         faults = payoff_faults(pay) + sound_faults(snd) + dark_faults(name, os.path.join(out, name + ".footage.json")) \
-            + label_faults(name, os.path.join(out, name + ".footage.json"))
+            + label_faults(name, os.path.join(out, name + ".footage.json")) \
+            + guided_faults(name, os.path.join(out, name + ".footage.json"))
         a, b = (pay or {}).get("after") or {}, (pay or {}).get("before") or {}
         print(f"{'FAIL' if faults else 'ok  '} {name:14s} after {a.get('secs', 0):4.1f} s keep {a.get('keep', 0):.0%} "
               f"share {a.get('share', 0):.0%} luma {a.get('luma', 0):3.0f} | before keep {b.get('keep', 0):.0%} luma {b.get('luma', 0):3.0f}"

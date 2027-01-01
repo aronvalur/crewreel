@@ -1101,6 +1101,94 @@ def pair_window(before_src, after_src, max_seconds=None):
     return xb, float(np.clip(p[0] / p[2] / ga.shape[1], 0, 1))
 
 
+FOOT_H = 480          # analysis height for footprint_window (both pictures brought to it)
+FOOT_MIN = .2         # edge agreement the portrait view must reach where it is placed (another wall: ~.1)
+FOOT_INSIDE = .85     # share of the portrait view that must lie inside the landscape picture
+
+
+def _upright_still(src, max_seconds=None, ph=FOOT_H, n=7):
+    """Grey float32 (ph, w) still of a PORTRAIT photo / clip (median of n frames for a clip); None if landscape."""
+    if src.lower().endswith(IMAGE_EXT):
+        a = color.load_photo(src)
+        x0, y0, x1, y1 = detect_bars([a])
+        a = a[y0:y1, x0:x1]
+        if a.shape[1] / max(1, a.shape[0]) > W / H * 1.03:
+            return None
+        sm = cv2.resize(a, (max(8, round(ph * a.shape[1] / a.shape[0])), ph), interpolation=cv2.INTER_AREA)
+        return cv2.cvtColor(sm, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    info = probe(src)
+    if not info["width"] or info["width"] / max(1, info["height"]) > W / H * 1.03:
+        return None
+    pw = max(8, int(round(ph * info["width"] / info["height"] / 2)) * 2)
+    lo = list(decode(src, input_vf(info), pw, ph, fps=4, limit=max_seconds))
+    if not lo:
+        return None
+    pick = lo[::max(1, len(lo) // n)][:n]
+    return np.median(np.stack([cv2.cvtColor(f, cv2.COLOR_RGB2GRAY) for f in pick]), 0).astype(np.float32)
+
+
+def footprint_window(before_src, after_src, max_seconds=None):
+    """A landscape picture paired with a portrait one: (xb, xa) with the landscape side's 9:16 window centre (fraction
+    of its width) where the portrait view was taken, and None for the portrait side. None when both are landscape
+    (pair_window's job), both portrait, or the portrait view isn't found in the other picture.
+
+    The commonest case: the before is a photo from the camera roll (taken sideways), the after is filmed with the Film
+    button lined up on the before's ghost. The ghost is the before drawn cover-fit, so the after is that picture's
+    middle 9:16 give or take the crew's aim: find it (orientation agreement, a step closer or back allowed, as in
+    _offset) and put the landscape window on it. Without this the window was picked off the crew (.38 on the real
+    windows pair, the ghost's .50) and a lined-up pair came out "not lined up"."""
+    land, port, flip = before_src, after_src, False
+    s = _still(land, max_seconds, pw=360)
+    if s is None:
+        land, port, flip = after_src, before_src, True
+        s = _still(land, max_seconds, pw=360)
+        if s is None:
+            return None
+    gp = _upright_still(port, max_seconds)
+    if gp is None:
+        return None
+    g = s[0]
+    gl = cv2.resize(g, (max(8, round(g.shape[1] * FOOT_H / g.shape[0])), FOOT_H), interpolation=cv2.INTER_AREA)
+    hb, wb = gl.shape
+
+    def score(B, A, dx, dy):                                     # A's pixel (x, y) sits at (x + dx, y + dy) in B
+        ha, wa = A[0].shape
+        hq, wq = B[0].shape
+        x0, x1, y0, y1 = max(0, dx), min(wq, dx + wa), max(0, dy), min(hq, dy + ha)
+        if x1 <= x0 or y1 <= y0 or (x1 - x0) * (y1 - y0) < FOOT_INSIDE * wa * ha:
+            return -1
+        sb = lambda a: a[y0:y1, x0:x1]
+        sa = lambda a: a[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+        num = (sb(B[0]) * sa(A[0]) + sb(B[1]) * sa(A[1])).sum()
+        return float(num / (np.sqrt((sb(B[2]) ** 2).sum() * (sa(A[2]) ** 2).sum()) + 1e-6))
+
+    q = 4
+    Bq = _orient(gl, q)
+    hq, wq = Bq[0].shape
+    found = []
+    for sc in SCALES:
+        gs = cv2.resize(gp, (max(8, round(gp.shape[1] * hb / gp.shape[0] * sc)), max(8, round(hb * sc))),
+                        interpolation=cv2.INTER_AREA)
+        Aq = _orient(gs, q)
+        ha, wa = Aq[0].shape
+        cy = (hq - ha) // 2
+        best = max(((score(Bq, Aq, dx, dy), dx, dy) for dx in range(-wa // 8, wq - wa + wa // 8 + 1)
+                    for dy in range(cy - hq // 6, cy + hq // 6 + 1)), key=lambda c: c[0])
+        found.append((best[0] * (1 if sc == 1.0 else 1 / 1.06), sc, gs, best))   # same bias to 1.0 as _offset
+    _, sc, gs, best = max(found, key=lambda f: f[0])
+    if best[0] < FOOT_MIN * .75:
+        return None
+    B1, A1 = _orient(gl), _orient(gs)
+    got, dx, dy = max(((score(B1, A1, best[1] * q + i, best[2] * q + j), best[1] * q + i, best[2] * q + j)
+                       for i in range(-q, q + 1) for j in range(-q, q + 1)), key=lambda c: c[0])
+    if os.environ.get("ALIGN_DEBUG"):
+        print("footprint window", round(got, 3), "scale", sc)
+    if got < FOOT_MIN:
+        return None
+    x = float(np.clip((dx + gs.shape[1] / 2) / wb, 0, 1))
+    return (None, x) if flip else (x, None)
+
+
 def ingest(src, out, max_seconds=None, fixed_x=None, fit=False):
     """fit: a process shot (action*) — low-res / very wide landscape is framed whole instead of pan-cropped."""
     if src.lower().endswith(IMAGE_EXT):

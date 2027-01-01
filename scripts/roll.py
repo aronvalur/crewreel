@@ -158,6 +158,22 @@ def portrait(im, cx=.5):
     return im.crop((x0, 0, x0 + w, im.height))
 
 
+def guided(src, dst, cx=.5, seconds=5):
+    """The after FILMED with the app's Film button on the before photo's ghost: an upright 9:16 clip of the after's
+    middle (the ghost is the before drawn cover-fit), phone-sized, with a little hand shake. Run 73: this pair came out
+    "not lined up" because only two landscape pictures were paired (ingest.footprint_window)."""
+    import subprocess
+    im = Image.open(src).convert("RGB")
+    w = round(im.height * 9 / 16)
+    x0 = int(min(max(cx * im.width - w / 2, 0), im.width - w))
+    tmp = dst + ".png"
+    im.crop((x0, 0, x0 + w, im.height)).resize((1080, 1920), Image.LANCZOS).save(tmp)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", tmp, "-t", str(seconds), "-r", "30",
+                    "-vf", "scale=1120:1992,crop=1080:1920:20+6*sin(t*2.1):36+5*sin(t*1.7+1),format=yuv420p",
+                    "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", dst], check=True)
+    os.unlink(tmp)
+
+
 def square(im, side=1080):
     """Saved back from the crew's own Instagram post: a centred square, 1080 px, recompressed."""
     c = min(im.size)
@@ -263,6 +279,7 @@ V = {
     "shotdark": ("drivehd", "driveway", "ba", lambda im: screenshot(im, True), {}),
     "shotlight": ("drivehd", "driveway", "ba", lambda im: screenshot(im, False), {}),
     "mixed": ("windowshd", "windows", "a", lambda im: portrait(im, .42), {}),
+    "guided": ("sidingpo", "house-wash", "a", None, {}),      # after filmed on the before photo's ghost (9:16 clip)
     "small": ("roofhd", "roof", "*", lambda im: fit(im, 720), dict(quality=80)),
     "dark": ("stuccohd", "house-wash", "a", darker, {}),
     "burned": ("drivehd", "driveway", "ba", None, {}),
@@ -289,6 +306,9 @@ def make():
         os.makedirs(d)
         for f in sorted(os.listdir(s)):
             stem, ext = os.path.splitext(f)
+            if name == "guided" and stem == "after":
+                guided(os.path.join(s, f), os.path.join(d, "after.mp4"))
+                continue
             if name == "screenrec" and ext.lower() == ".mp4":
                 screenrec(os.path.join(s, f), os.path.join(d, f))
                 continue

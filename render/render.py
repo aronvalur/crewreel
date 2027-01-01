@@ -1057,6 +1057,10 @@ def main():
     if "before" in srcs and "after" in srcs:
         try:
             pw = ingest.pair_window(srcs["before"], srcs["after"], max_seconds=30)
+            if pw is None and not os.environ.get("CREWREEL_NO_FOOTPRINT"):   # one landscape, one portrait (a
+                pw = ingest.footprint_window(srcs["before"], srcs["after"], max_seconds=30)   # camera-roll before photo + an after filmed on its ghost)
+                if pw:
+                    print("pair window: where the portrait one was taken")
             if pw is None:                            # can't be paired: hold each still, off whatever moves
                 pw = (ingest.still_window(srcs["before"], 30), ingest.still_window(srcs["after"], 30))
         except Exception as e:                        # never let the framing helper sink a render
