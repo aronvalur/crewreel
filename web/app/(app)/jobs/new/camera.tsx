@@ -167,7 +167,8 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
       )}
       {!takeUrl && ghostUrl && ghostOn && <img className={`cam-ghost${aim?.code === "ok" ? " ok" : ""}`} src={ghostUrl} alt="" />}
       {!takeUrl && <div className="cam-grid" aria-hidden="true" />}
-      {!takeUrl && roll !== null && (
+      {/* the level line is gravity; a tilt tip is the before's own angle (it may have been taken crooked): show one cue */}
+      {!takeUrl && roll !== null && !aim?.code.startsWith("tilt") && (
         <div className={`cam-level${level ? " ok" : ""}`} style={{ transform: `rotate(${-roll}deg)` }} aria-hidden="true" />
       )}
 
