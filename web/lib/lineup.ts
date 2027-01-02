@@ -11,10 +11,10 @@ export const LW = 54, LH = 96;                 // analysis size (9:16), ~5k pixe
 
 // dx/dy: live content offset, fractions of the frame; zoom: how much the live view had to be magnified to match
 // (> 1: the scene looks smaller live than in the before = standing further back)
-export type Lineup = { score: number; dx: number; dy: number; zoom: number };
+export type Lineup = { score: number; dx: number; dy: number; zoom: number; roll?: number };
 // code: what the crew was told when they pressed record, kept with the take (the renderer's hint says it back, run 73)
 export type Hint = { text: string; ok: boolean; code: GuideCode; dark?: boolean };
-export const GUIDE_CODES = ["ok", "find", "closer", "back", "left", "right", "higher", "lower"] as const;
+export const GUIDE_CODES = ["ok", "find", "closer", "back", "left", "right", "higher", "lower", "tiltleft", "tiltright"] as const;
 export type GuideCode = typeof GUIDE_CODES[number];
 
 type Orient = { c: Float32Array; s: Float32Array; w: Float32Array };
@@ -37,16 +37,54 @@ function orient(g: Float32Array, w = LW, h = LH): Orient {
   return { c, s, w: wt };
 }
 
-/** live magnified by z about the centre (bilinear; z < 1 shrinks, edges repeat). */
-function zoomed(g: Float32Array, z: number): Float32Array {
-  if (z === 1) return g;
+/** live magnified by z and turned by deg (clockwise on screen) about the centre (bilinear; edges repeat). */
+function zoomed(g: Float32Array, z: number, deg = 0): Float32Array {
+  if (z === 1 && !deg) return g;
   const out = new Float32Array(LW * LH), cx = (LW - 1) / 2, cy = (LH - 1) / 2;
+  const a = deg * Math.PI / 180, co = Math.cos(a) / z, si = Math.sin(a) / z;
   for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
-    const sx = Math.min(LW - 1.001, Math.max(0, cx + (x - cx) / z)), sy = Math.min(LH - 1.001, Math.max(0, cy + (y - cy) / z));
+    const u = x - cx, v = y - cy;                                    // output px -> source px: the inverse turn
+    const sx = Math.min(LW - 1.001, Math.max(0, cx + co * u + si * v)), sy = Math.min(LH - 1.001, Math.max(0, cy - si * u + co * v));
     const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0, i = y0 * LW + x0;
     out[y * LW + x] = (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fy) + (g[i + LW] * (1 - fx) + g[i + LW + 1] * fx) * fy;
   }
   return out;
+}
+
+/** Edge directions, 1 degree a bin over 180 (doubled angles: a dark-to-light edge and a light-to-dark one agree),
+ *  weighted, lightly smoothed. */
+const BINS = 180;
+function histo(O: Orient): Float32Array {
+  const h = new Float32Array(BINS), out = new Float32Array(BINS);
+  for (let i = 0; i < O.w.length; i++) {
+    if (!O.w[i]) continue;
+    const t = (Math.atan2(O.s[i], O.c[i]) + Math.PI) / (2 * Math.PI) * BINS;   // doubled angle -> 0..BINS
+    if (O.w[i] > .999) h[Math.floor(t) % BINS] += 1;                // the strongest 30 % of edges only
+  }
+  for (let i = 0; i < BINS; i++) out[i] = (h[(i + BINS - 1) % BINS] + 2 * h[i] + h[(i + 1) % BINS]) / 4;
+  return out;
+}
+
+export const MAX_ROLL = 8, ROLL_MIN = 1.5, TILT = 3;
+/** How far the live view is turned against the before (degrees, clockwise on screen): the edge-direction histograms
+ *  slid over each other. 0 unless one turn clearly wins (a wall of boards or a roofline says it to the degree; a
+ *  lawn or gravel has no direction to go by). Run 75: a phone rolled 3-4 degrees against the before sent the
+ *  aim tip left / right on siding, although the renderer straightens up to 8. */
+export function rollOf(live: Orient, before: Orient): number {
+  const a = histo(live), b = histo(before);
+  let na = 0, nb = 0;
+  for (let i = 0; i < BINS; i++) { na += a[i] * a[i]; nb += b[i] * b[i]; }
+  const corr = (d: number) => {                                      // live bin i ~ before bin i - d
+    let t = 0;
+    for (let i = 0; i < BINS; i++) t += a[i] * b[(i - d + 2 * BINS) % BINS];
+    return t / (Math.sqrt(na * nb) + 1e-9);
+  };
+  const c0 = corr(0);
+  let best = 0, bc = c0;
+  for (let d = -MAX_ROLL; d <= MAX_ROLL; d++) { const c = corr(d); if (c > bc) { bc = c; best = d; } }
+  if (!best || bc - c0 < .005) return 0;
+  const l = corr(best - 1), r = corr(best + 1), den = l - 2 * bc + r;   // parabola through the peak: sub-degree
+  return best + (den < 0 ? Math.max(-.5, Math.min(.5, (l - r) / (2 * den))) : 0);
 }
 
 export const ZOOMS = [.86, .93, 1, 1.07, 1.15];
@@ -56,10 +94,23 @@ export const ZOOMS = [.86, .93, 1, 1.07, 1.15];
 export function lineup(live: Float32Array, before: Float32Array, maxX = .2, maxY = .14): Lineup {
   let B = cache.get(before);
   if (!B) cache.set(before, B = both(before));                    // the before is the same frame every tick
-  const all = ZOOMS.map(z => ({ ...shift(both(zoomed(live, z)), B, maxX, maxY), zoom: z }));
+  // the turn the edge directions suggest is only a candidate: it's kept when the view lines up clearly better with it
+  let r = rollOf(orient(soft(live)), B.broad);
+  const flat = shift(both(live), B, maxX, maxY);
+  if (Math.abs(r) >= ROLL_MIN) {
+    // the histogram peak overshoots on staircased low-res edges (a 3 degree turn read as 3.3 on real boards, 5 on
+    // crisp synthetic ones): try three turns up to it and keep the one the picture agrees with
+    let bs = flat.score + .03, br = 0;
+    for (const k of [.5, .75, 1]) {
+      const sc = shift(both(zoomed(live, 1, -r * k)), B, maxX, maxY).score;
+      if (sc > bs) { bs = sc; br = r * k; }
+    }
+    r = br;
+  } else r = 0;
+  const all = ZOOMS.map(z => ({ ...(z === 1 && !r ? flat : shift(both(zoomed(live, z, -r)), B, maxX, maxY)), zoom: z, roll: r }));
   const top = all.reduce((a, b) => (b.score > a.score ? b : a));
   const same = all[ZOOMS.indexOf(1)];
-  return same.score >= top.score - .02 ? same : top;              // near-ties go to "no step needed"
+  return same.score >= top.score - .02 ? same : top;              // near-ties go to "no step needed""
 }
 
 /** 3x3 box blur (edges repeat). */
@@ -131,6 +182,13 @@ function shift(A: Pair, B: Pair, maxX: number, maxY: number): Lineup {
 /** What to tell the crew. Content too far right means the phone points too far left: aim right. */
 export function hint(l: Lineup | null): Hint {
   if (!l || l.score < .18) return { text: "Find the spot you filmed the before from", ok: false, code: "find" };
+  // turned against the before (run 75): the renderer straightens up to 8 degrees, but pays with a zoom to hide the
+  // corners, and the crew's level line can't help when the before itself was taken a little crooked. The scene
+  // turned anticlockwise on screen (roll < 0) = the phone's top leans right: bring it back left.
+  // (only on a clear match: two unrelated walls of boards can agree on a slant, best .27 on the bank, tilted views .42+)
+  if (l.score >= .3 && Math.abs(l.roll || 0) >= TILT) return (l.roll || 0) < 0
+    ? { text: "Tilt the phone's top a little left", ok: false, code: "tiltleft" }
+    : { text: "Tilt the phone's top a little right", ok: false, code: "tiltright" };
   if (l.zoom > 1.05) return { text: "Step a little closer", ok: false, code: "closer" };
   if (l.zoom < .95) return { text: "Step back a little", ok: false, code: "back" };
   const ax = Math.abs(l.dx), ay = Math.abs(l.dy);

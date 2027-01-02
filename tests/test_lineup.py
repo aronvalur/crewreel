@@ -108,14 +108,14 @@ def test_the_guide_travels_in_the_take_name():
     assert json.loads(r.stdout) == ["back", "ok", None, None, None, True]
 
 
-def siding(seed=2):
+def siding(seed=2, board=4):
     """Lap siding at phone-preview size: a board edge every 4-5 px (one pixel wide), a window and a downpipe."""
     rng = np.random.default_rng(seed)
     f = np.full((240, 160), 150, np.float32) + cv2.resize(rng.random((8, 6)).astype(np.float32), (160, 240)) * 30
     y = 0
     while y < 240:
         f[y] -= 45                                           # the shadow line under each board
-        y += 4 + int(rng.integers(0, 2))
+        y += board + int(rng.integers(0, 2))
     f[60:100, 70:96] = 60                                    # a window
     f[:, 130:133] = 200                                      # a downpipe
     return f
@@ -177,3 +177,26 @@ def test_lined_up_but_darker_than_the_before_says_so():
     assert not dusk["ok"] and dusk["code"] == "ok" and dusk["dark"] and "darker than the before" in dusk["text"]
     assert brighter["ok"]                                                 # a brighter after is what a clean looks like
     assert off["code"] == "left" and not off.get("dark")                  # aiming comes first
+
+
+def turned(f, deg, ox=0, oy=0, k=4):
+    """The view with the phone rolled: the wall turned by deg (anticlockwise on screen, as cv2 counts) about the view's
+    centre, drawn at k x and averaged down (as the camera and lineup.grey do: a turned one-pixel board edge aliases)."""
+    big = cv2.resize(f, None, fx=k, fy=k, interpolation=cv2.INTER_NEAREST)
+    cx, cy = (50 + ox + LW / 2) * k, (70 + oy + LH / 2) * k
+    big = cv2.warpAffine(big, cv2.getRotationMatrix2D((cx, cy), deg, 1), (big.shape[1], big.shape[0]),
+                         flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    crop = big[int(cy - LH * k / 2):int(cy + LH * k / 2), int(cx - LW * k / 2):int(cx + LW * k / 2)]
+    return cv2.resize(crop, (LW, LH), interpolation=cv2.INTER_AREA).astype(np.float32)
+
+
+def test_a_phone_rolled_against_the_before_is_told_which_way_to_tilt():
+    # run 75: rolled 3-5 degrees, the guide aimed the crew left / right on boards (the edges only met at a slant);
+    # now the edge directions suggest a turn, kept when the view lines up clearly better with it
+    f = siding(board=7)                                  # a nearer wall: boards 7-8 px apart in the preview
+    before = turned(f, 0)
+    out = run([(turned(f, 4.5), before), (turned(f, -4.5), before), (turned(f, 1), before), (turned(f, 0, -6, 0), before)])
+    assert out[0]["hint"]["code"] == "tiltleft" and out[0]["roll"] < -3, out[0]      # scene anticlockwise: top leans right
+    assert out[1]["hint"]["code"] == "tiltright" and out[1]["roll"] > 3, out[1]
+    assert out[2]["hint"]["code"] == "ok"                                              # a degree is nothing to fix
+    assert out[3]["hint"]["code"] == "right" and not out[3]["roll"]

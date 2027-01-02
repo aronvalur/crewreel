@@ -301,7 +301,8 @@ def photo_words(code, message):
 # Say back what the guide said, or, when it said lined up, that the pictures still differed too much.
 GUIDE_SAID = {"back": "Step back a little", "closer": "Step a little closer", "left": "Aim a little left",
               "right": "Aim a little right", "higher": "Aim a little higher", "lower": "Aim a little lower",
-              "find": "Find the spot you filmed the before from"}
+              "find": "Find the spot you filmed the before from",
+              "tiltleft": "Tilt the phone's top a little left", "tiltright": "Tilt the phone's top a little right"}
 
 
 def guided_words(code):
