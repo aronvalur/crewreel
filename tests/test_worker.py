@@ -223,3 +223,18 @@ def test_a_guided_after_that_missed_gets_told_what_the_guide_said(tmp_path):
     assert "lined up in the camera" in ok and "Film button" not in ok
     assert worker.hints_for(out, {"before": "ok"})["after"] == [apart]   # after not filmed on the guide: unchanged
     assert worker.hints_for(out)["after"] == [apart]
+
+
+def test_every_guide_code_has_words():
+    """Each code the camera can record (web/lib/lineup.ts GUIDE_CODES) is said back in words, not as "Find the spot"
+    by default (run 75 added tiltleft / tiltright)."""
+    import re
+    sys.path.insert(0, f"{ROOT}/worker")
+    import worker
+    src = open(f"{ROOT}/web/lib/lineup.ts").read()
+    codes = re.findall(r'"([a-z]+)"', re.search(r"GUIDE_CODES = \[([^\]]*)\]", src).group(1))
+    assert "tiltleft" in codes and "tiltright" in codes
+    for c in codes:
+        if c != "ok":
+            assert c in worker.GUIDE_SAID, c
+            assert worker.GUIDE_SAID[c] in src, c                       # the same words the crew saw on the camera
