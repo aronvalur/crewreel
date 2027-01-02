@@ -210,6 +210,27 @@ def grid4(cells, gutter=10, color=(255, 255, 255), side=2048, words=None):
     return c
 
 
+def gridn(cells, cols, rows, gutter=10, color=(255, 255, 255), side=2048, words=None):
+    """A collage app's bigger grid (cells in reading order, cols x rows square cells), as grid4."""
+    cw = (side - gutter * (cols - 1)) // cols
+    c = Image.new("RGB", (cw * cols + gutter * (cols - 1), cw * rows + gutter * (rows - 1)), color)
+    for i, im in enumerate(cells):
+        k = max(cw / im.width, cw / im.height)
+        r = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+        x0, y0 = (r.width - cw) // 2, (r.height - cw) // 2
+        cell = r.crop((x0, y0, x0 + cw, y0 + cw))
+        c.paste(burn(cell, words[i]) if words else cell, ((i % cols) * (cw + gutter), (i // cols) * (cw + gutter)))
+    return c
+
+
+def three_spots(src):
+    """A job's before / after as three spots of it (its left, middle and right 30 %) -> ([b1, b2, b3], [a1, a2, a3])."""
+    b, a = (Image.open(os.path.join(BANK, src, n + ".jpg")).convert("RGB") for n in ("before", "after"))
+    cut = lambda im, x0, x1: im.crop((round(im.width * x0), 0, round(im.width * x1), im.height))
+    xs = ((0, .3), (.35, .65), (.7, 1))
+    return [cut(b, *x) for x in xs], [cut(a, *x) for x in xs]
+
+
 def two_spots(src):
     """A job's before / after as two spots of it: its left and right 45 % (a gap between, so two cells side by side
     don't join up into the original photo) -> (b1, a1, b2, a2)."""
@@ -226,6 +247,14 @@ GRID = {"grid_rows": ("drivehd", "driveway", "rows", 10, False),
         "grid_labels": ("roofhd", "roof", "rows", 12, True),
         # run 69: butted cells with weak seams, no divider anywhere (collage._butted)
         "grid_butted": ("drivehd", "driveway", "cols", 0, False)}
+
+
+# run 74: three before / afters of one job in one picture (collage.multi): name -> (bank set, template, cols, rows,
+# gutter, burn labels). 2 columns = every row is a before | after; 2 rows = befores on top, afters below
+GRID6 = {"grid6_rows": ("drivehd", "driveway", 2, 3, 10, False),
+         "grid6_cols": ("windowshd", "windows", 3, 2, 12, False),
+         "grid6_butted": ("deckhd", "deck", 2, 3, 0, False),
+         "grid6_labels": ("roofhd", "roof", 3, 2, 10, True)}
 
 
 def _dt(word):
@@ -355,6 +384,18 @@ def make():
             if f.startswith("action"):
                 shutil.copy(os.path.join(BANK, src, f), d)
         print("made", d, sorted(os.listdir(d)))
+    for name, (src, tpl, C, R, gut, lab) in GRID6.items():
+        d = os.path.join(BANK, "collage_" + name)
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        B, A = three_spots(src)
+        cells = [x for p in zip(B, A) for x in p] if C == 2 else B + A
+        w = (["BEFORE", "AFTER"] * 3 if C == 2 else ["BEFORE"] * 3 + ["AFTER"] * 3) if lab else None
+        gridn(cells, C, R, gut, words=w).save(os.path.join(d, "before.jpg"), quality=85)
+        for f in sorted(os.listdir(os.path.join(BANK, src))):
+            if f.startswith("action"):
+                shutil.copy(os.path.join(BANK, src, f), d)
+        print("made", d, sorted(os.listdir(d)))
     # run 67: the siding clips as ONE before / after video (CapCut-style): stacked 9:16 with a white bar, and side by side
     import subprocess
     s = os.path.join(BANK, "sidingvid1080")
@@ -401,11 +442,12 @@ def register():
     rb.SETS["collage_diagonal"] = ("driveway", {})
     for name, (raw, tpl, steps) in COLLAGE.items():
         rb.SETS[name] = (tpl, {})
-    for name, (src, tpl, *_r) in GRID.items():
+    for name, (src, tpl, *_r) in list(GRID.items()) + list(GRID6.items()):
         rb.SETS["collage_" + name] = (tpl, {})
     for name in VIDEO:
         rb.SETS[name] = ("house-wash", {})
-    rb.SURFACE.update({"collage_grid_rows": "walkway", "collage_grid_butted": "walkway", "collage_diagonal": "walkway"})
+    rb.SURFACE.update({"collage_grid_rows": "walkway", "collage_grid_butted": "walkway", "collage_diagonal": "walkway",
+                       "collage_grid6_rows": "walkway"})
     for name, (src, tpl, *_r) in V.items():
         rb.SETS["roll_" + name] = (tpl, {})
         if name in SURFACE:
@@ -416,6 +458,6 @@ def register():
 if __name__ == "__main__":
     register()
     cmd = sys.argv[1]
-    grids = ["collage_" + n for n in GRID] + list(VIDEO)
+    grids = ["collage_" + n for n in list(GRID) + list(GRID6)] + list(VIDEO)
     names = [n if n in COLLAGE or n in grids or n in ("collage_insta", "collage_three", "collage_diagonal") else "roll_" + n.removeprefix("roll_") for n in sys.argv[2:]] or ["roll_" + n for n in V] + list(COLLAGE) + ["collage_insta", "collage_three", "collage_diagonal"] + grids
     {"make": make, "render": lambda: rb.render(names), "audit": lambda: rb.audit(names)}[cmd]()

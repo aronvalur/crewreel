@@ -368,11 +368,126 @@ def split_slant(a, sl, margin=.02):
     return (a[:, :i0], a[:, j0:]) if side == "v" else (a[:i0], a[j0:])
 
 
+MULTI = ((2, 3), (3, 2), (2, 4), (4, 2))   # (columns, rows) of a collage app's bigger grids: one side is a before | after
+
+
+def _band_of(a, axis, x, level, most=.03):
+    """(start, end) of the flat lines at the gutter's level (+-12) next to line x (a seam found at the gutter's edge:
+    the picture beside it was flat too, e.g. a deck's shadow, so divider() saw one long flat run), or None."""
+    n = a.shape[1] if axis == 0 else a.shape[0]
+    g = cv2.cvtColor(np.ascontiguousarray(a), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    def gut(i):
+        if not 0 <= i < n:
+            return False
+        line = g[:, i] if axis == 0 else g[i]
+        m = float(np.median(line))
+        return abs(m - level) <= 12 and np.mean(np.abs(line - m) <= 10) >= FULL
+    s, e = x, x
+    while x - s < most * n and gut(s - 1):
+        s -= 1
+    while e - x < most * n and gut(e):
+        e += 1
+    return (s, e) if e > s else None
+
+
+def _line_at(a, axis, at, level=None):
+    """(start, end) px of a gutter / seam running the whole picture the `axis` way (0: a vertical line) at about `at` px,
+    or None. Looked for in a strip around `at` (divider() on the strip: flat band or strong seam); failing that a butted
+    cells' seam: that line's median step over the picture's typical line and over its neighbours (as _shared_cut)."""
+    H, W = a.shape[:2]
+    n = W if axis == 0 else H
+    reach = int(MULTI_REACH * n)
+    lo, hi = max(0, int(at) - reach), min(n, int(at) + reach)
+    strip = a[:, lo:hi] if axis == 0 else a[lo:hi]
+    # at full size up to 1600 px: a long thin strip shrunk to divider()'s usual 480 px loses a 10 px gutter to a seam
+    d = divider(strip, pw=min(1600, max(strip.shape[:2])), axes=(axis,))
+    if d and abs((d[1] + d[2]) / 2 + lo - at) <= GRID_AGREE * n:
+        if d[1] == d[2] and level is not None:
+            return _band_of(a, axis, d[1] + lo, level) or (d[1] + lo, d[2] + lo)
+        return d[1] + lo, d[2] + lo
+    seam, rel = _seam_rel(a, axis)
+    m = len(seam)
+    c = at * m / n
+    for k in range(max(1, int(c - GRID_BAND * m) - 1), min(m - 1, int(c + GRID_BAND * m) + 2)):
+        if seam[k] >= MULTI_SEAM and rel[k] >= GRID_REL:
+            x = round((k + 1) * n / m)
+            return x, x
+    return None
+
+
+def _lines(a, axis, k, gutter=None, level=None):
+    """[(start, end)] of the k - 1 lines that cut the picture into k equal strips the `axis` way, or None. gutter True /
+    False: every line must be a flat band / a bare seam."""
+    n = a.shape[1] if axis == 0 else a.shape[0]
+    out = [_line_at(a, axis, j * n / k, level) for j in range(1, k)]
+    if not all(out):
+        return None
+    if gutter is not None and any((s < e) != gutter for s, e in out):
+        return None                               # a collage app puts the same gutter (or none) in every line
+    return out
+
+
+def _spans(lines, n, margin=.006):
+    """[(from, to)] px of the strips between the lines (a sliver either side of each line shaved, as split() does)."""
+    m = max(2, int(np.ceil(margin * n)))
+    cuts = [0] + [v for s, e in lines for v in (s - m, e + m)] + [n]
+    return [(cuts[i], cuts[i + 1]) for i in range(0, len(cuts), 2)]
+
+
+def multi(a):
+    """A 2 x 3 / 3 x 2 / 2 x 4 / 4 x 2 collage (three or four before / afters in one picture) -> dict(cells in reading
+    order, pairs [(before, after)], best-lined-up first, by "rows" | "cols", how "labels" | "layout", shape (cols,
+    rows)), or None. Run 74: grid() read a six-photo grid as a 2 x 2 (its middle lines are real gutters) and the reel's
+    before was two photos stacked with the gutter between them. With two columns every row is a pair (left = before);
+    with two rows every column is (top = before); burned BEFORE / AFTER labels turn a pair round when they say so."""
+    H, W = a.shape[:2]
+    d = divider(a)
+    gutter = bool(d and d[1] < d[2])              # the picture's main line says which kind every line is
+    level = None
+    if gutter:
+        band = a[:, d[1]:d[2]] if d[0] == "v" else a[d[1]:d[2]]
+        level = float(np.median(cv2.cvtColor(np.ascontiguousarray(band), cv2.COLOR_RGB2GRAY)))
+    for C, R in MULTI:
+        cl = _lines(a, 0, C, gutter, level)
+        if not cl:
+            continue
+        rl = _lines(a, 1, R, gutter, level)
+        if not rl:
+            continue
+        if _lines(a, 0, 2 * C) or _lines(a, 1, 2 * R):      # finer still: not this grid (and not one we know)
+            return None
+        xs, ys = _spans(cl, W), _spans(rl, H)
+        if min(t - f for f, t in xs + ys) < .6 * min(W / C, H / R):
+            continue
+        cells = []
+        for y0, y1 in ys:
+            for x0, x1 in xs:
+                c = a[y0:y1, x0:x1]
+                for inner, axis, edge in ((x0 > 0, 1, 0), (x1 < W, 1, -1), (y0 > 0, 0, 0), (y1 < H, 0, -1)):
+                    if inner:                         # what is left of a gutter on the cell's inner edges
+                        c = _trim(c, axis, edge)
+                cells.append(c)
+        if C == 2:
+            prs, by = [(2 * r, 2 * r + 1) for r in range(R)], "rows"
+        else:
+            prs, by = [(c, C + c) for c in range(C)], "cols"
+        r = _roles(cells)
+        how = "layout"
+        if all(r[i] and r[j] and r[i] != r[j] for i, j in prs):
+            prs, how = [(i, j) if r[i] == "b" else (j, i) for i, j in prs], "labels"
+        return dict(cells=cells, pairs=_best(cells, prs), by=by, how=how, shape=(C, R))
+    return None
+
+
+MULTI_REACH = .1       # a bigger grid's line: looked for within 10 % of the picture around where equal cells put it
+MULTI_SEAM = 1.5       # ... a butted seam: this far over the picture's typical line (and GRID_REL over its neighbours)
+
+
 def panels(a, most=4, info=None):
     """('v' | 'h', [pictures in reading order]) of a collage: two, or three / four in a row (before | during | after),
     or None. A 2 x 2 grid gives its best-lined-up pair (grid(); `info`, a dict, gets the grid's facts)."""
     d = divider(a)
-    g = grid(a)
+    g = multi(a) or grid(a)
     if not g and (not d or d[1] == d[2]):
         # no straight line, or only a bare seam (a diagonal gutter's photos can show one: a wall's corner): a slanted
         # gutter wins (run 69; none on any bank photo or straight collage)
@@ -387,7 +502,8 @@ def panels(a, most=4, info=None):
     if g:
         b, af = g["pairs"][0]
         if info is not None:
-            info.update(grid=g["by"], how=g["how"], cells=4, pick=[b, af])
+            C, R = g.get("shape", (2, 2))
+            info.update(grid=g["by"], how=g["how"], cells=C * R, shape=[C, R], pick=[b, af])
         return ("v" if g["by"] == "rows" else "h"), [g["cells"][b], g["cells"][af]]
     ax = 0 if d[0] == "v" else 1
     todo, out = list(split(a) or []), []

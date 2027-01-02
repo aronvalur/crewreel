@@ -988,9 +988,10 @@ def main():
         col = None
         print("collage: skipped,", e)
     if col and col.get("grid"):
-        print(f"collage: 2 x 2 grid of {col['size'][0]}x{col['size'][1]}, {col['grid']} are the pairs ({col['how']}); "
+        C, R = col.get("shape", (2, 2))
+        print(f"collage: {C} x {R} grid of {col['size'][0]}x{col['size'][1]}, {col['grid']} are the pairs ({col['how']}); "
               f"cells {col['pick'][0] + 1} -> {col['pick'][1] + 1} (reading order) are the before + after, the pair that "
-              "lines up best; the other pair is not used")
+              f"lines up best; the other {'pair is' if C * R == 4 else 'pairs are'} not used")
     elif col:
         print(f"collage: split {'side by side' if col['side'] == 'v' else 'stacked'}{' on a diagonal' if col.get('slant') else ''} at {col['at']} px of "
               f"{col['size'][0]}x{col['size'][1]}{' video' if col.get('video') else ''} -> before + after"

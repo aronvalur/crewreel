@@ -330,3 +330,124 @@ def test_a_diagonal_collage_gives_a_photo_from_each_side(job, kw):
 def test_no_slanted_gutter_in_real_photos_or_straight_collages():
     for k in list(REAL) + PLAIN:
         assert collage.slanted(np.asarray(Image.open(os.path.join(RAW, k + ".jpg")).convert("RGB"))) is None, k
+
+
+# ---- run 74: bigger grids (three / four before / afters in one picture: 2 x 3, 3 x 2, 2 x 4, 4 x 2) ----
+
+def gridn(cells, cols, gutter=10, fill=255):
+    h, w = cells[0].shape[:2]
+    rows = []
+    for r in range(len(cells) // cols):
+        row = []
+        for c in range(cols):
+            row += [cells[r * cols + c]] + ([np.full((h, gutter, 3), fill, np.uint8)] if c < cols - 1 and gutter else [])
+        rows.append(np.concatenate(row, 1))
+    out = []
+    for i, row in enumerate(rows):
+        out += [row] + ([np.full((gutter, row.shape[1], 3), fill, np.uint8)] if i < len(rows) - 1 and gutter else [])
+    return np.concatenate(out, 0)
+
+
+def _pairs(n, seed):
+    bs = [spot(seed + i, 420, 420) for i in range(n)]
+    return bs, [cleaned(b, 3 - i) for i, b in enumerate(bs)]
+
+
+@pytest.mark.parametrize("cols,rows,gutter", [(2, 3, 10), (3, 2, 10), (2, 3, 0), (3, 2, 0), (2, 4, 8), (4, 2, 8)])
+def test_a_bigger_grid_is_one_photo_per_cell_and_pairs_across_its_two_side(cols, rows, gutter):
+    """Run 74: a six-photo grid went through grid() as a 2 x 2 and the reel's before was two photos and a gutter."""
+    n = max(cols, rows)
+    bs, afs = _pairs(n, 60)
+    cells = [x for p in zip(bs, afs) for x in p] if cols == 2 else bs + afs
+    c = gridn(cells, cols, gutter, 0 if gutter == 0 else 255)
+    g = collage.multi(c)
+    assert g and g["shape"] == (cols, rows) and len(g["cells"]) == cols * rows
+    for cell in g["cells"]:
+        assert 395 <= cell.shape[0] <= 420 and 395 <= cell.shape[1] <= 420, cell.shape   # one photo, gutter shaved
+    want = [(2 * r, 2 * r + 1) for r in range(rows)] if cols == 2 else [(k, cols + k) for k in range(cols)]
+    assert sorted(g["pairs"]) == want and g["by"] == ("rows" if cols == 2 else "cols")
+    side, ps = collage.panels(c)
+    assert len(ps) == 2 and all(max(p.shape[:2]) <= 420 for p in ps)
+
+
+def test_a_2x2_grid_and_two_photo_collages_are_not_bigger_grids():
+    b1, b2 = spot(71), spot(72)
+    assert collage.multi(grid4([b1, cleaned(b1), b2, cleaned(b2)])) is None
+    assert collage.multi(grid4([b1, cleaned(b1), b2, cleaned(b2)], 0, 0)) is None
+    a, b = scene(800, 600, 1), scene(800, 600, 2)
+    assert collage.multi(np.concatenate([a, np.full((600, 14, 3), 255, np.uint8), b], 1)) is None
+    bs, afs = _pairs(3, 73)
+    assert collage.multi(gridn(bs + afs, 6)) is None                       # one row of six: not a grid of pairs
+    assert collage.multi(gridn(bs, 3)) is None                             # a before | during | after strip
+
+
+def test_split_sources_of_a_six_photo_grid_gives_one_photo_per_slot(tmp_path):
+    bs, afs = _pairs(3, 80)
+    p = tmp_path / "before.jpg"
+    Image.fromarray(gridn([x for q in zip(bs, afs) for x in q], 2)).save(p, quality=92)
+    out, info = collage.split_sources({"before": str(p)}, str(tmp_path / "c"))
+    assert info["panels"] == 6 and info["shape"] == [2, 3] and info["grid"] == "rows" and "action1" not in out
+    for n in ("before", "after"):
+        assert max(Image.open(out[n]).size) <= 420
+
+
+@pytest.mark.skipif(not __import__("shutil").which("tesseract"), reason="no tesseract")
+def test_burned_labels_turn_a_bigger_grids_pairs_round():
+    from PIL import ImageFont
+    try:
+        f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 56)
+    except OSError:
+        pytest.skip("no font")
+    bs, afs = _pairs(3, 90)
+    cells = [x for q in zip(afs, bs) for x in q]                           # AFTER on the left this time
+    out = []
+    for c, w in zip(cells, ["AFTER", "BEFORE"] * 3):
+        im = Image.fromarray(c)
+        ImageDraw.Draw(im).text((20, 340), w, fill=(255, 255, 255), font=f, stroke_width=3, stroke_fill=(0, 0, 0))
+        out.append(np.asarray(im))
+    g = collage.multi(gridn(out, 2))
+    assert g and g["how"] == "labels" and all(b % 2 == 1 and a == b - 1 for b, a in g["pairs"])
+
+
+@pytest.mark.skipif(not os.path.isdir(RAW), reason="real bank not fetched")
+def test_no_bigger_grid_in_real_collages_plain_photos_or_bank_pictures():
+    import glob
+    fs = [os.path.join(RAW, k + ".jpg") for k in list(REAL) + PLAIN] + glob.glob(os.path.join(BANK, "*", "*.jpg"))
+    for f in fs:
+        if "grid6" in f:
+            continue
+        assert collage.multi(np.asarray(Image.open(f).convert("RGB"))) is None, f
+
+
+@pytest.mark.skipif(not os.path.isdir(os.path.join(BANK, "drivehd")), reason="real bank not fetched")
+@pytest.mark.parametrize("job", ["drivehd", "roofhd", "windowshd", "deckhd", "stuccohd", "door"])
+@pytest.mark.parametrize("cols", [2, 3])
+def test_real_jobs_in_a_six_photo_grid_give_one_photo_per_slot(job, cols):
+    """Three spots of one real job (its left / middle / right 30 %), before and after, in a collage app's 2 x 3 / 3 x 2
+    with a gutter."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import roll
+    B, A = roll.three_spots(job)
+    cells = [x for p in zip(B, A) for x in p] if cols == 2 else B + A
+    g = collage.multi(np.asarray(roll.gridn(cells, cols, 5 - cols, 10, side=1400)))
+    assert g and g["shape"] == (cols, 5 - cols), g and g["shape"]
+    for c in g["cells"]:
+        assert .85 < c.shape[1] / c.shape[0] < 1.15, c.shape
+
+
+@pytest.mark.skipif(not os.path.isdir(os.path.join(BANK, "drivehd")), reason="real bank not fetched")
+def test_real_butted_six_photo_grids_are_read_right_or_left_alone():
+    """No gutter: two neighbouring spots of one drive / wall can meet with no edge at all, and a window's frame at a
+    third of the picture is a full-length seam too (line inference tried and dropped in run 74: it read the bank's
+    butted 2 x 2 windows grid as 4 x 2). So a butted grid is read only when every line shows; never as the wrong shape."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import roll
+    read = 0
+    for job in ["drivehd", "roofhd", "windowshd", "deckhd", "stuccohd", "door"]:
+        B, A = roll.three_spots(job)
+        for cols in (2, 3):
+            cells = [x for p in zip(B, A) for x in p] if cols == 2 else B + A
+            g = collage.multi(np.asarray(roll.gridn(cells, cols, 5 - cols, 0, side=1400)))
+            assert g is None or g["shape"] == (cols, 5 - cols), (job, cols, g["shape"])
+            read += g is not None
+    assert read >= 8, read
