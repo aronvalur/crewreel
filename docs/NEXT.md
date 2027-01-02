@@ -48,6 +48,11 @@
    of a grid**: the best-lined-up pair wins, and on the windowshd 3 x 2 probe that was a curtain seen through glass —
    nothing visibly cleaned (run 75 frames). Among pairs that line up about as well, prefer visible change + detail; judge
    only on a real multi-photo post (the probe cells are slices of one photo).
+   (i) **the camera-roll landscape pair's screen share**: a registered low-res landscape pair (sidingpo, roll_small /
+   dark / png / sideways) plays as one 16:9 card on blur, 24-29 % of the screen for most of the reel, while the same two
+   photos with the after filmed on the guide make a full-bleed in-place reveal (run 75 walkthrough). Crews' first reels
+   will mostly come from the camera roll: try stacked before / after cards after the in-place wipe (63 % of the screen),
+   judged at phone size against today's render; goldens change.
 5. **Heads, round 4**: (a) LEGS_Y .6 rests on one man (windowsport); (b) people.tall_look for rows / mask on the whole
    bank; (c) CARD_HEAD_SCORE .25 rests on one backlit washer: probe roll sets for false finds near a photo's top;
    (e) the end card's proof tiles from a wide picture without endTile: check they need none.
