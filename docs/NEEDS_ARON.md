@@ -41,3 +41,7 @@ Only things that physically need you (accounts, money, publishing, messaging). E
 5. Review the landing page copy at /start (pricing, "No card needed for the trial", FAQ) before any ad points at it.
    Trial sign-ups show at /signups; until Stripe exists you set each one up and email them the login.
 6. Anything public (ads, posts, emails) stays yours to approve.
+7. (Small, optional) A free Openverse API client, so the nightly run can find more openly licensed job photos for testing
+   (the anonymous search has been blocked since 2026-12-31). It's a one-time sign-up with an email address
+   (api.openverse.org/v1/#tag/auth); send me the client id + secret in a chat, or just upload one sharp before / after
+   of your own (NEEDS #1), which is worth more.

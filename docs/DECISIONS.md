@@ -1167,3 +1167,24 @@ Every run reads this file and follows it. Reverse a decision only with a written
   slicing two different views is not worth it for a crew that ignored the tip; the hint now tells them exactly that.
 - Openverse search was still throttled at 01:20 (429, ~13 h left): NEXT #2 skipped again. Don't send the "one query"
   until the block has lapsed (check the `detail` of one 429 response: it says when).
+
+## Run 74 (2027-01-02, 00:39, no push): six-photo grids
+- **collage.multi() runs before grid()** for (cols, rows) 2 x 3, 3 x 2, 2 x 4, 4 x 2. grid() kept reading these as a
+  2 x 2 (a 2 x 3's middle vertical gutter, and a line near each half's middle, are real gutters), so a crew's six-photo post made a
+  reel whose before was two photos and a gutter. Probe: 18 / 18 grids from six bank jobs read wrong before, right after.
+- **Every line must show** where equal cells put it (+- GRID_AGREE 3 %): divider() on a strip +- MULTI_REACH 10 %
+  around it, at full size up to 1600 px (a tall thin strip shrunk to 480 px turned a 10 px gutter into a seam), else a
+  butted seam (MULTI_SEAM 1.5 over the picture's typical line, GRID_REL over its neighbours). One gutter kind throughout
+  (the picture's main divider says which). A seam found at a gutter's edge is widened into the gutter (_band_of: a deck's
+  flat shadow beside the gutter made divider() see one long flat run, too wide to be a band). A finer grid (2C / 2R
+  strips all showing) is refused, not read as ours.
+- **Pairing by shape, not likeness**: two columns = every row is a pair (left = before), two rows = every column (top =
+  before) — both the same pairing whichever way a crew thinks of it. Burned labels turn a pair round when every pair
+  says. The pair that lines up best is the reel's (as 2 x 2).
+- **Tried and dropped: inferring a butted line nobody can see** (two neighbouring spots of one drive meet with no edge;
+  the 3 x 2 of drivehd / windowshd / stuccohd). It read the bank's butted 2 x 2 windows grid as 4 x 2 (a window frame at a quarter of the
+  picture is a full-length seam). A butted grid is read only when every line shows; else grid() as before (wrong, but
+  no worse than yesterday). Bank (1400 px): 9 / 12 butted read (the three 3 x 2 above missed), 12 / 12 with a gutter.
+- Openverse (429: ~20 h left at 00:42 UTC 2027-01-02, longer than run 73 measured — each blocked query may extend
+  it) and the Wikimedia Commons API (429 from this sandbox) both refused: NEXT #2 needs Aron's free Openverse API
+  client (NEEDS_ARON #7) or a real photo from him. Don't query either before 2027-01-03.

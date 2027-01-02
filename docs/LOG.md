@@ -1819,3 +1819,24 @@
 - Grade: A- (same as runs 67-72), but the first run to film a job through the app's own camera, and it found three
   ways the crew's own path told them something wrong or threw away a lined-up reveal. Not an A: still no customer
   footage, nothing online, and the fake camera plays stills (a real hand, real light and real HEVC are still untested).
+
+## 2027-01-02 — run 74 (00:39 "daily build"; NO push: patch run74-2027-01-02.patch, applied by hand by run 75)
+- No uploads in the Project. NEXT #2 blocked again: Openverse 429 ("available in 71346 s", ~20 h, longer than run 73's
+  estimate) and the Wikimedia Commons API 429 from this sandbox too.
+- Self-review: rendered deckport / sidingone / roofhd (hold up: stacked cards, held-wide close-ups, end cards on screen),
+  then probed the camera roll's next shape: **a six-photo grid** (three before / afters in one post, the common
+  contractor collage after the 2 x 2). Weakest things: (1) every 2 x 3 / 3 x 2 grid (18 / 18 from six bank jobs, gutter or
+  butted) was read as a 2 x 2 and the reel's before was **two photos with a gutter between them**; (2) a butted 3 x 2 of
+  three look-alike spots still can't be read (3 / 12); (3) still no real phone photo in the pipeline.
+- Shipped: **collage.multi()** (2 x 3 / 3 x 2 / 2 x 4 / 4 x 2; every line must show, one gutter kind, seam-at-gutter-edge
+  widened, finer grid refused; rows or columns pair by shape, labels turn a pair round, best-lined-up pair first) tried
+  before grid(); render prints "collage: 2 x 3 grid ...". roll sets collage_grid6_rows / cols / butted / labels.
+- Frames looked at: grid6_rows (walkway: hook, surface-cleaner method, BEFORE -> AFTER full bleed, end card join) and
+  grid6_labels (roof: stacked before / after cards, one photo each, burned labels gone) contact sheets; the split cells
+  of drivehd_rows3 before the fix (two photos stacked in the before).
+- Tests: tests/test_collage.py 77 passed (+22: synthetic 2 x 3 / 3 x 2 / 2 x 4 / 4 x 2 gutter + butted, not-a-grid for
+  2 x 2 / 2-panel / 3-panel / 1 x 6, labels, split_sources, 136 real bank / raw pictures never read as a grid, real jobs
+  12 / 12 with a gutter, butted read right or left alone). `roll.py audit` on the new sets + collage_grid_rows: all ok,
+  -14.1..-14.2 LUFS. Full suite on the final code: 812 passed, 31 skipped (web not built). 0 ElevenLabs credits.
+- Grade: A- (same). A real crew's six-photo post now makes a clean reel instead of a broken one; narrow, and still no
+  customer footage or anything online.
