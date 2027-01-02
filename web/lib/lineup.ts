@@ -94,26 +94,29 @@ export const ZOOMS = [.86, .93, 1, 1.07, 1.15];
 export function lineup(live: Float32Array, before: Float32Array, maxX = .2, maxY = .14): Lineup {
   let B = cache.get(before);
   if (!B) cache.set(before, B = both(before));                    // the before is the same frame every tick
-  // the turn the edge directions suggest is only a candidate: it's kept when the view lines up clearly better with it
-  let r = rollOf(orient(soft(live)), B.broad);
-  const flat = shift(both(live), B, maxX, maxY);
-  if (Math.abs(r) >= ROLL_MIN) {
+  const search = (r: number) => {
+    const at = (z: number) => ({ ...shift(both(zoomed(live, z, -r)), B, maxX, maxY), zoom: z, roll: r });
+    // the near zooms first; a far one only past a near one that beat "no step" (a step and a half either way is rare):
+    // 3 searches a read instead of 5 on most frames
+    const same = at(1), all = [same, at(ZOOMS[1]), at(ZOOMS[3])];
+    const near = all.reduce((a, b) => (b.score > a.score ? b : a));
+    if (near.zoom !== 1) all.push(at(near.zoom < 1 ? ZOOMS[0] : ZOOMS[4]));
+    return { same, top: all.reduce((a, b) => (b.score > a.score ? b : a)) };
+  };
+  let { same, top } = search(0);
+  // the turn the edge directions suggest is only a candidate, tried at the zoom the flat search liked (a phone both
+  // rolled and a step off, run 75): it's kept when the view lines up clearly better with it
+  const r0 = rollOf(orient(soft(live)), B.broad);
+  if (Math.abs(r0) >= ROLL_MIN) {
     // the histogram peak overshoots on staircased low-res edges (a 3 degree turn read as 3.3 on real boards, 5 on
     // crisp synthetic ones): try three turns up to it and keep the one the picture agrees with
-    let bs = flat.score + .03, br = 0;
+    let bs = top.score + .03, br = 0;
     for (const k of [.5, .75, 1]) {
-      const sc = shift(both(zoomed(live, 1, -r * k)), B, maxX, maxY).score;
-      if (sc > bs) { bs = sc; br = r * k; }
+      const sc = shift(both(zoomed(live, top.zoom, -r0 * k)), B, maxX, maxY).score;
+      if (sc > bs) { bs = sc; br = r0 * k; }
     }
-    r = br;
-  } else r = 0;
-  const at = (z: number) => ({ ...(z === 1 && !r ? flat : shift(both(zoomed(live, z, -r)), B, maxX, maxY)), zoom: z, roll: r });
-  // the near zooms first; a far one only past a near one that beat "no step" (a step and a half either way is rare):
-  // 3 searches a read instead of 5 on most frames
-  const same = at(1), all = [same, at(ZOOMS[1]), at(ZOOMS[3])];
-  const near = all.reduce((a, b) => (b.score > a.score ? b : a));
-  if (near.zoom !== 1) all.push(at(near.zoom < 1 ? ZOOMS[0] : ZOOMS[4]));
-  const top = all.reduce((a, b) => (b.score > a.score ? b : a));
+    if (br) ({ same, top } = search(br));
+  }
   return same.score >= top.score - .02 ? same : top;              // near-ties go to "no step needed""
 }
 
