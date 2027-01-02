@@ -27,7 +27,7 @@ function orient(g: Float32Array, w = LW, h = LH): Orient {
     gx[i] = g[i + 1] - g[i - 1]; gy[i] = g[i + w] - g[i - w];
     mag[i] = Math.hypot(gx[i], gy[i]);
   }
-  const sorted = Array.from(mag).sort((a, b) => a - b);
+  const sorted = mag.slice().sort();                       // typed sort: numeric, ~10x faster than Array.sort
   const p70 = sorted[Math.floor(n * .7)] + 1e-6;
   for (let i = 0; i < n; i++) {
     if (!mag[i]) continue;
@@ -54,14 +54,37 @@ export const ZOOMS = [.86, .93, 1, 1.07, 1.15];
 /** Compare a live frame with the before frame (both grey, LW x LH, row-major, 0..255): best shift at each of a few
  *  zooms (a step closer or back is the commonest miss after aiming; the renderer can't fix ~15 % of scale). */
 export function lineup(live: Float32Array, before: Float32Array, maxX = .2, maxY = .14): Lineup {
-  const B = orient(before);
-  const all = ZOOMS.map(z => ({ ...shift(orient(zoomed(live, z)), B, maxX, maxY), zoom: z }));
+  let B = cache.get(before);
+  if (!B) cache.set(before, B = both(before));                    // the before is the same frame every tick
+  const all = ZOOMS.map(z => ({ ...shift(both(zoomed(live, z)), B, maxX, maxY), zoom: z }));
   const top = all.reduce((a, b) => (b.score > a.score ? b : a));
   const same = all[ZOOMS.indexOf(1)];
   return same.score >= top.score - .02 ? same : top;              // near-ties go to "no step needed"
 }
 
-function score(A: Orient, B: Orient, dx: number, dy: number): number {
+/** 3x3 box blur (edges repeat). */
+function soft(g: Float32Array): Float32Array {
+  const out = new Float32Array(LW * LH);
+  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+    let t = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++)
+      t += g[Math.min(LH - 1, Math.max(0, y + j)) * LW + Math.min(LW - 1, Math.max(0, x + i))];
+    out[y * LW + x] = t / 9;
+  }
+  return out;
+}
+
+type Pair = { fine: Orient; broad: Orient };
+const cache = new WeakMap<Float32Array, Pair>();
+const both = (g: Float32Array): Pair => ({ fine: orient(g), broad: orient(soft(g)) });
+
+/** Fine edges place the view to the pixel; the same edges a little blurred (run 75) keep a wall of lap siding, whose
+ *  fine edges match again one board further on, from pulling the answer a board away. */
+function score(A: Pair, B: Pair, dx: number, dy: number, coarse = false): number {
+  return coarse ? one(A.broad, B.broad, dx, dy) : (one(A.fine, B.fine, dx, dy) + one(A.broad, B.broad, dx, dy)) / 2;
+}
+
+function one(A: Orient, B: Orient, dx: number, dy: number): number {
   // live(x) ~ before(x - d): the scene sits d further right/down in the live view
   let num = 0, wa = 0, wb = 0;
   for (let y = Math.max(1, dy + 1); y < Math.min(LH - 1, LH - 1 + dy); y++) {
@@ -75,18 +98,33 @@ function score(A: Orient, B: Orient, dx: number, dy: number): number {
   return num / (Math.sqrt(wa * wb) + 1e-6);
 }
 
-// every 2nd shift, then the 3x3 around the best: ~4x fewer sums (this runs on the phone's main thread)
-function shift(A: Orient, B: Orient, maxX: number, maxY: number): Lineup {
+/** Coarse offsets: every 3rd one, ANCHORED AT 0, out to r (run 75: the old grid of every 2nd from -r ran -11, -9 ..
+ *  -1, 1 .. and never held "no shift"; on siding, whose lap lines peak one pixel wide, a crew standing exactly where
+ *  the before was taken was told "Aim a little left"). The 3x3 refinement then covers every offset in between. */
+export function coarse(r: number, step = 3): number[] {
+  const out = [0];
+  for (let d = step; d < r + step; d += step) out.push(Math.min(d, r), -Math.min(d, r));
+  return out.sort((a, b) => a - b);
+}
+
+const REFINE = 4;   // coarse peaks refined: on repetitive walls a one-period miss can top the coarse pass
+
+// every 2nd shift on the blurred edges only, then the full score on the 3x3 around each of the best few: ~5x fewer
+// sums than a full search at both scales (this runs on the phone's main thread, ~3x a second)
+function shift(A: Pair, B: Pair, maxX: number, maxY: number): Lineup {
   const rx = Math.round(LW * maxX), ry = Math.round(LH * maxY);
   let bx = 0, by = 0, bs = -2;
-  const take = (dx: number, dy: number) => {
-    const sc = score(A, B, dx, dy);
-    if (sc > bs + 1e-9 || (Math.abs(sc - bs) < 1e-9 && Math.hypot(dx, dy) < Math.hypot(bx, by))) { bs = sc; bx = dx; by = dy; }
-  };
-  for (let dy = -ry; dy <= ry; dy += 2) for (let dx = -rx; dx <= rx; dx += 2) take(dx, dy);
-  const cx = bx, cy = by;
-  for (let dy = cy - 1; dy <= cy + 1; dy++) for (let dx = cx - 1; dx <= cx + 1; dx++)
-    if ((dx !== cx || dy !== cy) && Math.abs(dx) <= rx && Math.abs(dy) <= ry) take(dx, dy);
+  const seen = new Set<number>(), peaks: [number, number, number][] = [];
+  for (const dy of coarse(ry)) for (const dx of coarse(rx)) peaks.push([score(A, B, dx, dy, true), dx, dy]);
+  peaks.sort((a, b) => b[0] - a[0] || Math.hypot(a[1], a[2]) - Math.hypot(b[1], b[2]));
+  for (const [, cx, cy] of peaks.slice(0, REFINE))
+    for (let dy = cy - 1; dy <= cy + 1; dy++) for (let dx = cx - 1; dx <= cx + 1; dx++) {
+      const key = (dy + 128) * 256 + dx + 128;
+      if (Math.abs(dx) > rx || Math.abs(dy) > ry || seen.has(key)) continue;
+      seen.add(key);
+      const sc = score(A, B, dx, dy);
+      if (sc > bs + 1e-9 || (Math.abs(sc - bs) < 1e-9 && Math.hypot(dx, dy) < Math.hypot(bx, by))) { bs = sc; bx = dx; by = dy; }
+    }
   return { score: bs, dx: bx / LW, dy: by / LH, zoom: 1 };
 }
 
@@ -101,12 +139,28 @@ export function hint(l: Lineup | null): Hint {
   return l.dy > 0 ? { text: "Aim a little lower", ok: false, code: "lower" } : { text: "Aim a little higher", ok: false, code: "higher" };
 }
 
-/** Grey LW x LH pixels of an image/video drawn cover-fit (like the camera view's object-fit: cover). */
+export const OVER = 4;   // drawn at 4x the analysis size, then averaged in 4 x 4 blocks
+
+/** Grey LW x LH pixels of an image/video drawn cover-fit (like the camera view's object-fit: cover). The canvas is
+ *  resized to OVER x the analysis size: a one-step drawImage of a VIDEO frame 20x smaller samples it (run 75: on a
+ *  siding wall a lined-up view scored .49 that way, .93 averaged), and how well a browser filters varies; the block
+ *  average here is the same on every phone. */
 export function grey(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number): Float32Array {
-  const k = Math.max(LW / sw, LH / sh), w = sw * k, h = sh * k;
-  ctx.drawImage(src, (LW - w) / 2, (LH - h) / 2, w, h);
-  const d = ctx.getImageData(0, 0, LW, LH).data, g = new Float32Array(LW * LH);
-  for (let i = 0; i < g.length; i++) g[i] = .2126 * d[4 * i] + .7152 * d[4 * i + 1] + .0722 * d[4 * i + 2];
+  const W = LW * OVER, H = LH * OVER;
+  if (ctx.canvas.width !== W || ctx.canvas.height !== H) { ctx.canvas.width = W; ctx.canvas.height = H; }
+  const k = Math.max(W / sw, H / sh), w = sw * k, h = sh * k;
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(src, (W - w) / 2, (H - h) / 2, w, h);
+  return boxed(ctx.getImageData(0, 0, W, H).data);
+}
+
+/** RGBA at OVER x (LW x LH) -> grey LW x LH, each pixel the mean of its OVER x OVER block. */
+export function boxed(d: ArrayLike<number>): Float32Array {
+  const W = LW * OVER, g = new Float32Array(LW * LH), n = OVER * OVER;
+  for (let y = 0; y < LH * OVER; y++) for (let x = 0; x < W; x++) {
+    const i = 4 * (y * W + x);
+    g[((y / OVER) | 0) * LW + ((x / OVER) | 0)] += (.2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]) / n;
+  }
   return g;
 }
 

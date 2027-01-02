@@ -106,3 +106,46 @@ def test_the_guide_travels_in_the_take_name():
     r = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", js],
                        capture_output=True, text=True, check=True, cwd=ROOT)
     assert json.loads(r.stdout) == ["back", "ok", None, None, None, True]
+
+
+def siding(seed=2):
+    """Lap siding at phone-preview size: a board edge every 4-5 px (one pixel wide), a window and a downpipe."""
+    rng = np.random.default_rng(seed)
+    f = np.full((240, 160), 150, np.float32) + cv2.resize(rng.random((8, 6)).astype(np.float32), (160, 240)) * 30
+    y = 0
+    while y < 240:
+        f[y] -= 45                                           # the shadow line under each board
+        y += 4 + int(rng.integers(0, 2))
+    f[60:100, 70:96] = 60                                    # a window
+    f[:, 130:133] = 200                                      # a downpipe
+    return f
+
+
+def test_lined_up_on_siding_says_lined_up():
+    # run 75: the coarse search never tried "no shift" (every 2nd offset from -11 / -13), and on lap siding the
+    # pixel-wide board edges only match at the exact offset: a crew standing where the before was taken was told
+    # "Aim a little left" (4 of 4 real same-spot siding pairs on the bank, and 68 / 770 guide hints wrong on 14 bank
+    # photos; 4 / 770 after, all "closer" at 3 % too far)
+    f = siding()
+    before = view(f, 0, 0)
+    same, brighter = run([(before, before), (before * 1.1 + 8, before)])
+    for o in (same, brighter):
+        assert o["hint"]["code"] == "ok" and o["dx"] == 0 and o["dy"] == 0, o
+
+
+def test_siding_says_the_right_way_one_board_off():
+    f = siding()
+    before = view(f, 0, 0)
+    cases = {"right": view(f, -3, -3), "left": view(f, 5, 0), "lower": view(f, 0, -6), "higher": view(f, 0, 7)}
+    out = dict(zip(cases, run([(a, before) for a in cases.values()])))
+    for want, o in out.items():
+        assert o["hint"]["code"] == want, (want, o)
+
+
+def test_coarse_grid_holds_no_shift_and_both_ends():
+    js = f"import {{ coarse }} from '{ROOT}/web/lib/lineup.ts'; console.log(JSON.stringify([coarse(11), coarse(13), coarse(1)]))"
+    r = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", js],
+                       capture_output=True, text=True, check=True, cwd=ROOT)
+    for g, r_ in zip(json.loads(r.stdout), (11, 13, 1)):
+        assert 0 in g and min(g) == -r_ and max(g) == r_ and g == sorted(set(g))
+        assert max(b - a for a, b in zip(g, g[1:])) <= 3        # the 3x3 refinement reaches every offset between
