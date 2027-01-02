@@ -32,7 +32,7 @@ pre-release `job-<id>`, the workflow renders and puts the reel back, the worker 
 release. Token needs Contents + Actions write on this repo. Self-test without a token: dispatch `render-job`
 with `selftest: true` (placeholder footage, reel as an artifact).
 Contractor flow: Business (name, area, quote link, colour, Google review link) → New reel (pick style; film each
-shot with the guided camera — level, upright check, length timer, the before as a ghost for the after — or pick
+shot with the guided camera — level, upright check, length timer, the before as a ghost for the after, with a live tip that says which way to aim, step or tilt and warns when the light is darker than the before — or pick
 clips; clips stay on the phone until sent; optional 4:5 feed version) → job page polls while rendering → reel,
 feed version, poster, 4:3 before|after photo, caption, Google Business post, review-request text, "For next time" re-shoot tips.
 Homeowners land on the public quote page `/q` (the reel's link, `?r=<reel>` in captions) → requests show under

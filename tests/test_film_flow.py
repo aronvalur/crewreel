@@ -20,10 +20,13 @@ pytestmark = [pytest.mark.slow,
               pytest.mark.skipif(not os.path.exists(os.path.join(WEB, ".next", "BUILD_ID")), reason="web not built")]
 
 
-def feed(path, img, cx, gain=1.0):
+def feed(path, img, cx, gain=1.0, deg=0):
     """A y4m the fake camera plays in a loop: the phone held upright at the before's spot, aimed at cx. gain < 1: the
-    light has dropped since the before (dusk, the wall now in shade)."""
+    light has dropped since the before (dusk, the wall now in shade). deg: the phone rolled (the scene turns the other
+    way on screen; cv2 counts anticlockwise)."""
     h, w = img.shape[:2]
+    if deg:
+        img = cv2.warpAffine(img, cv2.getRotationMatrix2D((cx * w, h / 2), deg, 1), (w, h), borderMode=cv2.BORDER_REFLECT)
     cw = int(h * 9 / 16)
     x0 = int(np.clip(cx * w - cw / 2, 0, w - cw))
     png = str(path) + ".png"
@@ -101,6 +104,14 @@ def test_a_darker_after_is_told_before_it_is_filmed(server, site):
     out = film(base, feed(d / "dusk.y4m", s, .5, gain=.6), before)
     assert out["tip"] == "Lined up — but darker than the before", out
     assert "dim" in out["cls"].split(), out
+
+
+def test_a_phone_rolled_against_the_before_is_told_which_way_to_tilt(server, site):
+    # run 75: rolled 5 degrees the aim tip sent the crew left / right; the camera now says to tilt, and which way
+    base, _ = server
+    d, s, before = site
+    assert film(base, feed(d / "ccw.y4m", s, .5, deg=5), before)["tip"] == "Tilt the phone's top a little left"
+    assert film(base, feed(d / "cw.y4m", s, .5, deg=-5), before)["tip"] == "Tilt the phone's top a little right"
 
 
 def test_a_lined_up_take_is_uploaded_and_placed(server, site):
