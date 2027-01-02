@@ -1188,3 +1188,34 @@ Every run reads this file and follows it. Reverse a decision only with a written
 - Openverse (429: ~20 h left at 00:42 UTC 2027-01-02, longer than run 73 measured — each blocked query may extend
   it) and the Wikimedia Commons API (429 from this sandbox) both refused: NEXT #2 needs Aron's free Openverse API
   client (NEEDS_ARON #7) or a real photo from him. Don't query either before 2027-01-03.
+
+## Run 75 (2027-01-02, 01:13 run, push works): the guided camera, measured on real photos
+- **The guide is judged on real photos now, not only synthetic walls**: a sweep of 14 bank befores x 55 live views
+  (shift 0-8 px of the 54 x 96 grid, zoom .9-1.1, exact answers known) and 4 real same-spot pairs (the after lined up by
+  align.register_wide, plus sensor noise). Scripts were throwaway; the rules they set are in tests/test_lineup.py.
+- **Coarse search anchored at "no shift"** (lineup.coarse: every 3rd offset from 0 out to both ends, on 3 x 3-blurred
+  edges), then the full score (fine + blurred edges, averaged) on the 3 x 3 around the 4 best coarse peaks. The old grid
+  (every 2nd from -11 / -13) held odd offsets only: a crew standing where the before was taken was told "Aim a little
+  left" / "Step a little closer" on siding, roof and door. Wrong hints 68 / 770 -> 4 / 770 (all "closer" at 3 % too far:
+  harmless); real pairs 32 / 220 -> 11 / 220 (same kind). Blurred edges also stop a wall of lap siding (edges that match
+  again one board on) from pulling the answer a board away.
+- **grey() draws at 4x and block-averages** (OVER 4): a one-step drawImage of a video frame 20x smaller samples it; an
+  aligned siding view scored .49 that way vs .93 averaged. Chromium filters images well (measured) but a browser's video
+  path and Safari are unknown: the block average is the same everywhere.
+- **Zoom tolerance checked (NEXT #3d)**: the guide calls "ok" only within about +-3-4 % of scale on every bank photo; the
+  renderer's 10 % scale cap can never refuse a take the guide called lined up. Nothing to change.
+- **Light, live**: once lined up, match.dim_after's rule (median / p75 / p98 <= .90 / .83 / .80 of the before's,
+  highlights < 200 and 25 under) runs on the same frames: amber tip "Lined up — but darker than the before". The take
+  still records "ok" (it is lined up). No honest bank after fires; 27 / 29 at 60 % exposure do.
+- **Roll**: the turn is read from edge-direction histograms (blurred edges, strongest 30 %), three turns up to it are
+  tried at the zoom the flat search liked (the histogram peak overshoots on staircased low-res edges) and one is
+  kept only if the view lines up clearly better (+.03). From 3 degrees on a clear match (score >= .3: unrelated board walls peak at .27) the tip says "Tilt the
+  phone's top a little left / right" (codes tiltleft / tiltright; worker GUIDE_SAID). Bank: 2 / 80 wrong at +-1.5-6
+  degrees (drive: gravel has no direction). The renderer straightens up to 8 degrees, but pays with a zoom.
+- **Cost**: far zooms (.86 / 1.15) are searched only past a near one (.93 / 1.07) that beat "no step": ~15 ms a read on
+  real frames in node (was ~27 before this run), 3 reads a second on the phone's main thread.
+- **One cue for the angle**: while a tilt tip shows, the gravity level line is hidden (the before may have been crooked;
+  matching it is what lines the reveal up).
+- **Kept: the "find" threshold .18.** Unrelated bank pairs reach .27 (25 / 250 get a step / aim tip), but a same-image
+  driveway view already drops to .44 and a real dirty -> clean driveway is unmeasured; raising it could hide a real match.
+- Run 74's patch applied by hand (git am needs the file; the Projects read returns text: written out and `git apply`d).

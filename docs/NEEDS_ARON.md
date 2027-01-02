@@ -6,7 +6,7 @@ Only things that physically need you (accounts, money, publishing, messaging). E
    and ~180 voice credits were wasted. Please turn off "Crewreel daily build" (Claude app -> scheduled tasks); I
    can't change your tasks myself. The 01:13 one has push access and the newer instructions. (Still both running
    on 2026-12-20: they now split the work through a handoff note, and the 01:13 one applies the 00:39 one's patch, which
-   has no push; on 2026-12-16 both fixed the same sound bug, so one fix was thrown away.) Still both running on 2027-01-01 (the 00:39 one still without push; its patch was applied by hand within the hour); the split works (tonight the 00:39 run's patch
+   has no push; on 2026-12-16 both fixed the same sound bug, so one fix was thrown away.) Still both running on 2027-01-02 (the 00:39 one still without push; its patch was applied by hand within 25 minutes); the split works (tonight the 00:39 run's patch
    was applied by git am in minutes), but the two runs still have to keep out of each other's code.
 0. (Intermittent) nightly runs sometimes lose push access (runs 15–35 odd, and the 00:39 run again on 2026-12-17 and
    2026-12-18: its work arrives a night late, as a patch). If it comes back: in a new claude.ai chat, ask Claude to add the

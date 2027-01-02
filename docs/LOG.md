@@ -1840,3 +1840,56 @@
   -14.1..-14.2 LUFS. Full suite on the final code: 812 passed, 31 skipped (web not built). 0 ElevenLabs credits.
 - Grade: A- (same). A real crew's six-photo post now makes a clean reel instead of a broken one; narrow, and still no
   customer footage or anything online.
+
+## 2027-01-02 — run 75 (01:13 "nightly build"; push works)
+- No uploads in the Project. NEXT #2 still blocked (run 74: don't query Openverse / Commons before 2027-01-03). Run 74's
+  patch (00:39, no push) applied by hand at ~02:00 (331162e code + tests, 0faa8f5 docs): git am needs a file and the
+  Projects read returns text, so it was written out and `git apply`d; 77 collage tests green.
+- Self-review, aimed at NEXT #3 (the guided camera) since run 74 held the camera roll: **measured the live guide on real
+  photos** for the first time (run 73 used synthetic walls and one fake-camera scene). A sweep of 14 bank befores x 55
+  live views with known shift / zoom (and later roll), plus 4 real same-spot siding pairs (the after lined up by
+  register_wide, + sensor noise). Weakest things found: (1) **a crew standing exactly where the before was taken was
+  told "Aim a little left" / "Step a little closer"** on siding, roof and door (68 / 770 wrong tips; 4 / 4 real pairs
+  wrong at exact alignment): the coarse search grid (every 2nd offset from -11 / -13) held odd offsets only and never
+  tried "no shift"; (2) a phone rolled 3-6 degrees against the before sent the aim tip left / right (14 / 32 views);
+  (3) a darker after (dusk, shade) was only mentioned on the job page after the reel was made.
+- Shipped (web/lib/lineup.ts unless said):
+  - **d8ba5e5 aim fixed**: coarse offsets anchored at 0 (every 3rd, blurred edges), full score on the 3 x 3 around the 4
+    best peaks, the before's edges cached; grey() draws at 4x and block-averages (a one-step drawImage of a video frame
+    samples it: an aligned siding view .49 vs .93). Wrong tips 68 / 770 -> 4 (all "closer" at 3 % too far); real pairs
+    32 / 220 -> 11 (same kind). test_lineup +3.
+  - **4301af1 light**: once lined up, match.dim_after's rule runs live: amber "Lined up — but darker than the before"
+    (still records "ok"). No honest bank after fires; 27 / 29 at 60 % exposure do. test_lineup +1, test_film_flow +1
+    (fake camera at 60 % gain). A global `.warn` class had turned the tip amber-on-amber: caught on the screenshot.
+  - **ba5ce5a roll**: turn read from edge-direction histograms, three turns up to it tried, kept only when the view
+    lines up clearly better; "Tilt the phone's top a little left / right" from 3 degrees on a clear match (codes
+    tiltleft / tiltright, worker GUIDE_SAID). Rolled views: 14 / 32 wrong -> 1 / 80 (gravel drive). test_lineup +1.
+  - **d52ab73 cost halved**: far zooms only past a near one that won: ~15 ms a read (was ~27 before this run).
+  - **9a90330** the gravity level line steps aside while the tilt tip shows (one cue for the angle).
+  - **1f842cb** test: every guide code has job-page words, the same the crew saw; **9a913a9** the tilt tip end to end in
+    the browser (fake camera rolled +-5 degrees).
+  - **ee587a2** roll tried at the zoom the flat search liked: rolled + stepped views 1 / 40 -> 0 / 40.
+- Also measured, no change needed: the guide calls "ok" only within +-3-4 % of scale (renderer cap 10 %); guide-ok views
+  (+-2 % shift, +-3 % zoom, 2.5 degrees) register 54 / 54 on three real same-spot pairs — NEXT #3a (make the renderer
+  trust job.filmed) isn't needed; the "find" threshold (.18) stays: unrelated bank pairs reach .27 but a same-image
+  driveway view already drops to .44 and a real dirty -> clean driveway is unmeasured.
+- Walkthrough (fake camera, real photos): camera-roll sidingpo before + its real after filmed on the ghost -> guide said
+  "Step back a little" (true: the after photo is 9.5 % closer), the worker aligned it anyway (homography, zoom 1.08) and
+  made the full-bleed in-place reveal; the same two photos from the camera roll make a small landscape card reel
+  (24 % of the screen). The guided path is the one that makes the best reels. Job page + quote page looked at (clean).
+- Frames looked at: grid6 cols / labels / rows (run 74's sets: ok; the 3 x 2 windows probe picks a curtain pair —
+  NEXT #4h), sidingpo (card, in-place), windowshd, the walkthrough reel (hook, BEFORE chip, wipe, result line, end card)
+  and its job page; camera screenshots of ok / aim / dim tips at phone size.
+- Self-check notes: (a) ~20 min: (d) "zoom tolerance" turned into the real bug — the sweep's first line was the guide
+  failing on identical frames; dropped the planned y4m zoom steps for the photo sweep, which measures the same thing
+  on 14 real photos instead of one; (b) ~45 min: the roll fix's first version (histogram peak alone) fixed fence / door
+  but wrongly turned roof views 8.5 degrees: made it a candidate the picture has to confirm; (c) ~1 h 15: stopped
+  before re-ranking grid pairs by "visible change" — only probe slices to judge on, written as NEXT #4h instead.
+- Tests: full suite on 1f842cb (web built, bank fetched): **849 passed, 1 skipped** (an earlier full run on d8ba5e5: 820
+  passed, 3 skipped); after that test_lineup 10, test_film_flow 4 (tilt e2e added), test_worker guide tests green.
+  Camera-roll sweep on the final renderer (run 74's collage change in): **32 / 32 ok** (`roll.py audit`, -14.1..-14.3
+  LUFS, <= -2.2 dBTP). `roll.py audit` on run 74's four grid6 sets ok. 0 ElevenLabs credits.
+- Grade: A- (same as runs 67-74). The guided camera — the path that makes the best reels (full-bleed in-place reveal) —
+  was telling crews who stood in exactly the right spot to move, on the commonest surface (siding); now its tips are
+  right on 766 / 770 real-photo views and it speaks to light and roll. Not an A: no customer footage, nothing online,
+  and no real phone has run the guide (Safari, real hand, auto-exposure).
