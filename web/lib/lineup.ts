@@ -13,7 +13,7 @@ export const LW = 54, LH = 96;                 // analysis size (9:16), ~5k pixe
 // (> 1: the scene looks smaller live than in the before = standing further back)
 export type Lineup = { score: number; dx: number; dy: number; zoom: number };
 // code: what the crew was told when they pressed record, kept with the take (the renderer's hint says it back, run 73)
-export type Hint = { text: string; ok: boolean; code: GuideCode };
+export type Hint = { text: string; ok: boolean; code: GuideCode; dark?: boolean };
 export const GUIDE_CODES = ["ok", "find", "closer", "back", "left", "right", "higher", "lower"] as const;
 export type GuideCode = typeof GUIDE_CODES[number];
 
@@ -137,6 +137,31 @@ export function hint(l: Lineup | null): Hint {
   if (ax < .035 && ay < .035) return { text: "Lined up — hold it there", ok: true, code: "ok" };
   if (ax >= ay) return l.dx > 0 ? { text: "Aim a little right", ok: false, code: "right" } : { text: "Aim a little left", ok: false, code: "left" };
   return l.dy > 0 ? { text: "Aim a little lower", ok: false, code: "lower" } : { text: "Aim a little higher", ok: false, code: "higher" };
+}
+
+// The after filmed darker than the before (dusk, a cloud, the wall now in shade): the renderer's dark-after hint
+// (render/match.py dim_after, run 66) says so only once the reel is made, when the light is gone. Same rule, live:
+// the median, 75th and 98th percentile all at most DIM_RATIO of the before's, highlights under DIM_TOP and DIM_GAP
+// under the before's. A lined-up reveal gets one shared lift for both pictures (match.lift_pair), so no grade fixes it.
+export const DIM_RATIO = [.90, .83, .80], DIM_TOP = 200, DIM_GAP = 25;
+
+export function levels(g: Float32Array): [number, number, number] {
+  const s = g.slice().sort(), at = (q: number) => s[Math.min(s.length - 1, Math.floor(q * s.length))];
+  return [at(.5), at(.75), at(.98)];
+}
+
+export function dim(live: Float32Array, before: Float32Array): boolean {
+  const lb = levels(before), la = levels(live);
+  return lb[2] >= 60 && la[2] < DIM_TOP && lb[2] - la[2] >= DIM_GAP && la.every((v, i) => v <= DIM_RATIO[i] * lb[i]);
+}
+
+/** The tip for a live frame: where to aim first; once lined up, whether the light matches the before's. The code stays
+ *  "ok" (it is lined up: that's what job.filmed records); ok: false keeps the tip from turning green. */
+export function tip(l: Lineup | null, live: Float32Array, before: Float32Array): Hint {
+  const h = hint(l);
+  return h.ok && dim(live, before)
+    ? { text: "Lined up — but darker than the before", ok: false, code: "ok", dark: true }
+    : h;
 }
 
 export const OVER = 4;   // drawn at 4x the analysis size, then averaged in 4 x 4 blocks

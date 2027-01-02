@@ -149,3 +149,31 @@ def test_coarse_grid_holds_no_shift_and_both_ends():
     for g, r_ in zip(json.loads(r.stdout), (11, 13, 1)):
         assert 0 in g and min(g) == -r_ and max(g) == r_ and g == sorted(set(g))
         assert max(b - a for a, b in zip(g, g[1:])) <= 3        # the 3x3 refinement reaches every offset between
+
+
+def tips(cases):
+    js = f"""
+    import {{ lineup, tip }} from '{ROOT}/web/lib/lineup.ts';
+    import {{ readFileSync }} from 'node:fs';
+    const pairs = JSON.parse(readFileSync(0, 'utf8'));
+    console.log(JSON.stringify(pairs.map(([a, b]) => {{
+      const l = Float32Array.from(a), r = Float32Array.from(b); return tip(lineup(l, r), l, r); }})));
+    """
+    arg = json.dumps([[a.ravel().round(1).tolist(), b.ravel().round(1).tolist()] for a, b in cases])
+    r = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", js],
+                       input=arg, capture_output=True, text=True, check=True, cwd=ROOT)
+    return json.loads(r.stdout)
+
+
+def test_lined_up_but_darker_than_the_before_says_so():
+    # run 75: the renderer's dark-after hint (match.dim_after) only speaks once the reel is made, when the light has
+    # gone; the same rule now runs live once the view is lined up. On the bank: no honest after fires, 27 / 29 afters
+    # at 60 % exposure do (the two misses: stucco, whose dirty before is itself darker than the clean after)
+    f = siding()
+    before = view(f, 0, 0) + 40                                           # a sunny before, white trim ~250
+    same, dusk, brighter, off = tips([(before, before), (before * .6, before), (np.minimum(before * 1.1, 255), before),
+                                      (view(f, 6, 0) * .6 + 24, before)])
+    assert same["ok"] and same["code"] == "ok" and not same.get("dark")
+    assert not dusk["ok"] and dusk["code"] == "ok" and dusk["dark"] and "darker than the before" in dusk["text"]
+    assert brighter["ok"]                                                 # a brighter after is what a clean looks like
+    assert off["code"] == "left" and not off.get("dark")                  # aiming comes first

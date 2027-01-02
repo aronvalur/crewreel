@@ -4,10 +4,10 @@
 // - a timer that turns green once the clip is long enough for its slot (no slow-mo needed)
 // - for the AFTER shot: the BEFORE frame as a ghost, so both are filmed from the same spot and the
 //   split reveal lines up (render/align.py has far less to fix), plus a live check that says which way to aim
-//   (lib/lineup.ts) and turns green once the view matches
+//   (lib/lineup.ts) and turns green once the view matches, or says so when the light is darker than the before's
 import { useEffect, useRef, useState } from "react";
 import type { Slot } from "@/lib/templates";
-import { LW, LH, grey, guideName, hint, lineup, settle, type GuideCode, type Hint } from "@/lib/lineup";
+import { LW, LH, grey, guideName, lineup, settle, tip, type GuideCode, type Hint } from "@/lib/lineup";
 
 type Props = { slot: Slot; ghost?: File; onDone: (f: File) => void; onClose: () => void };
 
@@ -111,7 +111,8 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
     id = window.setInterval(() => {
       const v = live.current;
       if (!ctx || !ref || !v || !v.videoWidth) return;
-      ({ shown, pending } = settle(shown, pending, hint(lineup(grey(ctx, v, v.videoWidth, v.videoHeight), ref))));
+      const g = grey(ctx, v, v.videoWidth, v.videoHeight);
+      ({ shown, pending } = settle(shown, pending, tip(lineup(g, ref), g, ref)));
       setAim(shown);
     }, 330);
     return () => clearInterval(id);
@@ -164,7 +165,7 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
       ) : (
         <video ref={live} className="cam-view" muted playsInline />
       )}
-      {!takeUrl && ghostUrl && ghostOn && <img className={`cam-ghost${aim?.ok ? " ok" : ""}`} src={ghostUrl} alt="" />}
+      {!takeUrl && ghostUrl && ghostOn && <img className={`cam-ghost${aim?.code === "ok" ? " ok" : ""}`} src={ghostUrl} alt="" />}
       {!takeUrl && <div className="cam-grid" aria-hidden="true" />}
       {!takeUrl && roll !== null && (
         <div className={`cam-level${level ? " ok" : ""}`} style={{ transform: `rotate(${-roll}deg)` }} aria-hidden="true" />
@@ -179,7 +180,7 @@ export default function Camera({ slot, ghost, onDone, onClose }: Props) {
       </div>
 
       {!takeUrl && (sideways || shaky || (ghostUrl && ghostOn && !recording)) && (
-        <p className={`cam-tip${!sideways && !shaky && aim?.ok ? " ok" : ""}`} aria-live="polite">
+        <p className={`cam-tip${!sideways && !shaky && aim?.ok ? " ok" : !sideways && !shaky && aim?.dark ? " dim" : ""}`} aria-live="polite">
           {sideways ? "Turn the phone upright" : shaky ? "Hold steady" : aim ? aim.text : "Line up with the before shot"}
         </p>
       )}

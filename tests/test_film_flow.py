@@ -20,13 +20,15 @@ pytestmark = [pytest.mark.slow,
               pytest.mark.skipif(not os.path.exists(os.path.join(WEB, ".next", "BUILD_ID")), reason="web not built")]
 
 
-def feed(path, img, cx):
-    """A y4m the fake camera plays in a loop: the phone held upright at the before's spot, aimed at cx."""
+def feed(path, img, cx, gain=1.0):
+    """A y4m the fake camera plays in a loop: the phone held upright at the before's spot, aimed at cx. gain < 1: the
+    light has dropped since the before (dusk, the wall now in shade)."""
     h, w = img.shape[:2]
     cw = int(h * 9 / 16)
     x0 = int(np.clip(cx * w - cw / 2, 0, w - cw))
     png = str(path) + ".png"
-    cv2.imwrite(png, cv2.cvtColor(img[:, x0:x0 + cw], cv2.COLOR_RGB2BGR))
+    crop = np.clip(img[:, x0:x0 + cw].astype(np.float32) * gain, 0, 255).astype(np.uint8)
+    cv2.imwrite(png, cv2.cvtColor(crop, cv2.COLOR_RGB2BGR))
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-loop", "1", "-i", png, "-t", "2", "-r", "15",
                     "-vf", "scale=360:640,format=yuv420p", str(path)], check=True)
     return str(path)
@@ -49,6 +51,7 @@ const { chromium, devices } = require('playwright');
     await p.locator('.cam-tip').first().waitFor();
     await p.waitForTimeout(2500);                                            // the tip settles (2 agreeing reads)
     out.tip = await p.locator('.cam-tip').first().textContent();
+    out.cls = await p.locator('.cam-tip').first().getAttribute('class');
     if (record === '1') {
       await p.getByRole('button', { name: 'Record' }).click();
       await p.waitForTimeout(5500);
@@ -89,6 +92,15 @@ def test_the_tip_says_which_way_to_aim(server, site):
     # aimed right of the ghost's middle: the content sits too far left in the view -> aim left
     assert film(base, feed(d / "right.y4m", s, .64), before)["tip"] == "Aim a little left"
     assert film(base, feed(d / "left.y4m", s, .36), before)["tip"] == "Aim a little right"
+
+
+def test_a_darker_after_is_told_before_it_is_filmed(server, site):
+    # run 75: lined up, but the light has dropped: the tip says so (amber), and it still counts as lined up
+    base, _ = server
+    d, s, before = site
+    out = film(base, feed(d / "dusk.y4m", s, .5, gain=.6), before)
+    assert out["tip"] == "Lined up — but darker than the before", out
+    assert "dim" in out["cls"].split(), out
 
 
 def test_a_lined_up_take_is_uploaded_and_placed(server, site):
