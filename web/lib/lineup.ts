@@ -107,9 +107,13 @@ export function lineup(live: Float32Array, before: Float32Array, maxX = .2, maxY
     }
     r = br;
   } else r = 0;
-  const all = ZOOMS.map(z => ({ ...(z === 1 && !r ? flat : shift(both(zoomed(live, z, -r)), B, maxX, maxY)), zoom: z, roll: r }));
+  const at = (z: number) => ({ ...(z === 1 && !r ? flat : shift(both(zoomed(live, z, -r)), B, maxX, maxY)), zoom: z, roll: r });
+  // the near zooms first; a far one only past a near one that beat "no step" (a step and a half either way is rare):
+  // 3 searches a read instead of 5 on most frames
+  const same = at(1), all = [same, at(ZOOMS[1]), at(ZOOMS[3])];
+  const near = all.reduce((a, b) => (b.score > a.score ? b : a));
+  if (near.zoom !== 1) all.push(at(near.zoom < 1 ? ZOOMS[0] : ZOOMS[4]));
   const top = all.reduce((a, b) => (b.score > a.score ? b : a));
-  const same = all[ZOOMS.indexOf(1)];
   return same.score >= top.score - .02 ? same : top;              // near-ties go to "no step needed""
 }
 
